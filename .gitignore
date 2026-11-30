@@ -168,3 +168,4 @@ notes/
 
 # Google OAuth client plists as downloaded from the console
 client_*.apps.googleusercontent.com.plist
+__pycache__/
