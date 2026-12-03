@@ -119,6 +119,12 @@ is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
   owner types the password via `ssh -t macmini-remote '~/.local/bin/hc attach calarm-ship'`
   (`ctrl+\` detaches). Signing is headless with the App Store Connect API key, so a
   reinstalled Xcode needs no Apple ID account. Full playbook: the `herdr-remote-build` skill.
+- **`asc` and fastlane over SSH on the Mac mini.** `asc` 7.x refuses a symlinked key, so
+  export `ASC_PRIVATE_KEY_PATH=$(realpath "$ASC_KEY_PATH")` after sourcing `fastlane/.env`.
+  Its telemetry is disabled (`asc telemetry disable`); keep it off. fastlane needs
+  `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8` there or `deliver` dies on "invalid byte sequence".
+  Metadata and screenshots: `DELIVER_OVERWRITE_SCREENSHOTS=true bundle exec fastlane ios
+  upload_metadata screenshots:true`. Generate screenshots on the dev Mac, never the mini.
 - **Compile check on the release Mac** (no keychain needed):
 
   ```bash

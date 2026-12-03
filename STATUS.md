@@ -29,13 +29,15 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
-**App Store release prep (2026-10-03).** Repo side is ready: iPhone only, privacy manifest
-declares no collected data, metadata and review notes rewritten. Before submitting:
-1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed; the
-   API works again). Paid Apps is "Pending User Info" and is not needed for a free app.
-2. App Privacy in App Store Connect: **Data Not Collected**, matching `PrivacyInfo.xcprivacy`.
-3. Regenerate screenshots (the current ones predate the UI) and upload metadata.
-4. Submit only after Gate 1 and the device checks below pass (owner's call, 2026-10-03).
+**App Store 1.0 (updated 2026-12-02).** Version 1.0 has build `20261202.1703` attached,
+metadata and new screenshots uploaded, age rating all None, Free in all territories, content
+rights "no third-party content". `asc validate` is down to the review contact. Left:
+1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed).
+   Paid Apps is "Pending User Info" and is not needed for a free app.
+2. **App Privacy** (browser only, no public API): **Data Not Collected**.
+3. **Review contact**: name and email known; the owner's phone is needed (App Store Connect
+   only, never this repo).
+4. ~~Gate 1~~: passed 2026-12-02, owner's call (see Gate 1 below). Then submit.
 Full checklist: [YOUR_ACTIONS.md](docs/app-store/YOUR_ACTIONS.md).
 
 **Check the next-alarm board (next build).** Arm an event a few minutes out, background CALarm
@@ -169,7 +171,13 @@ features or redesign until Gate 1 has data.
 Three gates, in order. **Each can invalidate an entire branch of the work**, which is why
 they come before more code. The evidence behind each is in [RESEARCH.md](RESEARCH.md).
 
-### Gate 1 — Does AlarmKit fire reliably on this phone? (BLOCKING)
+### Gate 1 — Does AlarmKit fire reliably on this phone? (PASSED 2026-12-02)
+
+**Result:** the owner's Share log for 2026-11-26 to 12-02 (build 20261003.1408) shows about 38
+alarms, each dismissed 1 to 47 s after its ring minute, none missed, including 1 AM and 4 AM
+rings. The journal records dismissals, not fire times, so "on time" is inferred, and lock or
+charge state was not logged. The owner accepted it as a pass. The same log exposed the
+cold-launch Google bug fixed in build 20261202.1703.
 
 The dominant risk. A production dataset of ~13,000 firings shows 10–15% landing in the
 wrong window, and the late-firing report covers iOS 27.0 RC.
@@ -299,6 +307,9 @@ These need credentials or console access an agent should not have:
   (no Simulator runtimes, by the owner's choice: the Mac mini ships with `SKIP_SIM_TESTS=1`).
   The same day its SSD was found renamed to `\`, breaking `~/projects`; renamed back.
   Four stale Simulator runtime images remain under `/Library/Developer/CoreSimulator/Volumes`.
+  **Deadline:** `asc validate` reports that from April 2027 uploads must use the iOS 27 SDK
+  (Xcode 27), which this Mac mini cannot run until macOS reaches 26.6+ [VERIFY against
+  Apple's upcoming-requirements page].
 - **The `asc` API key's role cannot read `/builds/{id}/betaGroups`** — returns 403. Verify
   TestFlight distribution via `internalBuildState` instead, which is the state TestFlight
   actually gates on.
