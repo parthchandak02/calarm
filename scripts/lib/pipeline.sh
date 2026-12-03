@@ -3,6 +3,12 @@
 set -euo pipefail
 # fastlane needs Ruby 3.2+; prefer Homebrew Ruby over the macOS system Ruby 2.6.
 if [ -x /opt/homebrew/opt/ruby/bin/ruby ]; then export PATH="/opt/homebrew/opt/ruby/bin:$PATH"; fi
+# Non-interactive SSH sets no locale, and fastlane's deliver then dies on UTF-8 metadata
+# ("invalid byte sequence in US-ASCII").
+[[ "${LC_ALL:-${LANG:-}}" == *UTF-8* ]] || export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+# asc 7 sends usage telemetry unless told not to. Nothing here may leave this Mac except
+# the App Store Connect calls themselves.
+export DO_NOT_TRACK=1
 
 find_repo_root() {
   local dir="$1"
@@ -39,6 +45,12 @@ load_asc_env() {
     # shellcheck disable=SC1091
     source "$root/fastlane/.env"
   fi
+  export ASC_KEY_ID ASC_ISSUER_ID ASC_APP_APPLE_ID
+  # asc 7 refuses to open a symlinked key file, so hand it the real path.
+  if [[ -n "${ASC_KEY_PATH:-}" && -e "${ASC_KEY_PATH}" ]]; then
+    ASC_PRIVATE_KEY_PATH="$(realpath "$ASC_KEY_PATH")"
+    export ASC_PRIVATE_KEY_PATH
+  fi
 }
 
 require_cmd() {
@@ -67,7 +79,43 @@ set_xcode_auth() {
 asc_export_env() {
   load_asc_env
   export ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH ASC_APP_APPLE_ID FASTLANE_TEAM_ID
-  export ASC_PRIVATE_KEY_PATH="${ASC_KEY_PATH:-}"
+}
+
+# A Homebrew Ruby upgrade leaves the bundle's gems behind and fastlane then fails to load.
+ensure_gems() {
+  bundle check >/dev/null 2>&1 || bundle install --quiet
+}
+
+# Compiles the app and its tests for the Simulator without booting one, for Macs that
+# cannot spare a Simulator run (SKIP_SIM_TESTS=1).
+compile_unit_tests() {
+  xcodebuild build-for-testing -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+    -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO -quiet
+}
+
+marketing_version() {
+  grep -m1 'MARKETING_VERSION = ' "$(pbxproj)" | sed -E 's/.*= ([^;]+);.*/\1/'
+}
+
+set_marketing_version() {
+  sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $1;/" "$(pbxproj)"
+}
+
+# The last build ship.sh verified on TestFlight, as recorded in STATUS.md.
+latest_shipped_build() {
+  grep -m1 '\*\*Latest build\*\*' STATUS.md | grep -oE '[0-9]{8}\.[0-9]{3,4}' | head -n1
+}
+
+asc_version_json() {
+  asc versions list --app "$ASC_APP_APPLE_ID" --version "$1" --platform IOS --output json 2>/dev/null
+}
+
+asc_version_id() {
+  asc_version_json "$1" | jq -r '.data[0].id // empty'
+}
+
+asc_version_state() {
+  asc_version_json "$1" | jq -r '.data[0].attributes.appVersionState // .data[0].attributes.appStoreState // empty'
 }
 
 log_step() {
@@ -201,6 +249,26 @@ verify_in_beta() {
 
 # STATUS.md "Latest build" and "Last updated"; the top "## Unreleased" CHANGELOG heading
 # becomes "## Build <n>" (or an empty entry is added if nothing was pending).
+# STATUS.md "App Store" row: what was last sent to App Review and its state.
+record_release() {
+  python3 - "$1" "$2" "$3" <<'PY'
+import re, sys, datetime
+version, build, state = sys.argv[1:4]
+today = datetime.date.today().isoformat()
+row = f"| **App Store** | {version} (build `{build}`) `{state}`, submitted {today} by `ship.sh release` |"
+status = open("STATUS.md").read()
+status = re.sub(r"\*\*Last updated: [0-9-]+\*\*", f"**Last updated: {today}**", status, count=1)
+if re.search(r"^\| \*\*App Store\*\* \|", status, flags=re.M):
+    status = re.sub(r"^\| \*\*App Store\*\* \|.*$", row, status, count=1, flags=re.M)
+else:
+    status = re.sub(r"^(\| \*\*Latest build\*\* \|.*)$", r"\1\n" + row, status, count=1, flags=re.M)
+open("STATUS.md", "w").write(status)
+PY
+  git add STATUS.md
+  git commit -q -m "Record App Store submission of $1 (build $2)"
+  git push -q origin main
+}
+
 record_build() {
   python3 - "$1" <<'PY'
 import re, sys, datetime
@@ -248,8 +316,23 @@ run_doctor() {
   echo "App: ${APP_DISPLAY_NAME} (${BUNDLE_ID})"
   echo "=============================="
   check "ios-app.config.sh" "test -f ios-app.config.sh"
-  check "Xcode" "xcodebuild -version"
+  # Each check below is a failure that has actually stopped a ship; the fix is printed with it.
+  if [[ "$(pwd -P)" == *\\* ]]; then
+    echo -e "${red}✗${nc} Repo path $(pwd -P) contains a backslash; Xcode drops it and finds no sources."
+    echo '    Fix: rename the volume back, e.g. diskutil rename <mount point> ExternalSSD'
+    fails=$((fails + 1))
+  else
+    echo -e "${green}✓${nc} Repo path $(pwd -P)"
+  fi
+  if xcodebuild -version >/dev/null 2>&1; then
+    echo -e "${green}✓${nc} Xcode: $(xcodebuild -version | head -n1) at $(xcode-select -p)"
+  else
+    echo -e "${red}✗${nc} Xcode missing or not selected ($(xcode-select -p 2>/dev/null))"
+    echo "    Fix: xcodes install <version> --select  (Simulator runtimes are not needed to ship)"
+    fails=$((fails + 1))
+  fi
   check "Bundler" "bundle --version"
+  ensure_gems >/dev/null 2>&1 || true
   check "fastlane (bundle)" "bundle exec fastlane --version"
   check "asc CLI" "command -v asc"
   check "jq" "command -v jq"

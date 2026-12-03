@@ -10,7 +10,16 @@
 #   ./scripts/ship.sh doctor          Tools, credentials, signing, App Store Connect.
 #   ./scripts/ship.sh stamp           Stamp a fresh CFBundleVersion (deploy.sh uses this).
 #   ./scripts/ship.sh metadata        Upload App Store metadata and screenshots, no binary.
-#   ./scripts/ship.sh screenshots     Generate App Store screenshots.
+#   ./scripts/ship.sh screenshots     Generate App Store screenshots (dev Mac: boots a Simulator).
+#   ./scripts/ship.sh version <x.y.z> Start the next App Store version: set MARKETING_VERSION,
+#                                     create it in App Store Connect, commit, push.
+#   ./scripts/ship.sh release [build] Send the current version to App Review with [build]
+#                                     (default: STATUS.md's latest TestFlight build): upload
+#                                     metadata, attach, validate, confirm, submit, record.
+#                                     RELEASE_SCREENSHOTS=1 also replaces the screenshots;
+#                                     RELEASE_TYPE=MANUAL holds it after approval;
+#                                     CONFIRM=1 skips the typed confirmation.
+#   ./scripts/ship.sh status          App Store versions, recent builds, review state.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,11 +89,13 @@ case "${1:-}" in
     start_log "Shipping $(git log -1 --format='%h %s')"
     unlock_keychain
     step "Doctor"
+    ensure_gems
     run_doctor
     if [[ "${SKIP_SIM_TESTS:-}" == 1 ]]; then
       # The owner's call when the Mac is short on disk or RAM: a Simulator run can exhaust
-      # both. The archive still compiles everything; only the test run is skipped.
-      step "Unit tests SKIPPED (SKIP_SIM_TESTS=1)"
+      # both. The tests still have to compile; only the run is skipped.
+      step "Unit tests: compile only (SKIP_SIM_TESTS=1)"
+      compile_unit_tests
     else
       step "Unit tests"
       run_calarm_unit_tests
@@ -106,8 +117,77 @@ case "${1:-}" in
     bundle exec fastlane ios upload_metadata screenshots:true
     ;;
   screenshots) ./scripts/generate-app-store-screenshots.sh ;;
+  version)
+    version="${2:?usage: ship.sh version <x.y.z>}"
+    [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "ERROR: '$version' is not x.y or x.y.z"; exit 1; }
+    update_checkout
+    load_asc_env
+    step "Create version $version in App Store Connect (copying $(marketing_version)'s metadata)"
+    asc versions create --app "$ASC_APP_APPLE_ID" --version "$version" --platform IOS \
+      --release-type "${RELEASE_TYPE:-AFTER_APPROVAL}" --copy-metadata-from "$(marketing_version)" \
+      --if-exists skip --output table
+    step "Set MARKETING_VERSION = $version, commit, push"
+    set_marketing_version "$version"
+    git add "$(pbxproj)"
+    git commit -q -m "Start version $version"
+    git push -q origin main
+    echo "Next: add a ## Unreleased CHANGELOG entry, ship.sh beta, test, then ship.sh release."
+    ;;
+  release)
+    update_checkout
+    start_log "Releasing $(marketing_version)"
+    load_asc_env
+    asc_env_ready || { echo "ERROR: App Store Connect credentials missing (fastlane/.env)."; exit 1; }
+    ensure_gems
+    version="$(marketing_version)"
+    build="${2:-$(latest_shipped_build)}"
+    [[ -n "$build" ]] || { echo "ERROR: no build given and none in STATUS.md. Run ship.sh beta first."; exit 1; }
+    version_id="$(asc_version_id "$version")"
+    [[ -n "$version_id" ]] || { echo "ERROR: version $version is not in App Store Connect. Run: ship.sh version $version"; exit 1; }
+    state="$(asc_version_state "$version")"
+    case "$state" in
+      PREPARE_FOR_SUBMISSION|DEVELOPER_REJECTED|REJECTED|METADATA_REJECTED) ;;
+      *) echo "ERROR: version $version is $state; only a version being prepared can be submitted."
+         echo "       Start the next one with: ship.sh version <x.y.z>"; exit 1 ;;
+    esac
+    build_id="$(asc_build_id "$build")"
+    [[ -n "$build_id" ]] || { echo "ERROR: build $build is not VALID in App Store Connect."; exit 1; }
+
+    step "Upload metadata$([[ "${RELEASE_SCREENSHOTS:-}" == 1 ]] && echo " and screenshots")"
+    if [[ "${RELEASE_SCREENSHOTS:-}" == 1 ]]; then
+      DELIVER_OVERWRITE_SCREENSHOTS=true bundle exec fastlane ios upload_metadata screenshots:true
+    else
+      bundle exec fastlane ios upload_metadata
+    fi
+    step "Attach build $build, release ${RELEASE_TYPE:-AFTER_APPROVAL}"
+    asc versions attach-build --version-id "$version_id" --build-id "$build_id" --output table
+    asc versions update --version-id "$version_id" --release-type "${RELEASE_TYPE:-AFTER_APPROVAL}" --output table >/dev/null
+    step "Validate"
+    if ! asc validate --app "$ASC_APP_APPLE_ID" --version-id "$version_id" --output table; then
+      echo "ERROR: App Store Connect reports blocking errors above. Nothing was submitted."
+      exit 1
+    fi
+    if [[ "${CONFIRM:-}" != 1 ]]; then
+      read -r -p "Type $version to submit CALarm $version (build $build) for App Review: " answer
+      [[ "$answer" == "$version" ]] || { echo "Not submitted."; exit 1; }
+    fi
+    step "Submit $version (build $build) for App Review"
+    asc review submit --app "$ASC_APP_APPLE_ID" --version-id "$version_id" --build-id "$build_id" \
+      --platform IOS --confirm --output table
+    state="$(asc_version_state "$version")"
+    echo "    $version is $state"
+    [[ "$state" == WAITING_FOR_REVIEW ]] || { echo "ERROR: expected WAITING_FOR_REVIEW."; exit 1; }
+    step "Record in STATUS.md, push"
+    record_release "$version" "$build" "$state"
+    step "Done: $version (build $build) is waiting for App Review"
+    ;;
+  status)
+    load_asc_env
+    asc versions list --app "$ASC_APP_APPLE_ID" --platform IOS --output table
+    asc builds list --app "$ASC_APP_APPLE_ID" --sort -uploadedDate --limit 5 --output table
+    ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
