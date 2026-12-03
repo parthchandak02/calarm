@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-02** — update this date whenever you change this file.
+**Last updated: 2026-12-03** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -29,7 +29,7 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
-**App Store 1.0: SUBMITTED 2026-12-02, `WAITING_FOR_REVIEW`** (build `20261202.1703`, release After approval, so it goes live when Apple approves). Check with `asc versions list --app 6787163619`. History of the prep: Version 1.0 has build `20261202.1703` attached,
+**App Store 1.0: LIVE (approved 2026-12-03, `READY_FOR_DISTRIBUTION`), was submitted 2026-12-02** (build `20261202.1703`, release After approval, so it goes live when Apple approves). Check with `asc versions list --app 6787163619`. History of the prep: Version 1.0 has build `20261202.1703` attached,
 metadata and new screenshots uploaded, age rating all None, Free in all territories, content
 rights "no third-party content", review contact and notes set. `asc validate`: 0 errors. Left:
 1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed).
