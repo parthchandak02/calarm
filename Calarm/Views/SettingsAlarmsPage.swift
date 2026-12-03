@@ -31,6 +31,23 @@ struct SettingsAlarmsPage: View {
                     onSelect: store.updateDefaultAlarmOffset
                 )
 
+                BoardSectionLabel(title: "Declined meetings")
+                FlapPicker(
+                    options: [false, true],
+                    selection: store.ringDeclinedEvents,
+                    columns: 2,
+                    tileLabel: { $0 ? "RING" : "SILENT" },
+                    accessibilityLabel: { $0 ? "Ring for declined meetings" : "No alarm for declined meetings" },
+                    onSelect: store.updateRingDeclinedEvents
+                )
+                .accessibilityIdentifier("settings.alarms.ringDeclinedEvents")
+
+                Text("Meetings you declined get no alarm unless you arm one yourself.")
+                    .font(CalarmFont.boardDetail)
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 BoardSectionLabel(title: "Snooze · min")
                 FlapPicker(
                     options: SnoozeDurationOption.allCases,

@@ -14,6 +14,7 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var events: [ScheduleEvent] = []
     @Published var defaultAlarmOffset: AlarmOffsetOption
     @Published var defaultSnooze: SnoozeDurationOption
+    @Published private(set) var ringDeclinedEvents: Bool
     @Published var authorizationStatus: EKAuthorizationStatus = .notDetermined
     @Published var isLoading = false
     @Published private(set) var alarmAuthorization: AlarmManager.AuthorizationState = .notDetermined
@@ -94,6 +95,7 @@ final class ScheduleStore: ObservableObject {
         defer { Self.active = self }
         defaultAlarmOffset = preferences.defaultAlarmOffset
         defaultSnooze = preferences.defaultSnooze
+        ringDeclinedEvents = preferences.ringDeclinedEvents
         authorizationStatus = calendarService.authorizationStatus
 
         // Screenshot mode fakes full access in bootstrap; the real status arriving a beat
@@ -240,7 +242,8 @@ final class ScheduleStore: ObservableObject {
                         calendarID: "",
                         calendarTitle: event.calendarTitle,
                         isBusyOnly: event.isBusyOnly,
-                        occurrenceID: event.id
+                        occurrenceID: event.id,
+                        isDeclined: event.isDeclined
                     )
                 }
                 let fetched = await googleCalendarService.fetchUpcomingEvents(
@@ -258,8 +261,12 @@ final class ScheduleStore: ObservableObject {
                         calendarTitle: googleEvent.calendarTitle,
                         source: .google,
                         calendarColorHex: nil,
-                        alarmOffsets: preferences.alarmOffsets(for: googleEvent.occurrenceID),
-                        isBusyOnly: googleEvent.isBusyOnly
+                        alarmOffsets: preferences.effectiveAlarmOffsets(
+                            for: googleEvent.occurrenceID,
+                            isDeclined: googleEvent.isDeclined
+                        ),
+                        isBusyOnly: googleEvent.isBusyOnly,
+                        isDeclined: googleEvent.isDeclined
                     )
                 })
             }
@@ -281,6 +288,9 @@ final class ScheduleStore: ObservableObject {
                     let occurrence = EventOccurrenceID(eventIdentifier: eventIdentifier, startDate: ekEvent.startDate)
                     let trimmed = ekEvent.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     let title = trimmed.isEmpty ? "Untitled" : trimmed
+                    let declined = ekEvent.attendees?.contains {
+                        $0.isCurrentUser && $0.participantStatus == .declined
+                    } ?? false
                     return ScheduleEvent(
                         id: occurrence.rawValue,
                         title: title,
@@ -290,7 +300,11 @@ final class ScheduleStore: ObservableObject {
                         calendarTitle: ekEvent.calendar.title,
                         source: .eventKit,
                         calendarColorHex: CalendarColor.hexString(from: ekEvent.calendar.cgColor),
-                        alarmOffsets: preferences.alarmOffsets(for: occurrence.rawValue)
+                        alarmOffsets: preferences.effectiveAlarmOffsets(
+                            for: occurrence.rawValue,
+                            isDeclined: declined
+                        ),
+                        isDeclined: declined
                     )
                 })
             }
@@ -363,7 +377,10 @@ final class ScheduleStore: ObservableObject {
             } else {
                 preferences.addAlarmOffset(defaultAlarmOffset.enablingFallback, for: eventID)
             }
-            events[index].alarmOffsets = preferences.alarmOffsets(for: eventID)
+            if events[index].isDeclined {
+                preferences.markArmedByHandWhileDeclined(eventID)
+            }
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
         }
 
         requestReschedule()
@@ -374,7 +391,10 @@ final class ScheduleStore: ObservableObject {
         guard !events[index].alarmOffsets.contains(offset) else { return }
 
         preferences.addAlarmOffset(offset, for: eventID)
-        events[index].alarmOffsets = preferences.alarmOffsets(for: eventID)
+        if events[index].isDeclined {
+            preferences.markArmedByHandWhileDeclined(eventID)
+        }
+        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
         requestReschedule()
     }
 
@@ -382,7 +402,7 @@ final class ScheduleStore: ObservableObject {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
 
         preferences.removeAlarmOffset(offset, for: eventID)
-        events[index].alarmOffsets = preferences.alarmOffsets(for: eventID)
+        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
         requestReschedule()
     }
 
@@ -396,7 +416,7 @@ final class ScheduleStore: ObservableObject {
         defaultAlarmOffset = offset
         preferences.defaultAlarmOffset = offset
         for index in events.indices {
-            events[index].alarmOffsets = preferences.alarmOffsets(for: events[index].id)
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
         }
         requestReschedule()
         let count = DefaultAlarmChange.eventIDsToAlign(events, to: offset).count
@@ -411,7 +431,7 @@ final class ScheduleStore: ObservableObject {
         guard !ids.isEmpty else { return }
         for index in events.indices where ids.contains(events[index].id) {
             preferences.setAlarmOffsets([offer.offset], for: events[index].id)
-            events[index].alarmOffsets = preferences.alarmOffsets(for: events[index].id)
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
         }
         requestReschedule()
     }
@@ -423,6 +443,15 @@ final class ScheduleStore: ObservableObject {
     func updateDefaultSnooze(_ snooze: SnoozeDurationOption) {
         defaultSnooze = snooze
         preferences.defaultSnooze = snooze
+        requestReschedule()
+    }
+
+    func updateRingDeclinedEvents(_ enabled: Bool) {
+        ringDeclinedEvents = enabled
+        preferences.ringDeclinedEvents = enabled
+        for index in events.indices where events[index].isDeclined {
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: true)
+        }
         requestReschedule()
     }
 
@@ -597,9 +626,10 @@ final class ScheduleStore: ObservableObject {
         var changed = false
 
         if enabled {
-            for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty {
+            for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty
+                && (!events[index].isDeclined || ringDeclinedEvents) {
                 preferences.addAlarmOffset(offset, for: events[index].id)
-                events[index].alarmOffsets = preferences.alarmOffsets(for: events[index].id)
+                events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
                 changed = true
             }
         } else {
@@ -705,7 +735,7 @@ final class ScheduleStore: ObservableObject {
         preferences.moveOverrides(moves)
         let targets = Set(moves.values)
         for index in current.indices where targets.contains(current[index].id) {
-            current[index].alarmOffsets = preferences.alarmOffsets(for: current[index].id)
+            current[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: current[index].id, isDeclined: current[index].isDeclined)
         }
         ActivityLog.record(.sync, "kept settings of \(moves.count) moved event\(moves.count == 1 ? "" : "s")")
     }

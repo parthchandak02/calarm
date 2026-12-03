@@ -56,6 +56,13 @@ nonisolated struct GoogleCalendarEvent: Decodable {
     /// Read-only and immutable after creation. EventKit has no equivalent, so this is
     /// the one classification signal the Google path gets and the EventKit path cannot.
     let eventType: String?
+    let attendees: [GoogleEventAttendee]?
+
+    /// Google always includes the requesting user among `attendees`, even when the list is
+    /// truncated, so `self` reliably carries their own RSVP.
+    var isDeclinedBySelf: Bool {
+        attendees?.contains { $0.isSelf == true && $0.responseStatus == "declined" } ?? false
+    }
 
     var isCancelled: Bool { status == "cancelled" }
 
@@ -95,6 +102,16 @@ nonisolated struct GoogleCalendarEvent: Decodable {
     }
 }
 
+nonisolated struct GoogleEventAttendee: Decodable {
+    let isSelf: Bool?
+    let responseStatus: String?
+
+    enum CodingKeys: String, CodingKey {
+        case isSelf = "self"
+        case responseStatus
+    }
+}
+
 nonisolated struct GoogleEventDateTime: Decodable {
     let dateTime: String?
     let date: String?
@@ -111,6 +128,7 @@ nonisolated struct GoogleCalendarFetchedEvent: Equatable, Sendable {
     let calendarTitle: String
     let isBusyOnly: Bool
     let occurrenceID: String
+    var isDeclined: Bool = false
 
     static func occurrenceID(googleEventID: String, startDate: Date) -> String {
         EventOccurrenceID(eventIdentifier: "google.\(googleEventID)", startDate: startDate).rawValue

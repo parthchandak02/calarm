@@ -50,6 +50,10 @@ from `/docs`, and Pages on a private repo needs a paid plan, so making it privat
 break both App Store and Google OAuth review links.
 Full checklist: [YOUR_ACTIONS.md](docs/app-store/YOUR_ACTIONS.md).
 
+**Check declined meetings (next build).** A meeting you declined shows `declined` and does
+not ring. Tap its square: it arms and rings. Settings → Alarms → Declined meetings → RING:
+all declined meetings get their default alarm back. Works for iOS calendars and Google.
+
 **Check the next-alarm board (next build).** Arm an event a few minutes out, background CALarm
 for a while, reopen it: the board counts to that ring, not hours ahead. When it rings, the
 board moves straight to the following alarm; it must never count to a meeting's start. If

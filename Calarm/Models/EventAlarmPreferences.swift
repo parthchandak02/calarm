@@ -15,6 +15,23 @@ struct EventOverride: Codable, Equatable {
     /// Legacy single-offset storage (migrated on read).
     var legacyOffsetMinutes: Int?
     var legacyEnabled: Bool?
+    /// The user armed this event by hand although they declined it, so it rings anyway.
+    var ringWhenDeclined: Bool?
+}
+
+/// Declined meetings ring only when the user asks: the setting for all of them, or arming
+/// one by hand. The owner's call (2026-12-02), deliberately not fail-open: a declined
+/// meeting is one the user said they will not attend, and its alarm was pure noise.
+enum DeclinedEventPolicy {
+    nonisolated static func offsets(
+        _ offsets: [AlarmOffsetOption],
+        isDeclined: Bool,
+        ringDeclinedEvents: Bool,
+        armedByHand: Bool
+    ) -> [AlarmOffsetOption] {
+        guard isDeclined, !ringDeclinedEvents, !armedByHand else { return offsets }
+        return []
+    }
 }
 
 @MainActor
@@ -37,6 +54,28 @@ final class EventAlarmPreferences {
         set {
             CalarmPersistence.setString(newValue.rawValue, forKey: CalarmPersistence.Key.defaultAlarmOffset)
         }
+    }
+
+    var ringDeclinedEvents: Bool {
+        get { CalarmPersistence.bool(forKey: CalarmPersistence.Key.ringDeclinedEvents) }
+        set { CalarmPersistence.setBool(newValue, forKey: CalarmPersistence.Key.ringDeclinedEvents) }
+    }
+
+    /// What actually rings for an event: its stored or default offsets after the
+    /// declined-meeting rule. `alarmOffsets(for:)` stays the raw stored value.
+    func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {
+        DeclinedEventPolicy.offsets(
+            alarmOffsets(for: occurrenceID),
+            isDeclined: isDeclined,
+            ringDeclinedEvents: ringDeclinedEvents,
+            armedByHand: overrides(for: occurrenceID).ringWhenDeclined == true
+        )
+    }
+
+    func markArmedByHandWhileDeclined(_ occurrenceID: String) {
+        var override = overrides(for: occurrenceID)
+        override.ringWhenDeclined = true
+        save(override, for: occurrenceID)
     }
 
     var defaultSnooze: SnoozeDurationOption {
@@ -76,7 +115,9 @@ final class EventAlarmPreferences {
 
     func alarmOffsets(for occurrenceID: String) -> [AlarmOffsetOption] {
         let override = overrides(for: occurrenceID)
-        let hasStoredOverride = allOverrides()[occurrenceID] != nil
+        var flagsOnly = override
+        flagsOnly.ringWhenDeclined = nil
+        let hasStoredOverride = allOverrides()[occurrenceID] != nil && flagsOnly != EventOverride()
 
         if let rawValues = override.alarmOffsets {
             return rawValues.compactMap(AlarmOffsetOption.init(rawValue:))
@@ -187,6 +228,7 @@ final class EventAlarmPreferences {
             && override.pausedAlarmOffsets == nil
             && override.legacyEnabled == nil
             && override.legacyOffsetMinutes == nil
+            && override.ringWhenDeclined == nil
         if isEmpty {
             all.removeValue(forKey: occurrenceID)
         } else {

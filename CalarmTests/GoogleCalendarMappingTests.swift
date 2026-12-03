@@ -98,4 +98,37 @@ final class GoogleCalendarMappingTests: XCTestCase {
         XCTAssertEqual(event.created, "2026-09-18T12:00:00.000Z")
         XCTAssertEqual(event.updated, "2026-09-18T12:30:00.000Z")
     }
+
+    // MARK: - Declined RSVP
+
+    private func decodeAttendees(_ attendees: String) throws -> GoogleCalendarEvent {
+        let json = """
+        {"id": "e1", "status": "confirmed", "summary": "Sync",
+         "start": {"dateTime": "2026-12-03T10:00:00-08:00"},
+         "end": {"dateTime": "2026-12-03T10:30:00-08:00"},
+         "attendees": \(attendees)}
+        """
+        return try JSONDecoder().decode(GoogleCalendarEvent.self, from: Data(json.utf8))
+    }
+
+    func testSelfDeclinedIsDeclined() throws {
+        let event = try decodeAttendees("""
+        [{"email": "a@example.com", "responseStatus": "accepted"},
+         {"email": "me@example.com", "self": true, "responseStatus": "declined"}]
+        """)
+        XCTAssertTrue(event.isDeclinedBySelf)
+    }
+
+    func testOtherAttendeeDecliningIsNotSelf() throws {
+        let event = try decodeAttendees("""
+        [{"email": "a@example.com", "responseStatus": "declined"},
+         {"email": "me@example.com", "self": true, "responseStatus": "accepted"}]
+        """)
+        XCTAssertFalse(event.isDeclinedBySelf)
+    }
+
+    func testNoAttendeesIsNotDeclined() throws {
+        let event = try decodeAttendees("[]")
+        XCTAssertFalse(event.isDeclinedBySelf)
+    }
 }

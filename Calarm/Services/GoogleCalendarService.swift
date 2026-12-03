@@ -283,7 +283,8 @@ final class GoogleCalendarService: ObservableObject {
             occurrenceID: GoogleCalendarFetchedEvent.occurrenceID(
                 googleEventID: googleEventID,
                 startDate: dates.start
-            )
+            ),
+            isDeclined: event.isDeclinedBySelf
         )
     }
 }

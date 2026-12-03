@@ -54,6 +54,12 @@ final class DepartureBoardTests: XCTestCase {
         XCTAssertEqual(DepartureBoard.rowLabel(for: event(startIn: -60, offsets: [.tenMinutes]), tooSoon: false, missed: true), "missed")
     }
 
+    func testDeclinedEventWithoutAlarmReadsDeclined() {
+        var declined = event(startIn: 3_600, offsets: [])
+        declined.isDeclined = true
+        XCTAssertEqual(DepartureBoard.rowLabel(for: declined, tooSoon: false), "declined")
+    }
+
     func testDayTitleNamesTodayAndTomorrow() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

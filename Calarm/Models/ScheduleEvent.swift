@@ -19,6 +19,8 @@ struct ScheduleEvent: Identifiable, Equatable {
     var alarmOffsets: [AlarmOffsetOption]
     /// From a calendar shared as free/busy only, so the title is a placeholder.
     var isBusyOnly: Bool = false
+    /// The user declined this meeting in their calendar.
+    var isDeclined: Bool = false
 
     var alarmEnabled: Bool {
         !alarmOffsets.isEmpty

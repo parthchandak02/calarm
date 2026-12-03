@@ -143,7 +143,10 @@ is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
 - **Do not send repo content to third-party services.** No paste sites or file hosts.
 - **A missed meeting is this app's worst outcome.** When a design choice is ambiguous,
   fail *open* — show the event, ring the alarm. Every filter here that could hide an event
-  defaults to showing it, deliberately.
+  defaults to showing it, deliberately. **One owner-approved exception (2026-12-02):** a
+  meeting the user *declined* gets no alarm by default (`DeclinedEventPolicy`); it still
+  shows, reads `declined`, and rings if armed by hand or with Settings → Alarms →
+  Declined meetings → RING. Do not widen this to other filters.
 
 ## Code conventions
 

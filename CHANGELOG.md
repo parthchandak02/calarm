@@ -15,6 +15,19 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-02
+
+### Changed
+
+- **Declined meetings no longer ring by default.** An event you declined (your own RSVP:
+  EventKit `participantStatus == .declined` for the current user, Google attendee
+  `self: true` with `responseStatus: declined`) still shows, labelled `declined`, but its
+  default alarm is suppressed. Arming one by hand rings it (stored as `ringWhenDeclined`
+  on the event), and Settings → Alarms → Declined meetings → RING restores alarms for all
+  of them. "Turn all on" skips declined meetings. Owner's request: declined work meetings
+  were still ringing. A deliberate exception to the fail-open rule, recorded in AGENTS.md.
+  11 tests.
+
 ## Build 20261202.1703 — 2026-12-02
 
 ### Fixed
