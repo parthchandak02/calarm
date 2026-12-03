@@ -2,9 +2,6 @@
 app_identifier("com.calarmapp.calarm")
 team_id("M49XY93NTP")
 
-# Numeric Apple ID from App Store Connect (set in fastlane/.env after creating the app record)
-apple_id(ENV["ASC_APP_APPLE_ID"]) if ENV["ASC_APP_APPLE_ID"] && !ENV["ASC_APP_APPLE_ID"].empty?
-
 metadata_path("fastlane/metadata")
 screenshots_path("fastlane/screenshots")
 
