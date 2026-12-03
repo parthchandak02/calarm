@@ -27,16 +27,13 @@ def asc_api_key
 end
 
 def deliver_options
-  opts = {
+  # No apple_id: deliver dropped the option, and the API key plus bundle ID find the app.
+  {
     app_identifier: "com.calarmapp.calarm",
     skip_binary_upload: true,
     force: true,
     precheck_include_in_app_purchases: false
   }
-  if ENV["ASC_APP_APPLE_ID"] && !ENV["ASC_APP_APPLE_ID"].empty?
-    opts[:apple_id] = ENV["ASC_APP_APPLE_ID"]
-  end
-  opts
 end
 
 platform :ios do
