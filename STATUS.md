@@ -36,7 +36,18 @@ rights "no third-party content", review contact and notes set. `asc validate`: 0
    Paid Apps is "Pending User Info" and is not needed for a free app.
 2. **App Privacy** (browser only, no public API): **Data Not Collected**.
 3. ~~Review contact~~: set 2026-12-02 in App Store Connect (the phone stays out of this repo).
-4. ~~Gate 1~~: passed 2026-12-02, owner's call (see Gate 1 below). Then submit.
+4. ~~Gate 1~~: passed 2026-12-02, owner's call (see Gate 1 below).
+5. **App Compliance** (browser only, the sidebar item marked New): the first submit on
+   2026-12-02 failed with "unfulfilled compliance requirement". These are the App Store
+   Regulations and Permits declarations (medical device, personal services); CALarm is none
+   of them. Then submit, release type **After approval** (owner's choice, already set).
+
+**Security check (2026-12-02):** gitleaks and trufflehog over the full history found nothing;
+no credential, provisioning or `.env` file is tracked; no employer reference in tree or
+history. Network use is Google Calendar over HTTPS with `calendar.readonly` only. Deep links
+only navigate. Keep the repo **public**: GitHub Pages serves the privacy and support URLs
+from `/docs`, and Pages on a private repo needs a paid plan, so making it private would
+break both App Store and Google OAuth review links.
 Full checklist: [YOUR_ACTIONS.md](docs/app-store/YOUR_ACTIONS.md).
 
 **Check the next-alarm board (next build).** Arm an event a few minutes out, background CALarm
