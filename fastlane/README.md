@@ -31,14 +31,6 @@ Create App Store Connect app + register bundle IDs (Apple ID + 2FA; does not use
 
 Archive Release build and export App Store IPA
 
-### ios upload_beta
-
-```sh
-[bundle exec] fastlane ios upload_beta
-```
-
-Upload IPA to TestFlight (no review submission)
-
 ### ios upload_metadata
 
 ```sh
