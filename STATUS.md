@@ -29,7 +29,7 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
-**App Store 1.0 (updated 2026-12-02).** Version 1.0 has build `20261202.1703` attached,
+**App Store 1.0: SUBMITTED 2026-12-02, `WAITING_FOR_REVIEW`** (build `20261202.1703`, release After approval, so it goes live when Apple approves). Check with `asc versions list --app 6787163619`. History of the prep: Version 1.0 has build `20261202.1703` attached,
 metadata and new screenshots uploaded, age rating all None, Free in all territories, content
 rights "no third-party content", review contact and notes set. `asc validate`: 0 errors. Left:
 1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed).
@@ -37,7 +37,7 @@ rights "no third-party content", review contact and notes set. `asc validate`: 0
 2. **App Privacy** (browser only, no public API): **Data Not Collected**.
 3. ~~Review contact~~: set 2026-12-02 in App Store Connect (the phone stays out of this repo).
 4. ~~Gate 1~~: passed 2026-12-02, owner's call (see Gate 1 below).
-5. **App Compliance** (browser only, the sidebar item marked New): the first submit on
+5. ~~App Compliance~~: owner declared "not a regulated medical device"; done. The first submit on
    2026-12-02 failed with "unfulfilled compliance requirement". These are the App Store
    Regulations and Permits declarations (medical device, personal services); CALarm is none
    of them. Then submit, release type **After approval** (owner's choice, already set).
