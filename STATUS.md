@@ -15,7 +15,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | | |
 |---|---|
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
-| **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 26.6 = the release toolchain. Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm` (the one `ship.sh` and herdr use); keep both pulled |
+| **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 26.6 = the release toolchain. Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
 | **Latest build** | `20261202.1610` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
 | **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
@@ -31,8 +31,8 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 **App Store release prep (2026-10-03).** Repo side is ready: iPhone only, privacy manifest
 declares no collected data, metadata and review notes rewritten. Before submitting:
-1. **Sign the expired Apple agreement** (App Store Connect → Business). Every `asc` API call
-   fails with "A required agreement is missing or has expired", so `ship.sh beta` will too.
+1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed; the
+   API works again). Paid Apps is "Pending User Info" and is not needed for a free app.
 2. App Privacy in App Store Connect: **Data Not Collected**, matching `PrivacyInfo.xcprivacy`.
 3. Regenerate screenshots (the current ones predate the UI) and upload metadata.
 4. Submit only after Gate 1 and the device checks below pass (owner's call, 2026-10-03).
@@ -295,6 +295,10 @@ These need credentials or console access an agent should not have:
 - **`macmini-remote` is on macOS 26.5.2 with Xcode 26.6.** Xcode 27 needs macOS 26.6+, and
   FileVault is on, so the macOS update's restart could strand the machine at the unlock
   screen without physical or Screen Sharing access. Deferred until someone can reach it.
+  On 2026-12-02 Xcode had vanished from it entirely; 26.6 was reinstalled with `xcodes`
+  (no Simulator runtimes, by the owner's choice: the Mac mini ships with `SKIP_SIM_TESTS=1`).
+  The same day its SSD was found renamed to `\`, breaking `~/projects`; renamed back.
+  Four stale Simulator runtime images remain under `/Library/Developer/CoreSimulator/Volumes`.
 - **The `asc` API key's role cannot read `/builds/{id}/betaGroups`** — returns 403. Verify
   TestFlight distribution via `internalBuildState` instead, which is the state TestFlight
   actually gates on.

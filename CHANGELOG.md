@@ -17,7 +17,17 @@ this file exists so an agent can see the shape of the project's history without 
 
 ## Build 20261202.1610 — 2026-12-02
 
-No user-facing changes recorded.
+No user-facing changes. First build after the Mac mini lost Xcode; shipped with
+`SKIP_SIM_TESTS=1` (tests compiled, not run).
+
+### Fixed (release pipeline)
+
+- **Signing needs no Apple ID in Xcode.** The doctor's Release probe now passes the App
+  Store Connect API key, as the archive already did; a reinstalled Xcode has no account
+  and failed with "No Accounts" (8ffe7dc).
+- **Export no longer fails with "Copy failed".** Xcode's packaging rsync started Homebrew's
+  rsync 3.x as its server, which rejects `--extended-attributes`; the export now runs with
+  `/usr/bin` first on PATH (688773e).
 
 ## Build 20261003.1408 — 2026-10-03
 

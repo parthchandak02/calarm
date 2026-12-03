@@ -94,28 +94,31 @@ role gets 403 on `/builds/{id}/betaGroups`.
 The one place this repo names the owner's machines. Nothing here is secret: `macmini-remote`
 is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
 
-- **Release Mac:** `macmini-remote`, repo at `~/projects/calarm`, Xcode 26 (Swift 6.3).
+- **Release Mac:** `macmini-remote`, repo at `~/projects/calarm`, Xcode 26.6 (Swift 6.3) at
+  `/Applications/Xcode-26.6.0.app`, installed with `xcodes` (macOS 26.5.2 cannot run Xcode 27).
   **Dev Mac:** Xcode 27 (Swift 6.4).
+- **The Mac mini is low on power and disk: no Simulator there.** Never download a Simulator
+  runtime or boot one on it. Always ship with `SKIP_SIM_TESTS=1`, after compiling the tests
+  with `build-for-testing` (see Commands). `~/projects` is a symlink to the external SSD,
+  which must be named `ExternalSSD`; a volume named `\` broke every path on 2026-12-02.
 - **Ship command — hand the owner exactly this**, nothing longer, no local wrapper scripts:
 
   ```bash
-  ssh -t macmini-remote '~/projects/calarm/scripts/ship.sh beta'
+  ssh -t macmini-remote 'SKIP_SIM_TESTS=1 ~/projects/calarm/scripts/ship.sh beta'
   ```
 
   The owner types the keychain password; never handle it. Afterwards `git pull` here.
-- **Passwordless ship via herdr** (preferred when it works): the Mac mini runs a persistent
-  `herdr` server whose login keychain stays unlocked. Its `calarm` space has a `ship` tab
-  (pane `wC:p1`) created with `SSH_CONNECTION=` empty, so the script takes its
-  "already unlocked" path:
+- **Agent-run ship via `hc`** (herdr-core, which replaced `herdr`; `~/.local/bin/hc`): start
+  the ship in a persistent terminal with SSH variables cleared, so it outlives the SSH call:
 
   ```bash
-  ssh macmini-remote 'herdr pane run wC:p1 "./scripts/ship.sh beta"'
+  ssh macmini-remote 'export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH; hc rm calarm-ship; hc run --bg --no-parent --outlive-parent --name calarm-ship --cwd ~/projects/calarm -- env SSH_CONNECTION= SSH_CLIENT= SSH_TTY= SKIP_SIM_TESTS=1 ./scripts/ship.sh beta'
   ```
 
-  Watch with `ssh macmini-remote 'herdr pane read wC:p1 --source recent --lines 40'`. If the
-  keychain has locked, the script prompts inside that pane; fall back to the command above.
-  If the pane is gone, `herdr workspace list` / `herdr pane list` on the Mac mini.
-  Full playbook: the `herdr-remote-build` skill.
+  Watch with `hc read calarm-ship`. If the keychain is locked the script prompts there; the
+  owner types the password via `ssh -t macmini-remote '~/.local/bin/hc attach calarm-ship'`
+  (`ctrl+\` detaches). Signing is headless with the App Store Connect API key, so a
+  reinstalled Xcode needs no Apple ID account. Full playbook: the `herdr-remote-build` skill.
 - **Compile check on the release Mac** (no keychain needed):
 
   ```bash
