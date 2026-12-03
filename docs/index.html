@@ -3,105 +3,156 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CALarm — Calendar alarms for iOS 26</title>
-  <meta name="description" content="CALarm connects your calendar to AlarmKit countdown alarms, Live Activities, and the Dynamic Island.">
-  <style>
-    :root {
-      color-scheme: dark light;
-      --bg: #0f0f12;
-      --text: #f5f5f7;
-      --muted: #a1a1aa;
-      --accent: #ff7340;
-      --card: #1a1a20;
-      --border: #2a2a32;
-    }
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #fafafa;
-        --text: #111;
-        --muted: #555;
-        --card: #fff;
-        --border: #e5e5ea;
-      }
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-    }
-    .wrap { max-width: 52rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-    .brand {
-      font-size: 2rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      margin: 0 0 0.5rem;
-    }
-    .tagline { color: var(--muted); font-size: 1.125rem; margin: 0 0 2rem; }
-    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: 2rem 0; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.25rem;
-    }
-    .card h2 { font-size: 1rem; margin: 0 0 0.5rem; }
-    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .links { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin-top: 2rem; }
-    .badge {
-      display: inline-block;
-      margin-top: 1.5rem;
-      padding: 0.6rem 1rem;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #111;
-      font-weight: 600;
-      font-size: 0.9rem;
-    }
-    footer { margin-top: 3rem; color: var(--muted); font-size: 0.875rem; }
-  </style>
+  <title>CALarm: meeting alarms that count down</title>
+  <meta name="description" content="CALarm turns your calendar events into real iPhone alarms, with a countdown on the Lock Screen and in the Dynamic Island.">
+  <meta name="apple-itunes-app" content="app-id=6787163619">
+  <meta property="og:title" content="CALarm: meeting alarms that count down">
+  <meta property="og:description" content="Your calendar events, as real iPhone alarms with a live countdown.">
+  <meta property="og:image" content="https://calarm.parthchandak.info/assets/screens/schedule.jpg">
+  <meta name="theme-color" content="#0f0f12">
+  <link rel="icon" href="assets/logo-120.png">
+  <link rel="apple-touch-icon" href="assets/logo-120.png">
+  <link rel="preload" href="assets/fonts/GeistPixel-Square.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-  <div class="wrap">
-    <p class="brand">CALarm</p>
-    <p class="tagline">Calendar-aware countdown alarms for iOS 26 — AlarmKit, Live Activities, on-device privacy.</p>
+  <div class="page">
+    <header class="top">
+      <a class="wordmark" href="./"><img src="assets/logo-120.png" alt="">CALarm</a>
+      <nav aria-label="Site">
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </header>
 
-    <div class="grid">
-      <div class="card">
-        <h2>Week schedule</h2>
-        <p>See the next 7 days grouped by day. Turn alarms on per event or in bulk.</p>
-      </div>
-      <div class="card">
-        <h2>Multiple alarms</h2>
-        <p>Add several lead times per event — from 1 minute to 1 day before.</p>
-      </div>
-      <div class="card">
-        <h2>Live Activities</h2>
-        <p>Follow countdowns on the Lock Screen and Dynamic Island.</p>
-      </div>
-      <div class="card">
-        <h2>Private by design</h2>
-        <p>Calendar data stays on your device. No accounts, no analytics.</p>
-      </div>
-    </div>
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+        <h1>Your meetings, as real alarms.</h1>
+        <p class="lede">CALarm reads your calendar and rings an actual iPhone alarm before each meeting you choose, with a countdown on the Lock Screen and in the Dynamic Island. Not a notification you swipe away.</p>
+        <div class="cta-row">
+          <a class="store" href="https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619">Get CALarm on the App Store</a>
+          <small>Free. iPhone with iOS 26 or later.</small>
+        </div>
+        </div>
 
-    <p><strong>Requires iOS 26 or later.</strong></p>
+        <div class="board" role="img" aria-label="CALarm's schedule: a countdown to the next alarm and the upcoming meetings.">
+          <p class="board-label">Next alarm</p>
+          <div class="flaps" aria-hidden="true">
+            <div class="flap-group"><div class="flap-pair"><span class="flap" data-d="0">0</span><span class="flap" data-d="1">0</span></div><span class="unit">hrs</span></div>
+            <span class="colon">:</span>
+            <div class="flap-group"><div class="flap-pair"><span class="flap" data-d="2">0</span><span class="flap" data-d="3">0</span></div><span class="unit">min</span></div>
+            <span class="colon">:</span>
+            <div class="flap-group"><div class="flap-pair"><span class="flap" data-d="4">0</span><span class="flap" data-d="5">0</span></div><span class="unit">sec</span></div>
+          </div>
+          <ul class="rows" aria-hidden="true">
+            <li class="next"><span class="when" data-slot="0"></span><span class="cal" style="background: var(--sky)"></span><span class="what">Team standup</span><span class="lead">−10m</span><span class="box"></span></li>
+            <li><span class="when" data-slot="1"></span><span class="cal" style="background: var(--sky)"></span><span class="what">Design review</span><span class="lead">−30m −10m</span><span class="box"></span></li>
+            <li class="off"><span class="when" data-slot="2"></span><span class="cal" style="background: var(--mint)"></span><span class="what">Dentist</span><span class="lead">off</span><span class="box"></span></li>
+            <li><span class="when" data-slot="3"></span><span class="cal" style="background: var(--sky)"></span><span class="what">Client demo</span><span class="lead">−1h</span><span class="box"></span></li>
+          </ul>
+        </div>
+      </section>
 
-    <div class="links">
-      <a href="privacy.html">Privacy Policy</a>
-      <a href="support.html">Support</a>
-      <a href="https://github.com/parthchandak02/calarm">Source on GitHub</a>
-    </div>
+      <section class="block" aria-labelledby="how">
+        <h2 id="how">How it works</h2>
+        <ol class="steps">
+          <li>
+            <h3>Connect your calendar</h3>
+            <p>CALarm reads the calendars on your iPhone, and Google Calendar directly if you want it.</p>
+          </li>
+          <li>
+            <h3>Tap the square</h3>
+            <p>Arm any event, add more than one alarm, or set a default for new events.</p>
+          </li>
+          <li>
+            <h3>It rings</h3>
+            <p>A real alarm, even on silent, with a live countdown before it goes off. Snooze or stop it from the Lock Screen.</p>
+          </li>
+        </ol>
+      </section>
 
-    <span class="badge">Coming soon to the App Store</span>
+      <section class="block" aria-labelledby="look">
+        <h2 id="look">What it looks like</h2>
+        <div class="shots">
+          <figure><img src="assets/screens/schedule.jpg" width="507" height="1100" loading="lazy" alt="The schedule: a flap-board countdown to the next alarm above the week's events."><figcaption>Your week, with the next alarm on top.</figcaption></figure>
+          <figure><img src="assets/screens/event.jpg" width="507" height="1100" loading="lazy" alt="An event with two alarms, 30 and 10 minutes before."><figcaption>As many alarms per event as you need.</figcaption></figure>
+          <figure><img src="assets/screens/settings.jpg" width="507" height="1100" loading="lazy" alt="Settings: default alarm, calendars, look and status, with a test alarm button."><figcaption>Defaults, calendars and a test alarm.</figcaption></figure>
+        </div>
+      </section>
 
-    <footer>
-      <p>© 2026 CALarm · <a href="mailto:parth.chandak02@gmail.com">Contact</a></p>
+      <section class="block" aria-labelledby="facts">
+        <h2 id="facts">The details</h2>
+        <div class="facts">
+          <div>
+            <h3>What it does</h3>
+            <ul>
+              <li>Alarms from 1 minute to 1 day before an event.</li>
+              <li>Ring or vibrate, and a snooze length you pick.</li>
+              <li>iCloud, Exchange and other iPhone calendars, plus Google Calendar.</li>
+              <li>Google Calendar focus time and out-of-office entries never ring.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What it doesn't do</h3>
+            <ul>
+              <li>No account to create, and no CALarm server.</li>
+              <li>No analytics, ads or tracking.</li>
+              <li>Your calendar never leaves your iPhone.</li>
+              <li>It only reads your calendar; it can't change it.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>© 2026 Parth Chandak</span>
+      <nav aria-label="Footer">
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="https://github.com/parthchandak02/calarm">Source code</a>
+        <a href="mailto:parth.chandak02@gmail.com">Email</a>
+      </nav>
     </footer>
   </div>
+
+  <script>
+    (() => {
+      const minute = 60 * 1000;
+      const now = new Date();
+      const roundUp = (date, step) => new Date(Math.ceil(date / (step * minute)) * step * minute);
+      const atDay = (days, h, m) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
+      const standup = roundUp(new Date(+now + 25 * minute), 30);
+      const starts = [standup, new Date(+standup + 150 * minute), atDay(1, 15, 30), atDay(2, 10, 0)];
+      let ring = new Date(+standup - 10 * minute);
+
+      const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+      const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+      document.querySelectorAll("[data-slot]").forEach(el => {
+        const start = starts[+el.dataset.slot];
+        const sameDay = start.toDateString() === now.toDateString();
+        el.textContent = sameDay ? timeFmt.format(start) : dayFmt.format(start) + " " + timeFmt.format(start).replace(/:00(?=\s|$)/, "");
+      });
+
+      const flaps = [...document.querySelectorAll(".flap")];
+      const tick = () => {
+        let left = Math.max(0, Math.round((ring - Date.now()) / 1000));
+        if (left === 0) { ring = new Date(Date.now() + 15 * minute); left = 15 * 60; }
+        const digits = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
+          .map(n => String(n).padStart(2, "0")).join("");
+        flaps.forEach((flap, i) => {
+          if (flap.textContent !== digits[i]) {
+            flap.textContent = digits[i];
+            flap.classList.remove("turn");
+            void flap.offsetWidth;
+            flap.classList.add("turn");
+          }
+        });
+      };
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
 </body>
 </html>

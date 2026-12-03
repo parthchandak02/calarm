@@ -3,35 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CALarm Support</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.6; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
-    h1, h2 { line-height: 1.25; }
-    a { color: #007aff; }
-    code { font-size: 0.95em; }
-  </style>
+  <title>CALarm support</title>
+  <meta name="theme-color" content="#0f0f12">
+  <link rel="icon" href="assets/logo-120.png">
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-  <h1>CALarm Support</h1>
-  <p>CALarm is a calendar-aware countdown alarm app for <strong>iOS 26+</strong> using Apple’s AlarmKit, Live Activities, and EventKit.</p>
+  <div class="page">
+    <header class="top">
+      <a class="wordmark" href="./"><img src="assets/logo-120.png" alt="">CALarm</a>
+      <nav aria-label="Site">
+        <a href="support.html" aria-current="page">Support</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </header>
+    <main class="prose">
+      <h1>Support</h1>
+      <p>Questions, a bug, or an alarm that did not ring? Email <a href="mailto:parth.chandak02@gmail.com">parth.chandak02@gmail.com</a>. If it is about an alarm, attach the log from <strong>Settings → Status → Share log</strong> in CALarm; it shows what was scheduled and when.</p>
 
-  <h2>Contact</h2>
-  <p>Email: <a href="mailto:parth.chandak02@gmail.com">parth.chandak02@gmail.com</a></p>
+      <h2>What you need</h2>
+      <ul>
+        <li>An iPhone with iOS 26 or later.</li>
+        <li>Calendar access, so CALarm can list your events.</li>
+        <li>Alarm access, which CALarm asks for the first time you arm an event.</li>
+      </ul>
 
-  <h2>Requirements</h2>
-  <ul>
-    <li>iOS 26 or later</li>
-    <li>Calendar permission (read upcoming events)</li>
-    <li>Alarms permission (AlarmKit)</li>
-  </ul>
+      <h2>Check that alarms work</h2>
+      <p>Open <strong>Settings</strong> in CALarm and tap <strong>Test alarm</strong>. A countdown appears on the Lock Screen and the alarm rings about 16 seconds later. If it does not, the answers below usually explain why.</p>
 
-  <h2>Common issues</h2>
-  <p><strong>No events showing.</strong> Open Settings → Privacy &amp; Security → Calendars and allow CALarm. Return to the app and tap Refresh.</p>
-  <p><strong>Alarms not firing.</strong> Open Settings → CALarm and ensure alarms are allowed. Confirm the event alarm is enabled in CALarm.</p>
-  <p><strong>Live Activity not visible.</strong> Ensure Live Activities are enabled for CALarm in iOS Settings.</p>
+      <h2>No events show up</h2>
+      <p>Open iOS <strong>Settings → Privacy &amp; Security → Calendars</strong> and give CALarm full access, then pull to refresh in CALarm. In CALarm, <strong>Settings → Calendars</strong> lists every calendar it can see; make sure the ones you want are on. All-day events are left out on purpose.</p>
 
-  <h2>Privacy</h2>
-  <p>See our <a href="privacy.html">Privacy Policy</a>. Calendar data and preferences stay on your device.</p>
+      <h2>An alarm did not ring</h2>
+      <p>Check iOS <strong>Settings → CALarm</strong> and make sure Alarms are allowed. In CALarm, an event with an alarm shows a filled square and its lead time, such as <strong>−10m</strong>. If <strong>Settings → Alarms → Sound</strong> is set to Vibrate, the alarm vibrates instead of ringing.</p>
+
+      <h2>No countdown on the Lock Screen</h2>
+      <p>Allow Live Activities in iOS <strong>Settings → CALarm</strong>. The countdown appears a set time before each alarm; change how long in CALarm under <strong>Settings → Alarms → Island</strong>.</p>
+
+      <h2>Google Calendar</h2>
+      <p>In CALarm, open <strong>Settings → Calendars → Connect Google Calendar</strong> and sign in. CALarm only reads your calendar. Some work and school accounts block third-party apps; ask your administrator if sign-in is refused. To disconnect, use <strong>Disconnect</strong> on the same page, or remove CALarm at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+      <h2>Privacy</h2>
+      <p>Your calendar and settings stay on your iPhone, and CALarm has no accounts or servers. The <a href="privacy.html">privacy policy</a> has the details.</p>
+    </main>
+    <footer class="foot">
+      <span>© 2026 Parth Chandak</span>
+      <nav aria-label="Footer">
+        <a href="./">Home</a>
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="mailto:parth.chandak02@gmail.com">Email</a>
+      </nav>
+    </footer>
+  </div>
 </body>
 </html>

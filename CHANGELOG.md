@@ -15,6 +15,16 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-03
+
+### Changed
+
+- **Website redesign** (calarm.parthchandak.info, GitHub Pages from `docs/`). The landing
+  page now uses the app's own look: a live flap-board countdown in Geist Pixel, the real
+  screenshots, how it works, and an App Store link in place of "Coming soon". Support was
+  rewritten around the app's real settings; the privacy policy is restyled with its text
+  unchanged (Google's verification links to it). One shared `docs/assets/site.css`.
+
 ## Build 20261203.1030 — 2026-12-02
 
 ### Changed
@@ -65,6 +75,16 @@ No user-facing changes. First build after the Mac mini lost Xcode; shipped with
 ## Build 20261003.1408 — 2026-10-03
 
 No user-facing changes recorded.
+
+## Unreleased — 2026-12-03
+
+### Changed
+
+- **Website redesign** (calarm.parthchandak.info, GitHub Pages from `docs/`). The landing
+  page now uses the app's own look: a live flap-board countdown in Geist Pixel, the real
+  screenshots, how it works, and an App Store link in place of "Coming soon". Support was
+  rewritten around the app's real settings; the privacy policy is restyled with its text
+  unchanged (Google's verification links to it). One shared `docs/assets/site.css`.
 
 ## Unreleased
 
