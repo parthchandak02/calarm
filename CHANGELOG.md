@@ -19,6 +19,13 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Changed
 
+- **Release pipeline: one command each for TestFlight and the App Store** (b94ce28).
+  `ship.sh version`, `ship.sh release` and `ship.sh status` are new; `release` replaces
+  the ten hand-run `asc` and fastlane commands of the 1.0 submission. Every failure from
+  the 2026-12-02 ships is now fixed in the library (locale, `asc` key symlink and
+  telemetry, stale gems) or caught by doctor with its fix (missing Xcode, a backslash in
+  the repo path). `SKIP_SIM_TESTS=1` now compiles the tests instead of skipping them.
+
 - **Declined meetings no longer ring by default.** An event you declined (your own RSVP:
   EventKit `participantStatus == .declined` for the current user, Google attendee
   `self: true` with `responseStatus: declined`) still shows, labelled `declined`, but its

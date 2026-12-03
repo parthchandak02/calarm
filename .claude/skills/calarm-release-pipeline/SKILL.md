@@ -24,6 +24,9 @@ about which build they meant.
 | `./scripts/ship.sh doctor` | Toolchain, credentials, signing probe, ASC auth |
 | `./scripts/ship.sh stamp` | Fresh `YYYYMMDD.HHmm` CFBundleVersion (`deploy.sh` calls it) |
 | `./scripts/ship.sh metadata` / `screenshots` | App Store metadata upload / screenshot generation |
+| `./scripts/ship.sh version <x.y.z>` | Start the next App Store version: create it in ASC (copying metadata), set `MARKETING_VERSION`, commit, push |
+| `./scripts/ship.sh release [build]` | App Review submission: metadata, attach build (default: STATUS *Latest build*), release type, `asc validate`, typed confirm (`CONFIRM=1` skips), submit, verify `WAITING_FOR_REVIEW`, record in STATUS |
+| `./scripts/ship.sh status` | App Store versions and recent builds |
 | `./deploy.sh 1` / `./deploy.sh 2` | Simulator / physical device debug install |
 
 ## Config

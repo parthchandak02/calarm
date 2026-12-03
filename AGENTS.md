@@ -60,8 +60,18 @@ xcrun simctl delete "$UDID"
 ./scripts/ship.sh doctor          # run before anything release-shaped
 ./scripts/ship.sh beta            # the whole TestFlight ship (on the signing Mac)
 ./scripts/ship.sh finish <build>  # resume a ship that failed after the upload
+./scripts/ship.sh status          # App Store versions, recent builds, review state
+./scripts/ship.sh version 1.0.1   # start the next App Store version (ASC + MARKETING_VERSION)
+./scripts/ship.sh release [build] # metadata, attach, validate, typed confirm, submit, record
 ./deploy.sh 1                     # simulator      ./deploy.sh 2   # device
 ```
+
+**An App Store update is three commands on the Mac mini:** `ship.sh version x.y.z` (once
+per release), `ship.sh beta` (as often as needed; test on device), then `ship.sh release`,
+which sends STATUS.md's latest TestFlight build to App Review and records it. `release`
+asks the owner to type the version before submitting; an agent sets `CONFIRM=1` only after
+the owner said "submit" in chat. Submitting to App Review is outward-facing: never on an
+agent's own initiative. App Privacy, App Compliance and agreements stay browser-only.
 
 **Shipping is one script, `scripts/ship.sh`; its steps are functions in
 `scripts/lib/pipeline.sh`.** `SKIP_SIM_TESTS=1 ./scripts/ship.sh beta` skips the Simulator
@@ -119,12 +129,13 @@ is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
   owner types the password via `ssh -t macmini-remote '~/.local/bin/hc attach calarm-ship'`
   (`ctrl+\` detaches). Signing is headless with the App Store Connect API key, so a
   reinstalled Xcode needs no Apple ID account. Full playbook: the `herdr-remote-build` skill.
-- **`asc` and fastlane over SSH on the Mac mini.** `asc` 7.x refuses a symlinked key, so
-  export `ASC_PRIVATE_KEY_PATH=$(realpath "$ASC_KEY_PATH")` after sourcing `fastlane/.env`.
-  Its telemetry is disabled (`asc telemetry disable`); keep it off. fastlane needs
-  `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8` there or `deliver` dies on "invalid byte sequence".
-  Metadata and screenshots: `DELIVER_OVERWRITE_SCREENSHOTS=true bundle exec fastlane ios
-  upload_metadata screenshots:true`. Generate screenshots on the dev Mac, never the mini.
+- **`asc` and fastlane quirks are handled in `scripts/lib/pipeline.sh`**, so go through
+  `ship.sh` rather than calling them by hand: `load_asc_env` exports the key's real path
+  (`asc` 7 refuses a symlink), the library sets a UTF-8 locale (fastlane over SSH dies
+  without one) and `DO_NOT_TRACK=1` (`asc` telemetry; also disabled on the Mac mini). If you
+  must call `asc` directly, source `fastlane/.env` and export
+  `ASC_PRIVATE_KEY_PATH=$(realpath "$ASC_KEY_PATH")` first. Generate screenshots on the dev
+  Mac, never the mini; `RELEASE_SCREENSHOTS=1 ship.sh release` uploads them.
 - **Compile check on the release Mac** (no keychain needed):
 
   ```bash
