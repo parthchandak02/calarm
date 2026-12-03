@@ -31,12 +31,11 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 **App Store 1.0 (updated 2026-12-02).** Version 1.0 has build `20261202.1703` attached,
 metadata and new screenshots uploaded, age rating all None, Free in all territories, content
-rights "no third-party content". `asc validate` is down to the review contact. Left:
+rights "no third-party content", review contact and notes set. `asc validate`: 0 errors. Left:
 1. ~~Sign the expired Apple agreement~~: done 2026-12-02 (Free Apps Agreement renewed).
    Paid Apps is "Pending User Info" and is not needed for a free app.
 2. **App Privacy** (browser only, no public API): **Data Not Collected**.
-3. **Review contact**: name and email known; the owner's phone is needed (App Store Connect
-   only, never this repo).
+3. ~~Review contact~~: set 2026-12-02 in App Store Connect (the phone stays out of this repo).
 4. ~~Gate 1~~: passed 2026-12-02, owner's call (see Gate 1 below). Then submit.
 Full checklist: [YOUR_ACTIONS.md](docs/app-store/YOUR_ACTIONS.md).
 
