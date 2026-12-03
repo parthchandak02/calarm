@@ -54,6 +54,16 @@ asc_env_ready() {
   [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" && -f "${ASC_KEY_PATH:-/dev/null}" ]]
 }
 
+# Lets xcodebuild fetch signing assets with the API key, so signing needs no Apple ID
+# signed in to Xcode (a reinstalled Xcode has none).
+set_xcode_auth() {
+  xcode_auth=()
+  if asc_env_ready; then
+    xcode_auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID"
+      -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  fi
+}
+
 asc_export_env() {
   load_asc_env
   export ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH ASC_APP_APPLE_ID FASTLANE_TEAM_ID
@@ -126,19 +136,14 @@ stamp_build_number() {
 # build straight to App Store Connect and writes no IPA. The API key is passed to xcodebuild
 # so signing works headless; fastlane's gym never had it, which is why its lane was removed.
 archive_and_upload() {
-  load_asc_env
-  local auth=()
-  if [[ -n "${ASC_KEY_PATH:-}" && -f "${ASC_KEY_PATH}" && -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
-    auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID"
-      -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-  fi
+  set_xcode_auth
   local archive="build/$ARCHIVE_NAME"
   rm -rf "$archive" build/export
   xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" -allowProvisioningUpdates \
-    ${auth[@]+"${auth[@]}"} archive
+    ${xcode_auth[@]+"${xcode_auth[@]}"} archive
   xcodebuild -exportArchive -archivePath "$archive" -exportPath build/export \
-    -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
+    -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates ${xcode_auth[@]+"${xcode_auth[@]}"}
 }
 
 # App Store Connect ID of a build Apple has finished processing (VALID); empty if not yet.
@@ -284,8 +289,10 @@ run_doctor() {
 
   echo ""
   echo "Signing / build probe (Release)..."
+  set_xcode_auth
   if xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
-    -destination 'generic/platform=iOS' -allowProvisioningUpdates build 2>&1 \
+    -destination 'generic/platform=iOS' -allowProvisioningUpdates \
+    ${xcode_auth[@]+"${xcode_auth[@]}"} build 2>&1 \
     | tee /tmp/ios-doctor-build.log | tail -3 | grep -q "BUILD SUCCEEDED"; then
     echo -e "${green}✓${nc} Release build succeeds"
   elif grep -q "Siri capability" /tmp/ios-doctor-build.log 2>/dev/null; then
