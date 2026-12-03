@@ -15,6 +15,10 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Build 20261202.1610 — 2026-12-02
+
+No user-facing changes recorded.
+
 ## Build 20261003.1408 — 2026-10-03
 
 No user-facing changes recorded.
