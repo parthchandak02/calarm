@@ -25,6 +25,7 @@ final class GoogleCalendarService: ObservableObject {
     private var inFlightFetch: Task<[GoogleCalendarFetchedEvent], Never>?
 
     var isConnected: Bool { preferences.isConnected && authManager.isSignedIn }
+    var isWanted: Bool { preferences.isConnected }
     var connectedEmail: String? { preferences.connectedEmail ?? authManager.userEmail }
 
     init() {

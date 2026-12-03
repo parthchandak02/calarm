@@ -114,6 +114,18 @@ final class ScheduleStore: ObservableObject {
         }
         .store(in: &cancellables)
 
+        // The restored Google session lands after launch's first sync, and nothing else
+        // re-syncs then, so Google events stayed missing until the next calendar change.
+        googleCalendarService.authManager.$isSignedIn
+            .removeDuplicates()
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard !ScreenshotMode.isEnabled else { return }
+                Task { @MainActor in await self?.reload() }
+            }
+            .store(in: &cancellables)
+
         alarmUpdatesObserver.onAlarmsChanged = { [weak self] alarms in
             for alarm in alarms where alarm.state == .alerting {
                 AlarmScheduler.recordRang(alarm)
@@ -210,7 +222,12 @@ final class ScheduleStore: ObservableObject {
             let fetchDays = AlarmOffsetOption.recommendedCalendarFetchDays
 
             var eventKitEvents: [ScheduleEvent] = []
-            var googleEvents: [ScheduleEvent] = []
+            var googleEvents = ScheduleEventSourcePolicy.retainedGoogleEvents(
+                current: events,
+                googleWanted: googleCalendarService.isWanted,
+                googleFetched: canLoadGoogle
+            )
+            let googleRetained = !googleEvents.isEmpty
 
             if canLoadGoogle {
                 let cachedGoogle = events.filter { $0.source == .google }.map { event in
@@ -290,6 +307,7 @@ final class ScheduleStore: ObservableObject {
             refreshEventsIdentityToken()
             ActivityLog.record(.sync, [
                 canLoadGoogle ? "google \(googleEvents.count)" : nil,
+                googleRetained ? "google kept \(googleEvents.count) (signing in)" : nil,
                 canLoadEventKit ? "ios \(eventKitEvents.count)" : nil,
             ].compactMap { $0 }.joined(separator: " · "))
 

@@ -17,6 +17,21 @@ enum ScheduleEventSourcePolicy {
         eventKitFullAccess || googleConnected
     }
 
+    /// Google events to carry into a sync that could not fetch Google.
+    ///
+    /// At cold launch the first sync runs before GoogleSignIn has restored the session, so
+    /// Google reads as signed out. Dropping its events then cancelled every Google alarm
+    /// as "removed" until something happened to trigger another sync. While the user still
+    /// wants Google, keep what was last fetched: a stale alarm beats a missed meeting.
+    nonisolated static func retainedGoogleEvents(
+        current: [ScheduleEvent],
+        googleWanted: Bool,
+        googleFetched: Bool
+    ) -> [ScheduleEvent] {
+        guard googleWanted, !googleFetched else { return [] }
+        return current.filter { $0.source == .google }
+    }
+
     /// Combines the two calendar sources into one schedule, dropping duplicates.
     ///
     /// Pure and sorted, so the merge rules are testable without EventKit, AlarmKit or a

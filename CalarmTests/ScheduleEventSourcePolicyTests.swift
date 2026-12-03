@@ -177,4 +177,33 @@ final class ScheduleEventSourcePolicyTests: XCTestCase {
         let events = [listed("Busy", minute: 100, busy: true), titled]
         XCTAssertEqual(ScheduleEventSourcePolicy.hidingBusyTwins(events).count, 2)
     }
+
+    // MARK: - retainedGoogleEvents
+
+    private var mixedSources: [ScheduleEvent] {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        return [
+            event(id: "g1", title: "Yoga", start: start, source: .google),
+            event(id: "e1", title: "Standup", start: start, source: .eventKit),
+        ]
+    }
+
+    func testKeepsGoogleEventsWhileSignInIsRestoring() {
+        let kept = ScheduleEventSourcePolicy.retainedGoogleEvents(
+            current: mixedSources, googleWanted: true, googleFetched: false
+        )
+        XCTAssertEqual(kept.map(\.id), ["g1"])
+    }
+
+    func testKeepsNothingOnceGoogleIsFetched() {
+        XCTAssertTrue(ScheduleEventSourcePolicy.retainedGoogleEvents(
+            current: mixedSources, googleWanted: true, googleFetched: true
+        ).isEmpty)
+    }
+
+    func testKeepsNothingAfterDisconnect() {
+        XCTAssertTrue(ScheduleEventSourcePolicy.retainedGoogleEvents(
+            current: mixedSources, googleWanted: false, googleFetched: false
+        ).isEmpty)
+    }
 }

@@ -15,6 +15,19 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-02
+
+### Fixed
+
+- **Google alarms no longer vanish at cold launch.** The first sync ran before GoogleSignIn
+  restored the session, so Google read as signed out, its events counted as removed and
+  their alarms were cancelled; nothing re-synced when sign-in landed, so they stayed gone
+  until the next calendar change (owner's log: `SYNC ios 35` with no Google part, Status
+  `google 0` while Connected). The store now re-syncs when sign-in completes, and a sync
+  that cannot reach Google keeps the last Google events armed while Google is still wanted
+  (`ScheduleEventSourcePolicy.retainedGoogleEvents`, 3 tests). The log reads
+  `google kept N (signing in)` when that happens.
+
 ## Build 20261202.1610 — 2026-12-02
 
 No user-facing changes. First build after the Mac mini lost Xcode; shipped with
