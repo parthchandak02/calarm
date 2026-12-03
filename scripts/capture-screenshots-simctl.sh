@@ -12,7 +12,8 @@ if [ -x /opt/homebrew/opt/ruby/bin/ruby ]; then export PATH="/opt/homebrew/opt/r
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-DEVICE="${SCREENSHOT_DEVICE:-iPhone 17 Pro Max}"
+DEVICE_TYPE="${SCREENSHOT_DEVICE_TYPE:-com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max}"
+RUNTIME="${SCREENSHOT_RUNTIME:-$(xcrun simctl list runtimes -j | python3 -c "import sys,json; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; print(r[-1]['identifier'])")}"
 BUNDLE_ID="com.calarmapp.calarm"
 OUT_DIR="fastlane/screenshots/en-US"
 BUILD_PATH="build/screenshot-sim"
@@ -20,18 +21,21 @@ DERIVED="$BUILD_PATH/DerivedData"
 
 mkdir -p "$OUT_DIR"
 
-echo "==> Boot simulator: $DEVICE"
-xcrun simctl shutdown all 2>/dev/null || true
-xcrun simctl boot "$DEVICE" 2>/dev/null || true
-open -a Simulator >/dev/null 2>&1 || true
-sleep 5
+# A throwaway device: a named one may not exist on this Mac, and shutting down "all"
+# would kill Simulators other sessions are using.
+echo "==> Create and boot simulator: $DEVICE_TYPE on $RUNTIME"
+UDID=$(xcrun simctl create "calarm-screenshots" "$DEVICE_TYPE" "$RUNTIME")
+trap 'xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null' EXIT
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+# A fresh device posts first-boot banners (Apple Intelligence) that land in the first shot.
+sleep 25
 
 echo "==> Build Debug for simulator"
 xcodebuild \
   -project Calarm.xcodeproj \
   -scheme Calarm \
   -configuration Debug \
-  -destination "platform=iOS Simulator,name=$DEVICE" \
+  -destination "id=$UDID" \
   -derivedDataPath "$DERIVED" \
   build >/dev/null
 
@@ -42,17 +46,14 @@ if [[ -z "${APP:-}" ]]; then
 fi
 
 echo "==> Install $APP"
-xcrun simctl install booted "$APP"
+xcrun simctl install "$UDID" "$APP"
 
 echo "==> Status bar (9:41, full battery) for App Store polish"
-UDID=$(xcrun simctl list devices booted -j | python3 -c "import sys,json; d=json.load(sys.stdin); print(next(iter(d.get('devices',{}).values()))[0]['udid'])" 2>/dev/null || xcrun simctl list devices | awk -F'[()]' '/Booted/{print $2; exit}')
-if [[ -n "${UDID:-}" ]]; then
-  xcrun simctl status_bar "$UDID" override \
-    --time "2007-01-09T09:41:00-08:00" \
-    --dataNetwork wifi --wifiMode active --wifiBars 3 \
-    --cellularMode active --cellularBars 4 \
-    --batteryState charged --batteryLevel 100 2>/dev/null || true
-fi
+xcrun simctl status_bar "$UDID" override \
+  --time "9:41" \
+  --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  --cellularMode active --cellularBars 4 \
+  --batteryState charged --batteryLevel 100 || echo "WARN: status bar override failed"
 
 capture() {
   local scene="$1"
@@ -61,11 +62,11 @@ capture() {
   local tmp
   tmp="$(mktemp /tmp/calarm-shot.XXXXXX).png"
 
-  xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
   sleep 0.5
-  xcrun simctl launch booted "$BUNDLE_ID" SCREENSHOT_MODE "SCREENSHOT_SCENE=$scene" >/dev/null
+  xcrun simctl launch "$UDID" "$BUNDLE_ID" SCREENSHOT_MODE "SCREENSHOT_SCENE=$scene" >/dev/null
   sleep 2.5
-  xcrun simctl io booted screenshot "$tmp"
+  xcrun simctl io "$UDID" screenshot "$tmp"
   cp -f "$tmp" "$dest"
   rm -f "$tmp"
   echo "  ✓ $dest ($(file -b "$dest" | cut -d, -f1-2))"
