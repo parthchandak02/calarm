@@ -1,1 +1,1 @@
-Calendar alarms that count down
+Meeting alarms that count down
