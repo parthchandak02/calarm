@@ -142,7 +142,9 @@ archive_and_upload() {
   xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" -allowProvisioningUpdates \
     ${xcode_auth[@]+"${xcode_auth[@]}"} archive
-  xcodebuild -exportArchive -archivePath "$archive" -exportPath build/export \
+  # Export runs /usr/bin/rsync, which spawns its server side from PATH; Homebrew's rsync 3.x
+  # rejects Apple's --extended-attributes and the export fails with "Copy failed".
+  PATH="/usr/bin:$PATH" xcodebuild -exportArchive -archivePath "$archive" -exportPath build/export \
     -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates ${xcode_auth[@]+"${xcode_auth[@]}"}
 }
 
