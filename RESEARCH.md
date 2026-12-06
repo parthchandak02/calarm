@@ -477,6 +477,31 @@ one daily standup becomes thousands of rows. The token-minting call must use
 
 ---
 
+## Microsoft Graph (Outlook) — researched 2026-12-06
+
+- **Scope.** `Calendars.Read` is the least-privileged delegated permission that reads events
+  for personal Microsoft accounts as well as work or school ones
+  ([event delta reference](https://learn.microsoft.com/graph/api/event-delta)). **CONFIRMED**
+  (docs).
+- **Redirect URI.** Microsoft's iOS platform registration computes
+  `msauth.<bundle id>://auth` from the bundle ID
+  ([redirect URIs for iOS](https://learn.microsoft.com/entra/msal/objc/redirect-uris-ios)).
+  CALarm uses it with its own PKCE flow in `ASWebAuthenticationSession` instead of MSAL;
+  that the platform accepts a non-MSAL client on this URI is **INFERRED** (it is a plain
+  public-client authorization-code flow), **not yet tried on device**.
+- **calendarView delta can loop.** A May 2026
+  [Microsoft Q&A thread](https://learn.microsoft.com/en-us/answers/questions/5883982/calendarview-delta-returns-identical-event-pages-i)
+  reports `calendarView/delta` returning identical pages forever with no `deltaLink`.
+  **REPORTED** (community, no Microsoft fix). CALarm therefore reads a bounded
+  `calendarView` window each sync and caps paging at 20 pages.
+- **`calendarView` matches on overlap** and expands recurrences, so in-progress meetings and
+  every occurrence in the window come back from one request; times arrive without an offset
+  in the zone set by `Prefer: outlook.timezone`. **CONFIRMED** (docs).
+- **Registering the app** needs a Microsoft Entra tenant; the owner's personal account alone
+  may not be able to create an app registration. **UNVERIFIED**: no source found either way.
+
+---
+
 ## Google Apps Script
 
 - `CalendarTriggerBuilder` has exactly two methods, `onEventUpdated()` and `create()`.

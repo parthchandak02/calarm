@@ -146,6 +146,7 @@ fastlane/*.env
 AuthKey_*.p8
 Calarm/GoogleService-Info.plist
 Config/Google.local.xcconfig
+Config/Microsoft.local.xcconfig
 
 ## Xcode Cloud
 .xcode-cloud

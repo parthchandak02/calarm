@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-03** — update this date whenever you change this file.
+**Last updated: 2026-12-06** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -20,6 +20,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
+| **Outlook sync** | **Code on branch `claude/outlook-calendar`, not on device.** Compiles on the Mac mini; 28 Outlook unit tests pass via `scripts/test-logic.sh`. Off in every build until an Entra app registration exists and `scripts/setup-microsoft-oauth.sh <client-id>` runs on the Mac mini |
 | **Backend** | None. No Worker, no relay deployed |
 
 The app is installable from TestFlight and works off EventKit alone. Everything in
@@ -28,6 +29,15 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Outlook needs an app registration (owner).** In the Microsoft Entra admin center → App
+registrations → New: name CALarm, account types "any organizational directory and personal
+Microsoft accounts", then Authentication → Add platform → iOS / macOS, bundle ID
+`com.calarmapp.calarm`; API permissions: Microsoft Graph delegated `Calendars.Read`. Copy the
+Application (client) ID and run `./scripts/setup-microsoft-oauth.sh <id>` on the Mac mini,
+then try Connect Outlook on device with an Outlook.com account and a Microsoft 365 one.
+Before an App Store release with it on, the live privacy page (updated on the branch) must
+ship with it.
 
 **App Store 1.0: LIVE (approved 2026-12-03, `READY_FOR_DISTRIBUTION`), was submitted 2026-12-02** (build `20261202.1703`, release After approval, so it goes live when Apple approves). Check with `asc versions list --app 6787163619`. History of the prep: Version 1.0 has build `20261202.1703` attached,
 metadata and new screenshots uploaded, age rating all None, Free in all territories, content
