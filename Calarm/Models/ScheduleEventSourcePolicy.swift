@@ -13,8 +13,12 @@ import Foundation
 /// without a warning that becomes an error under the Swift 6 language mode. These are
 /// functions over value types with no state, so isolating them buys nothing.
 enum ScheduleEventSourcePolicy {
-    nonisolated static func hasEventSource(eventKitFullAccess: Bool, googleConnected: Bool) -> Bool {
-        eventKitFullAccess || googleConnected
+    nonisolated static func hasEventSource(
+        eventKitFullAccess: Bool,
+        googleConnected: Bool,
+        outlookConnected: Bool = false
+    ) -> Bool {
+        eventKitFullAccess || googleConnected || outlookConnected
     }
 
     /// Google events to carry into a sync that could not fetch Google.
@@ -28,8 +32,20 @@ enum ScheduleEventSourcePolicy {
         googleWanted: Bool,
         googleFetched: Bool
     ) -> [ScheduleEvent] {
-        guard googleWanted, !googleFetched else { return [] }
-        return current.filter { $0.source == .google }
+        retainedEvents(current: current, source: .google, wanted: googleWanted, fetched: googleFetched)
+    }
+
+    /// The same rule for any direct source. Outlook restores its sign-in synchronously, so
+    /// for it this mostly covers a lapsed sign-in: the user still wants Outlook, the app
+    /// cannot read it, and keeping the last-known events beats silently cancelling them.
+    nonisolated static func retainedEvents(
+        current: [ScheduleEvent],
+        source: CalendarSource,
+        wanted: Bool,
+        fetched: Bool
+    ) -> [ScheduleEvent] {
+        guard wanted, !fetched else { return [] }
+        return current.filter { $0.source == source }
     }
 
     /// Combines the two calendar sources into one schedule, dropping duplicates.
@@ -56,11 +72,20 @@ enum ScheduleEventSourcePolicy {
     /// Start times are compared at minute resolution. The two sources disagree by
     /// sub-second amounts for the same meeting, so exact `Date` equality would let every
     /// duplicate through.
-    nonisolated static func merge(eventKit: [ScheduleEvent], google: [ScheduleEvent]) -> [ScheduleEvent] {
+    ///
+    /// **Outlook ranks between them.** It is a direct source like Google, so it beats the
+    /// EventKit mirror of the same Exchange account; but a meeting someone was invited to on
+    /// both Google and Outlook is one meeting, and Google keeps it so its alarm setting stays
+    /// where it was.
+    nonisolated static func merge(
+        eventKit: [ScheduleEvent],
+        google: [ScheduleEvent],
+        outlook: [ScheduleEvent] = []
+    ) -> [ScheduleEvent] {
         var seen = Set(google.map(collisionKey))
         var merged = google
 
-        for event in eventKit {
+        for event in outlook + eventKit {
             let key = collisionKey(for: event)
             guard !seen.contains(key) else { continue }
             seen.insert(key)

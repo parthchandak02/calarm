@@ -48,9 +48,10 @@ nonisolated enum SettingsSummary {
         return parts.joined(separator: " ")
     }
 
-    static func calendarsLine(enabled: Int, total: Int, googleConnected: Bool) -> String {
+    static func calendarsLine(enabled: Int, total: Int, googleConnected: Bool, outlookConnected: Bool = false) -> String {
         let count = total == 0 ? "none" : "\(enabled) of \(total)"
-        return googleConnected ? "\(count) · Google" : count
+        let services = [googleConnected ? "Google" : nil, outlookConnected ? "Outlook" : nil].compactMap { $0 }
+        return ([count] + services).joined(separator: " · ")
     }
 }
 
@@ -75,6 +76,7 @@ nonisolated enum StatusVerdict {
         var alarmsDenied: Bool
         var hasEventSource: Bool
         var googleSyncError: String?
+        var outlookSyncError: String? = nil
         var scheduleFailureCount: Int
         var firstScheduleFailure: String?
         var timingLateSeconds: Int?
@@ -95,13 +97,16 @@ nonisolated enum StatusVerdict {
         if !input.hasEventSource {
             problems.append(Problem(
                 title: "No calendar connected",
-                detail: "Allow calendar access or connect Google",
+                detail: "Allow calendar access or connect Google or Outlook",
                 fix: .openSystemSettings,
                 blocksAlarms: true
             ))
         }
         if let error = input.googleSyncError {
             problems.append(Problem(title: "Google sync failed", detail: error, fix: .retrySync, blocksAlarms: false))
+        }
+        if let error = input.outlookSyncError {
+            problems.append(Problem(title: "Outlook sync failed", detail: error, fix: .retrySync, blocksAlarms: false))
         }
         if input.scheduleFailureCount > 0 {
             let title = input.scheduleFailureCount == 1

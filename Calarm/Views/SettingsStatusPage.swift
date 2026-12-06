@@ -14,6 +14,7 @@ extension ScheduleStore {
             alarmsDenied: alarmAuthorization == .denied,
             hasEventSource: hasEventSource,
             googleSyncError: googleSyncErrorMessage,
+            outlookSyncError: outlookSyncErrorMessage,
             scheduleFailureCount: scheduleFailures.count,
             firstScheduleFailure: scheduleFailures.first.map { "\($0.eventTitle): \($0.message)" },
             timingLateSeconds: {
@@ -206,6 +207,7 @@ struct SettingsStatusPage: View {
         case .retrySync:
             Button("Retry") {
                 store.clearGoogleSyncError()
+                store.clearOutlookSyncError()
                 store.clearScheduleFailures()
                 Task { await store.reload() }
             }
@@ -227,6 +229,7 @@ struct SettingsStatusPage: View {
             Check(title: "Calendar access", value: calendarStatusLabel, isProblem: !store.hasEventSource),
             Check(title: "Alarm access", value: alarmStatusLabel, isProblem: store.alarmAuthorization == .denied),
             Check(title: "Google", value: googleLabel, isProblem: store.googleSyncErrorMessage != nil),
+            Check(title: "Outlook", value: outlookLabel, isProblem: store.outlookSyncErrorMessage != nil || isOutlookLapsed),
             Check(title: "Alarm timing", value: alarmTimingLabel, isProblem: isTimingLate),
             Check(title: "Missed alarms", value: missedLabel, isProblem: !store.missedAlarms.isEmpty),
             Check(title: "Last reschedule", value: lastRescheduleLabel, isProblem: !store.scheduleFailures.isEmpty),
@@ -289,6 +292,16 @@ struct SettingsStatusPage: View {
         return store.googleCalendarService.isConnected ? "Connected" : "Not connected"
     }
 
+    private var isOutlookLapsed: Bool {
+        store.outlookCalendarService.isWanted && !store.outlookCalendarService.isConnected
+    }
+
+    private var outlookLabel: String {
+        if isOutlookLapsed { return "Sign in again" }
+        if store.outlookSyncErrorMessage != nil { return "Sync failed" }
+        return store.outlookCalendarService.isConnected ? "Connected" : "Not connected"
+    }
+
     private var lastRescheduleLabel: String {
         guard let summary = store.lastRescheduleSummary else { return "—" }
         let time = summary.finishedAt.formatted(date: .omitted, time: .shortened)
@@ -304,6 +317,8 @@ struct SettingsStatusPage: View {
         let off = all.filter { !$0.isEnabled }.count
         let filter = off == 0 ? "all \(all.count) cals" : "\(all.count - off)/\(all.count) cals"
         let googlePart = store.googleCalendarService.isConnected ? "google \(google)" : "google off"
-        return "ek \(eventKit) · \(googlePart) · \(filter)"
+        let outlook = store.events.filter { $0.source == .outlook }.count
+        let outlookPart = store.outlookCalendarService.isWanted ? "outlook \(outlook)" : "outlook off"
+        return "ek \(eventKit) · \(googlePart) · \(outlookPart) · \(filter)"
     }
 }

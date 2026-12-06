@@ -64,6 +64,7 @@ xcrun simctl delete "$UDID"
 ./scripts/ship.sh version 1.0.1   # start the next App Store version (ASC + MARKETING_VERSION)
 ./scripts/ship.sh release [build] # metadata, attach, validate, typed confirm, submit, record
 ./deploy.sh 1                     # simulator      ./deploy.sh 2   # device
+./scripts/test-logic.sh           # pure-logic tests via swift test on macOS, no Simulator
 ```
 
 **An App Store update is three commands on the Mac mini:** `ship.sh version x.y.z` (once
@@ -205,6 +206,10 @@ is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
   holds CALarm alone, with only the Calendar API and no billing; keep it that way, since
   Google verifies every scope on a project's consent screen together. OAuth clients and the
   consent screen cannot be created or edited from `gcloud` (the API was shut down in 2026).
+- **Outlook is hidden unless `MICROSOFT_CLIENT_ID` is a GUID.** It comes from the gitignored
+  `Config/Microsoft.local.xcconfig` (`./scripts/setup-microsoft-oauth.sh <client-id>`) into
+  Info.plist `CalarmMicrosoftClientID`. Sign-in is hand-rolled PKCE, not MSAL: no keychain
+  group, no URL type, no app-delegate hook. Outlook occurrence IDs are `outlook.<id>_<start>`.
 - **A separate Apps Script mutates this calendar.** "Focus Block Creator" converts solo
   events via insert-then-remove, which **changes the event ID** and orphans preferences
   keyed to it.

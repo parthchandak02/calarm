@@ -134,12 +134,16 @@ struct SettingsSheet: View {
     private var calendarsValue: String {
         let eventKit = store.calendarService.availableCalendars
         let google = store.googleCalendarService.isConnected ? store.googleCalendarService.availableCalendars : []
+        let outlookService = store.outlookCalendarService
+        let outlook = outlookService.isConnected ? outlookService.availableCalendars : []
         let enabled = eventKit.filter(\.isEnabled).count
             + google.filter { store.googleCalendarService.isCalendarEnabled($0.id) }.count
+            + outlook.filter { outlookService.isCalendarEnabled($0.id) }.count
         return SettingsSummary.calendarsLine(
             enabled: enabled,
-            total: eventKit.count + google.count,
-            googleConnected: store.googleCalendarService.isConnected
+            total: eventKit.count + google.count + outlook.count,
+            googleConnected: store.googleCalendarService.isConnected,
+            outlookConnected: outlookService.isConnected
         )
     }
 

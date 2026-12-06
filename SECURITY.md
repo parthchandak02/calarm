@@ -13,6 +13,8 @@ Last audited: 2026-08-13 (Google Calendar OAuth integration)
 | Google connected account email | `UserDefaults` (display only) | No |
 | Enabled Google calendar IDs & sync tokens | `UserDefaults` | No |
 | Google OAuth tokens (access/refresh) | iOS Keychain (via Google Sign-In SDK) | No app upload |
+| Outlook account name & disabled calendar IDs | `UserDefaults` (display / choices) | No |
+| Outlook refresh token | iOS Keychain, `AfterFirstUnlockThisDeviceOnly` (`KeychainStore`) | No app upload |
 
 No Calarm-operated accounts, analytics SDKs, or backend servers for user data.
 
@@ -26,6 +28,14 @@ When the user connects Google Calendar in Settings:
 
 Without Google Calendar connected, the app reads only on-device EventKit calendars and makes no Google API calls.
 
+## Optional Outlook integration
+
+When the user connects Outlook in Settings:
+
+1. **Sign-in** — `MicrosoftAuthManager` runs the OAuth 2.0 authorization-code flow with PKCE in `ASWebAuthenticationSession` against `login.microsoftonline.com/common`. CALarm is a public client: there is no client secret anywhere. The refresh token goes to the Keychain; the access token lives only in memory.
+2. **Network** — `GET` requests to `https://graph.microsoft.com/v1.0/me/calendars` and `…/calendarView`, scope `Calendars.Read` only. `@odata.nextLink` is followed only when it points at `graph.microsoft.com`, so a response cannot send the token elsewhere.
+3. **Disconnect** deletes the Keychain token and the Outlook preferences.
+
 ## What must never be committed
 
 - `fastlane/.env` (App Store Connect API keys)
@@ -33,6 +43,7 @@ Without Google Calendar connected, the app reads only on-device EventKit calenda
 - `ExportOptions.plist` (signing export; local)
 - `Calarm/GoogleService-Info.plist` (Google OAuth client ID; local)
 - `Config/Google.local.xcconfig` (generated from that plist by `scripts/setup-google-oauth.sh`)
+- `Config/Microsoft.local.xcconfig` (Outlook client ID, written by `scripts/setup-microsoft-oauth.sh`)
 - `build/`, `build-device/`, `build-sim/`, `DerivedData/`
 - Device UDIDs or named device identifiers in docs/scripts
 - Personal machine paths (`/Users/...`) in shared docs or scripts; machine names outside
