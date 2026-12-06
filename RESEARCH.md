@@ -497,8 +497,15 @@ one daily standup becomes thousands of rows. The token-minting call must use
 - **`calendarView` matches on overlap** and expands recurrences, so in-progress meetings and
   every occurrence in the window come back from one request; times arrive without an offset
   in the zone set by `Prefer: outlook.timezone`. **CONFIRMED** (docs).
-- **Registering the app** needs a Microsoft Entra tenant; the owner's personal account alone
-  may not be able to create an app registration. **UNVERIFIED**: no source found either way.
+- **Registering the app** worked from the owner's personal Microsoft account, which has its
+  own Entra "Default Directory" (Entra Free). **CONFIRMED** (done 2026-12-06).
+- **Org users cannot self-consent to a new multitenant app without a verified publisher.**
+  The Entra overview for the new app says so directly; personal accounts are unaffected.
+  Publisher verification needs a Microsoft Partner Network ID. **CONFIRMED** (portal text).
+- **A Public client/native platform with the `msauth.<bundle>://auth` URI** is enough for a
+  hand-rolled PKCE flow; the "iOS / macOS" platform is MSAL's convenience. The authorize
+  endpoint served its normal sign-in page for this client and URI. **INFERRED** until a
+  device sign-in completes.
 
 ---
 
