@@ -39,6 +39,20 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = store.getString(KEY_COUNTDOWN)?.toIntOrNull()?.let(CountdownLead::fromMinutes) ?: CountdownLead.DEFAULT
         set(value) = store.putString(KEY_COUNTDOWN, value.minutes.toString())
 
+    /** Accent key, matching iOS `CalarmAccent` raw values. */
+    var accent: String
+        get() = store.getString(KEY_ACCENT) ?: "amber"
+        set(value) = store.putString(KEY_ACCENT, value)
+
+    /** "system", "light" or "dark"; dark by default, as on iOS. */
+    var appearance: String
+        get() = store.getString(KEY_APPEARANCE) ?: "dark"
+        set(value) = store.putString(KEY_APPEARANCE, value)
+
+    var vibrateInsteadOfRinging: Boolean
+        get() = store.getBoolean(KEY_VIBRATE, false)
+        set(value) = store.putBoolean(KEY_VIBRATE, value)
+
     /** Deny list: a calendar added later shows up and rings. Fail open. */
     var disabledCalendarIds: Set<String>
         get() = store.getString(KEY_DISABLED_CALENDARS)
@@ -143,5 +157,8 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_OVERRIDES = "eventOverrides"
         const val KEY_DISABLED_CALENDARS = "disabledCalendarIds"
         const val KEY_COUNTDOWN = "countdownLeadMinutes"
+        const val KEY_ACCENT = "accent"
+        const val KEY_APPEARANCE = "appearance"
+        const val KEY_VIBRATE = "vibrateInsteadOfRinging"
     }
 }

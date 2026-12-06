@@ -61,6 +61,12 @@ class AlarmScheduler(private val context: Context) {
         setRing("snooze|${now.toEpochMilli()}", title, now.plusSeconds(minutes * 60L), eventStart)
     }
 
+    /** Rings in [TEST_RING_SECONDS]; the button label reads the same constant. */
+    fun testRing(now: Instant = Instant.now()) {
+        if (!canScheduleExact()) return
+        setRing("test|${now.toEpochMilli()}", "Test alarm", now.plusSeconds(TEST_RING_SECONDS), now.plusSeconds(TEST_RING_SECONDS))
+    }
+
     private fun setRing(key: String, title: String, fireTime: Instant, eventStart: Instant) {
         val showIntent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -102,5 +108,6 @@ class AlarmScheduler(private val context: Context) {
     companion object {
         private const val KEY_SCHEDULED = "scheduledKeys"
         private const val CARD_PREFIX = "card|"
+        const val TEST_RING_SECONDS = 10L
     }
 }

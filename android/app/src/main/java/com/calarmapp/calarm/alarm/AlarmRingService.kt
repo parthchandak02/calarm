@@ -16,6 +16,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.calarmapp.calarm.data.SharedPrefsStore
 
 /**
  * Plays the alarm itself. A notification's sound obeys the ringer: on a Galaxy S10e in silent
@@ -42,7 +43,7 @@ class AlarmRingService : Service() {
             AlarmNotifications.ringing(this, title, start),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
         )
-        startSound()
+        if (!SharedPrefsStore.preferences(this).vibrateInsteadOfRinging) startSound()
         startVibration()
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, MAX_RING_MILLIS)

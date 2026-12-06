@@ -10,37 +10,61 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.SyncWorker
+import com.calarmapp.calarm.ui.theme.CalarmTheme
+import com.calarmapp.calarm.ui.theme.LocalCalarm
+import kotlinx.coroutines.delay
+import java.time.Instant
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ScheduleViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         AlarmNotifications.ensureChannel(this)
         SyncWorker.schedule(this)
         setContent {
-            CalarmTheme {
-                val state by viewModel.state.collectAsStateWithLifecycle()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            CalarmTheme(state.accent, state.appearance) {
+                val palette = LocalCalarm.current
+                LaunchedEffect(palette.isDark) {
+                    val bar = palette.background.toArgb()
+                    val style = if (palette.isDark) SystemBarStyle.dark(bar) else SystemBarStyle.light(bar, bar)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+                var now by remember { mutableStateOf(Instant.now()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(1_000 - System.currentTimeMillis() % 1_000)
+                        now = Instant.now()
+                    }
+                }
+                var openEventId by rememberSaveable { mutableStateOf<String?>(null) }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var permissionTick by remember { mutableIntStateOf(0) }
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -52,17 +76,27 @@ class MainActivity : ComponentActivity() {
                     viewModel.refresh()
                 }
                 val setup = setupState(permissionTick)
-                BackHandler(enabled = showSettings) { showSettings = false }
+                val fix: (SetupStep) -> Unit = { step -> fix(step) { permissions.launch(it) } }
+                val event = state.events.firstOrNull { it.id == openEventId }
+                BackHandler(enabled = event != null) { openEventId = null }
+
+                AnimatedContent(
+                    targetState = event,
+                    transitionSpec = {
+                        val forward = targetState != null
+                        slideInHorizontally { if (forward) it else -it / 3 } togetherWith slideOutHorizontally { if (forward) -it / 3 else it }
+                    },
+                    contentKey = { it?.id },
+                    label = "nav",
+                ) { shown ->
+                    if (shown == null) {
+                        ScheduleScreen(state, setup, now, viewModel, onOpenEvent = { openEventId = it }, onOpenSettings = { showSettings = true }, onFix = fix)
+                    } else {
+                        EventScreen(shown, now, viewModel, onBack = { openEventId = null })
+                    }
+                }
                 if (showSettings) {
-                    SettingsScreen(state, viewModel, onClose = { showSettings = false })
-                } else {
-                    ScheduleScreen(
-                        state = state,
-                        setup = setup,
-                        viewModel = viewModel,
-                        onOpenSettings = { showSettings = true },
-                        onFix = { step -> fix(step) { permissions.launch(it) } },
-                    )
+                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false })
                 }
             }
         }
@@ -87,22 +121,16 @@ class MainActivity : ComponentActivity() {
         val packageUri = Uri.parse("package:$packageName")
         when (step) {
             SetupStep.CALENDAR -> request(arrayOf(Manifest.permission.READ_CALENDAR))
-            SetupStep.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) {
-                request(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-            }
-            SetupStep.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= 31) {
-                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri))
-            }
-            SetupStep.FULL_SCREEN -> if (Build.VERSION.SDK_INT >= 34) {
-                startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri))
-            }
+            SetupStep.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) request(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            SetupStep.EXACT_ALARMS -> if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri))
+            SetupStep.FULL_SCREEN -> if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri))
         }
     }
 }
 
-enum class SetupStep(val title: String, val detail: String) {
-    CALENDAR("Allow calendar access", "CALarm reads your calendars to know when to ring."),
-    NOTIFICATIONS("Allow notifications", "Alarms ring through a notification."),
-    EXACT_ALARMS("Allow alarms", "Without this, Android may ring late or not at all."),
-    FULL_SCREEN("Allow full-screen alarms", "Lets an alarm take over the lock screen."),
+enum class SetupStep(val title: String, val detail: String, val action: String) {
+    CALENDAR("Calendar access is off", "CALarm reads your calendars to know when to ring.", "Allow calendar access"),
+    NOTIFICATIONS("Notifications are off", "Alarms ring through a notification.", "Allow notifications"),
+    EXACT_ALARMS("Alarm permission is off", "Without it, Android may ring late or not at all.", "Open Settings"),
+    FULL_SCREEN("Full-screen alarms are off", "Lets an alarm take over the lock screen.", "Open Settings"),
 }

@@ -3,6 +3,7 @@ package com.calarmapp.calarm.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,25 +12,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.AlarmReceiver
+import com.calarmapp.calarm.data.SharedPrefsStore
+import com.calarmapp.calarm.ui.components.BoardButton
+import com.calarmapp.calarm.ui.components.DateTile
+import com.calarmapp.calarm.ui.theme.CalarmAccent
+import com.calarmapp.calarm.ui.theme.CalarmAppearance
+import com.calarmapp.calarm.ui.theme.CalarmTheme
+import com.calarmapp.calarm.ui.theme.CalarmType
+import com.calarmapp.calarm.ui.theme.LocalCalarm
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
-/** The full-screen ring, shown over the lock screen. The notification owns the sound. */
+/** The full-screen ring over the lock screen, in the board style. The service owns the sound. */
 class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,38 +37,34 @@ class AlarmActivity : ComponentActivity() {
         setTurnScreenOn(true)
         val title = intent.getStringExtra(AlarmReceiver.EXTRA_TITLE).orEmpty()
         val start = intent.getLongExtra(AlarmReceiver.EXTRA_EVENT_START, 0L)
-        val startText = if (start > 0) {
-            Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalTime()
-                .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        } else {
-            ""
-        }
+        val prefs = SharedPrefsStore.preferences(this)
         setContent {
-            CalarmTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(
-                        Modifier.fillMaxSize().padding(32.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (startText.isNotEmpty()) FlapTile(startText, large = true)
-                        Spacer(Modifier.height(24.dp))
-                        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(48.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            OutlinedButton(onClick = {
-                                AlarmReceiver.snooze(this@AlarmActivity, title, start)
-                                finish()
-                            }, modifier = Modifier.weight(1f)) { Text("Snooze") }
-                            Button(
-                                onClick = {
-                                    AlarmNotifications.dismiss(this@AlarmActivity)
-                                    finish()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = CalarmColors.amber),
-                                modifier = Modifier.weight(1f),
-                            ) { Text("Stop") }
+            CalarmTheme(CalarmAccent.from(prefs.accent), CalarmAppearance.from(prefs.appearance)) {
+                val c = LocalCalarm.current
+                Column(
+                    Modifier.fillMaxSize().background(c.background).padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("RINGING", style = CalarmType.boardLabel, color = c.accent)
+                    Spacer(Modifier.height(16.dp))
+                    if (start > 0) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Instant.ofEpochMilli(start).shortTimeText().split(" ").forEach { DateTile(it, lit = true, style = CalarmType.title2) }
                         }
+                        Spacer(Modifier.height(24.dp))
+                    }
+                    Text(title, style = CalarmType.title2, color = c.textPrimary, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(48.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BoardButton("Snooze", {
+                            AlarmReceiver.snooze(this@AlarmActivity, title, start)
+                            finish()
+                        }, Modifier.weight(1f))
+                        BoardButton("Stop", {
+                            AlarmNotifications.dismiss(this@AlarmActivity)
+                            finish()
+                        }, Modifier.weight(1f), prominent = true)
                     }
                 }
             }

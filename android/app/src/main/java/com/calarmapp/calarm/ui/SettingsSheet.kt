@@ -1,0 +1,348 @@
+package com.calarmapp.calarm.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.calarmapp.calarm.BuildConfig
+import com.calarmapp.calarm.R
+import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.CalendarSelectionPolicy
+import com.calarmapp.calarm.core.CountdownLead
+import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.SnoozeDuration
+import com.calarmapp.calarm.ui.components.ArmSquareToggle
+import com.calarmapp.calarm.ui.components.BoardButton
+import com.calarmapp.calarm.ui.components.BoardLine
+import com.calarmapp.calarm.ui.components.BoardSectionLabel
+import com.calarmapp.calarm.ui.components.BoardValue
+import com.calarmapp.calarm.ui.components.Chevron
+import com.calarmapp.calarm.ui.components.FlapPicker
+import com.calarmapp.calarm.ui.components.Footnote
+import com.calarmapp.calarm.ui.components.GlassIconButton
+import com.calarmapp.calarm.ui.components.StatusLight
+import com.calarmapp.calarm.ui.components.glow
+import com.calarmapp.calarm.ui.theme.CalarmAccent
+import com.calarmapp.calarm.ui.theme.CalarmAppearance
+import com.calarmapp.calarm.ui.theme.CalarmType
+import com.calarmapp.calarm.ui.theme.LocalCalarm
+import java.time.Instant
+
+private enum class Page(val title: String) { ROOT("Settings"), ALARMS("Alarms"), CALENDARS("Calendars"), LOOK("Look"), STATUS("Status") }
+
+/** iOS `SettingsSheet`: an accent-washed board with pushed pages, all inside one sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit, onClose: () -> Unit) {
+    val c = LocalCalarm.current
+    var page by remember { mutableStateOf(Page.ROOT) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheet,
+        containerColor = c.background,
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { WindowInsets(0) },
+    ) {
+        BackHandler(enabled = page != Page.ROOT) { page = Page.ROOT }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(c.accent.copy(alpha = if (c.isDark) 0.22f else 0.16f), c.accent.copy(alpha = 0.04f)))),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DragHandle()
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                if (page != Page.ROOT) {
+                    GlassIconButton(R.drawable.ic_back, "Back", { page = Page.ROOT }, tint = c.accent, modifier = Modifier.align(Alignment.CenterStart))
+                }
+                Text(page.title.uppercase(), style = CalarmType.boardTitleBar, color = c.textPrimary, modifier = Modifier.align(Alignment.Center))
+                if (page == Page.ROOT) {
+                    GlassIconButton(R.drawable.ic_close, "Close", onClose, tint = c.accent, modifier = Modifier.align(Alignment.CenterEnd))
+                }
+            }
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val forward = targetState != Page.ROOT
+                    slideInHorizontally { if (forward) it else -it } togetherWith slideOutHorizontally { if (forward) -it / 3 else it }
+                },
+                label = "settingsPage",
+            ) { target ->
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                    when (target) {
+                        Page.ROOT -> RootPage(state, setup, now, viewModel) { page = it }
+                        Page.ALARMS -> AlarmsPage(state, viewModel)
+                        Page.CALENDARS -> CalendarsPage(state, viewModel)
+                        Page.LOOK -> LookPage(state, viewModel)
+                        Page.STATUS -> StatusPage(state, setup, viewModel, onFix)
+                    }
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+            }
+        }
+    }
+}
+
+private fun alarmsSummary(s: ScheduleUiState) =
+    "${if (s.defaultOffset == AlarmOffset.NO_ALARM) "off" else s.defaultOffset.shortLabel} · ${s.snooze.minutes}m · ${if (s.vibrate) "vibrate" else "ring"}"
+
+@Composable
+private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, open: (Page) -> Unit) {
+    val c = LocalCalarm.current
+    BoardSectionLabel("System")
+    BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
+    val total = state.calendars.size
+    val enabled = state.calendars.count { it.id !in state.disabledCalendars }
+    BoardLine("Calendars", onClick = { open(Page.CALENDARS) }) { BoardValue(if (total == 0) "none" else "$enabled of $total", chevron = true) }
+    BoardLine("Look", onClick = { open(Page.LOOK) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "${state.accent.title}, ${state.appearance.title}"
+        }) {
+            Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(c.accent))
+            Text(appearanceGlyph(state.appearance), style = CalarmType.boardDetail, color = c.textSecondary)
+            Chevron()
+        }
+    }
+    BoardLine("Status", onClick = { open(Page.STATUS) }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusLight(setup.isEmpty())
+            BoardValue(
+                when (setup.size) { 0 -> "all good"; 1 -> "1 issue"; else -> "${setup.size} issues" },
+                if (setup.isEmpty()) null else c.destructive,
+                chevron = true,
+            )
+        }
+    }
+    val rings = state.events.flatMap { e -> e.scheduledAlarms(now).map { DepartureBoard.Ring(e.id, e.title, it.fireTime) } }
+    val next = DepartureBoard.nextRing(rings, now)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BoardSectionLabel("Next ring")
+        if (next == null) {
+            Text("Nothing is set to ring.", style = CalarmType.boardDetail, color = c.textSecondary)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(next.fireTime.shortTimeText(), style = CalarmType.title, color = c.accent)
+                Text(next.title, style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    BoardButton("Test alarm · ${AlarmScheduler.TEST_RING_SECONDS}s", viewModel::testAlarm, icon = R.drawable.ic_play)
+    Spacer(Modifier.height(32.dp))
+    Text(
+        "CALarm ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+        style = CalarmType.boardDetail,
+        color = c.textSecondary.copy(alpha = c.textSecondary.alpha * 0.7f),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
+}
+
+private fun appearanceGlyph(a: CalarmAppearance) = when (a) {
+    CalarmAppearance.SYSTEM -> "◐"
+    CalarmAppearance.LIGHT -> "☀"
+    CalarmAppearance.DARK -> "☾"
+}
+
+@Composable
+private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    val first = when (state.defaultOffset) {
+        AlarmOffset.NO_ALARM -> "New events start with no alarm."
+        AlarmOffset.AT_EVENT_TIME -> "New events ring when they start."
+        else -> "New events ring ${state.defaultOffset.title}."
+    }
+    Text(
+        "$first Snooze waits ${state.snooze.title}.${if (state.vibrate) " Alarms vibrate instead of ringing." else ""}",
+        style = CalarmType.boardDetail,
+        color = c.textSecondary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    val offsets = AlarmOffset.defaultPreferenceOptions
+    BoardSectionLabel("Default alarm · min before")
+    FlapPicker(
+        offsets.map { when (it) { AlarmOffset.NO_ALARM -> "OFF"; AlarmOffset.AT_EVENT_TIME -> "0"; AlarmOffset.SIXTY_MINUTES -> "1H"; AlarmOffset.ONE_DAY_BEFORE -> "1D"; else -> (it.leadSeconds / 60).toString() } },
+        offsets.indexOf(state.defaultOffset),
+        { viewModel.setDefaultOffset(offsets[it]) },
+    )
+    BoardSectionLabel("Declined meetings")
+    FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
+    Footnote("Meetings you declined get no alarm unless you arm one yourself.")
+    BoardSectionLabel("Snooze · min")
+    val snoozes = SnoozeDuration.entries
+    FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
+    BoardSectionLabel("Countdown · min before ring")
+    val leads = listOf(CountdownLead.OFF, CountdownLead.ALWAYS, CountdownLead.TEN, CountdownLead.FIVE, CountdownLead.TWO)
+    FlapPicker(listOf("OFF", "ALL", "10", "5", "2"), leads.indexOf(state.countdownLead), { viewModel.setCountdownLead(leads[it]) })
+    Footnote("The countdown notification appears this long before the alarm rings.")
+    BoardSectionLabel("Sound")
+    FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrate) 1 else 0, { viewModel.setVibrate(it == 1) })
+    Footnote("Alarms ring on the alarm volume, even with the phone on silent.")
+}
+
+@Composable
+private fun CalendarsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    if (state.calendars.isEmpty()) {
+        BoardSectionLabel("Calendars")
+        Footnote("Grant calendar access to choose calendars.")
+    }
+    state.calendars.groupBy { it.account.ifEmpty { "This phone" } }.forEach { (account, calendars) ->
+        BoardSectionLabel(account)
+        calendars.forEach { cal ->
+            val on = cal.id !in state.disabledCalendars
+            BoardLine(cal.title, dotColor = cal.color?.let { Color(it) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (on) "${state.upcomingCounts[cal.id] ?: 0}" else "—", style = CalarmType.boardDetail, color = if (on) c.accent else c.textSecondary)
+                    ArmSquareToggle(on, "${cal.title} calendar", { viewModel.setCalendarEnabled(cal.id, !on) })
+                }
+            }
+        }
+        CalendarSelectionPolicy.bulkAction(calendars.map { it.id !in state.disabledCalendars })?.let { action ->
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
+                Text(action.title, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { viewModel.setCalendarsEnabled(calendars.map { it.id }, action.enables) }.padding(vertical = 12.dp))
+            }
+        }
+    }
+    Footnote(
+        "All-day events are always skipped. Numbers are upcoming events in the next ${AlarmOffset.recommendedFetchDays} days.",
+        Modifier.padding(top = 2.dp),
+    )
+}
+
+@Composable
+private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    val haptics = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(c.background).border(1.dp, c.surfaceStroke, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("09:00", style = CalarmType.time, color = c.accent)
+            Text("Standup", style = CalarmType.boardTitle, color = c.accent, modifier = Modifier.weight(1f))
+            Text("−10m", style = CalarmType.boardDetail, color = c.accent)
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { com.calarmapp.calarm.ui.components.ArmSquare(true) }
+        }
+    }
+    BoardSectionLabel("Accent")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CalarmAccent.entries.forEach { accent ->
+            val selected = accent == state.accent
+            Box(
+                Modifier.weight(1f).aspectRatio(1f).heightIn(min = 32.dp)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        viewModel.setAccent(accent)
+                    }
+                    .semantics { contentDescription = accent.title + if (selected) ", selected" else "" },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) Box(Modifier.fillMaxSize().border(1.5.dp, accent.color, RoundedCornerShape(8.dp)))
+                Box(
+                    Modifier.fillMaxSize().padding(if (selected) 3.dp else 0.dp)
+                        .glow(if (selected) accent.color.copy(alpha = 0.6f) else Color.Transparent, 6.dp, 6.dp)
+                        .clip(RoundedCornerShape(6.dp)).background(accent.color),
+                )
+            }
+        }
+    }
+    BoardSectionLabel("Appearance")
+    val modes = CalarmAppearance.entries
+    FlapPicker(modes.map { it.title.uppercase() }, modes.indexOf(state.appearance), { viewModel.setAppearance(modes[it]) })
+}
+
+@Composable
+private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit) {
+    val c = LocalCalarm.current
+    if (setup.isNotEmpty()) {
+        BoardSectionLabel("Now")
+        setup.forEach { step ->
+            LogLine("NOW", "FAIL", c.destructive, step.title) {
+                Text(step.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFix(step) })
+            }
+        }
+    }
+    BoardSectionLabel("Armed")
+    val now = Instant.now()
+    val armed = state.events.flatMap { e -> e.scheduledAlarms(now).map { e to it } }.sortedBy { it.second.fireTime }
+    if (armed.isEmpty()) {
+        Text("No alarms armed.", style = CalarmType.boardDetail, color = c.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
+    } else {
+        armed.forEach { (event, alarm) -> LogLine(alarm.fireTime.shortTimeText(), if (state.vibrate) "VIB" else "RING", c.accent, event.title) }
+    }
+    Footnote("Sound now: ${if (state.vibrate) "vibrate" else "ring"}.", Modifier.padding(top = 0.dp))
+    Spacer(Modifier.height(20.dp))
+    BoardButton("Test alarm · ${AlarmScheduler.TEST_RING_SECONDS}s", viewModel::testAlarm, icon = R.drawable.ic_play)
+    Text(
+        listOf(
+            "calendar access ${if (SetupStep.CALENDAR in setup) "Off" else "Allowed"}",
+            "alarm access ${if (SetupStep.EXACT_ALARMS in setup) "Off" else "Allowed"}",
+            "notifications ${if (SetupStep.NOTIFICATIONS in setup) "Off" else "Allowed"}",
+            "armed ${state.scheduledCount}",
+            "last sync ${state.lastSync?.shortTimeText() ?: "—"}",
+            "events loaded ${state.events.size}",
+        ).joinToString(" · "),
+        style = CalarmType.boardDetail,
+        color = c.textSecondary.copy(alpha = c.textSecondary.alpha * 0.7f),
+        modifier = Modifier.padding(top = 16.dp),
+    )
+}
+
+@Composable
+private fun LogLine(time: String, kind: String, kindColor: Color, text: String, trailing: @Composable () -> Unit = {}) {
+    val c = LocalCalarm.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Text(time, style = CalarmType.boardDetail, color = c.textPrimary, modifier = Modifier.width(64.dp))
+        Text(kind, style = CalarmType.boardDetail, color = kindColor)
+        Text(text, style = CalarmType.boardDetail, color = c.textSecondary, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
