@@ -19,10 +19,10 @@
     </header>
     <main class="prose">
       <h1>Privacy Policy for CALarm</h1>
-      <p><strong>Last updated:</strong> September 29, 2026</p>
+      <p><strong>Last updated:</strong> December 6, 2026</p>
 
       <h2>Summary</h2>
-      <p>CALarm is a calendar-aware alarm app for iOS 26. We do not sell your data. Alarm preferences stay on your device. If you connect Google Calendar, CALarm reads events directly from Google’s API using your account — we do not operate CALarm servers for calendar storage.</p>
+      <p>CALarm is a calendar-aware alarm app for iOS 26 and Android. We do not sell your data. Alarm preferences stay on your device. If you connect Google Calendar, CALarm reads events directly from Google’s API using your account — we do not operate CALarm servers for calendar storage.</p>
 
       <h2>Information we access</h2>
       <p><strong>Calendar events (EventKit).</strong> With your permission, CALarm reads upcoming events from calendars on your device (iCloud, Exchange, and calendars synced through iOS Settings). This data is processed on your device and is not uploaded to us.</p>
@@ -31,6 +31,11 @@
       <p><strong>Outlook (optional).</strong> If you choose “Connect Outlook Calendar,” CALarm signs you in with Microsoft and reads upcoming events from Microsoft Graph with read-only calendar access (<code>Calendars.Read</code>). Requests go directly from your device to Microsoft. Event data is used only inside the app on your iPhone and is never sent to CALarm or any other server. The sign-in token is stored in the iOS Keychain on this device only. Choosing “Disconnect” for Outlook deletes it; to end Microsoft’s authorization entirely, remove CALarm at <a href="https://account.live.com/consent/Manage">account.live.com/consent/Manage</a> (personal accounts) or <a href="https://myapps.microsoft.com">myapps.microsoft.com</a> (work or school accounts).</p>
 
       <p><strong>Alarm preferences.</strong> Per-event alarm settings, default alarm offset, snooze duration, theme choices, and Google calendar toggles are stored locally on your device using iOS storage (UserDefaults).</p>
+
+      <h2>CALarm for Android</h2>
+      <p><strong>Calendar events.</strong> With your permission (<code>READ_CALENDAR</code>), the Android app reads upcoming events from the calendars already synced to your phone, such as Google, Samsung, Exchange or Outlook accounts you added in Android or in another app. It reads them read-only, on the phone, and never uploads them. The Android app does not sign in to Google or Microsoft itself and holds no account tokens.</p>
+      <p><strong>Alarms and notifications.</strong> Alarms are scheduled with Android’s <code>AlarmManager</code> on your phone. CALarm asks to post notifications, to show a full-screen alarm over the lock screen, and to start again after a restart, so alarms still ring.</p>
+      <p><strong>Stored on the phone.</strong> Per-event alarm settings, the default alarm, snooze, countdown, calendar toggles and theme are kept in CALarm’s private app storage, which Android isolates from other apps. Uninstalling the app deletes them. The Android app has no backend, analytics or advertising SDKs, and makes no network requests of its own. You can revoke calendar or notification access in <strong>Settings → Apps → CALarm → Permissions</strong>.</p>
 
       <h2>Google user data</h2>
       <p>CALarm requests read-only access to Google Calendar (<code>calendar.readonly</code>) for one purpose: to show your upcoming events and schedule alarms for them on your device. Event data is used only inside the app on your iPhone. It is never sent to CALarm or any other server, sold, used for advertising, or read by people. Disconnecting Google Calendar in the app's settings, or removing CALarm at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, ends access.</p>
@@ -55,7 +60,7 @@
       </ul>
 
       <h2>Data sharing</h2>
-      <p>We do not share your personal information with third parties. Google processes Calendar API requests when you connect Google Calendar, under <a href="https://policies.google.com/privacy">Google’s Privacy Policy</a>. Microsoft processes Microsoft Graph requests when you connect Outlook, under the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>. Apple processes App Store distribution and TestFlight under <a href="https://www.apple.com/legal/privacy/">Apple’s Privacy Policy</a>.</p>
+      <p>We do not share your personal information with third parties. Google processes Calendar API requests when you connect Google Calendar, under <a href="https://policies.google.com/privacy">Google’s Privacy Policy</a>. Microsoft processes Microsoft Graph requests when you connect Outlook, under the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>. Apple processes App Store distribution and TestFlight under <a href="https://www.apple.com/legal/privacy/">Apple’s Privacy Policy</a>, and Google processes Google Play distribution under <a href="https://policies.google.com/privacy">Google’s Privacy Policy</a>.</p>
 
       <h2>Data retention</h2>
       <p>CALarm keeps data on your device only for as long as it needs it to show upcoming events and ring their alarms. Choosing “Disconnect” for Google Calendar in CALarm’s settings deletes your Google sign-in tokens and Google sync data from the device. Deleting the app deletes everything CALarm has stored. To end Google’s authorization entirely, remove CALarm at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Because we hold no copy of your data, there is nothing for us to delete on our side; you can email us with any question about your data.</p>

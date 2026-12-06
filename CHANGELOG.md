@@ -19,6 +19,9 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Privacy policy covers Android** (`docs/privacy.html`): what the Android app reads (phone
+  calendars, read-only), what it stores, and that it makes no network requests, for the Google
+  Play listing.
 - **Outlook calendars.** Settings → Calendars → Connect Outlook Calendar signs in with a
   Microsoft account (Outlook.com, Hotmail, Microsoft 365) and reads events read-only from
   Microsoft Graph (`Calendars.Read`), alongside iOS calendars and Google. Per-calendar
