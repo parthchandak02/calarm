@@ -23,6 +23,14 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
 
+**Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
+`android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
+clean of errors. Reads every calendar the phone syncs through `CalendarContract`, arms with
+`AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **On device (Galaxy S10e,
+Android 12, 2026-12-06):** rang on time over the lock screen, with sound in silent mode, Stop
+worked, countdown card showed. Not yet checked: Snooze, unlocked, Do Not Disturb, after reboot.
+No Play listing. See [android/README.md](android/README.md).
+
 The app is installable from TestFlight and works off EventKit alone. Everything in
 [The plan](#the-plan) below is about making it *trustworthy*, not about making it work.
 

@@ -30,6 +30,22 @@ this file exists so an agent can see the shape of the project's history without 
   `scripts/setup-microsoft-oauth.sh`; needs an Entra app registration first.
 - **`scripts/test-logic.sh`** runs pure-logic unit tests on macOS with `swift test`, no
   Simulator, for the Mac mini.
+- **Android app, first build** (`android/`, not part of any iOS build). Native Kotlin and
+  Jetpack Compose. Ports the pure rules (offsets, occurrence IDs, per-event overrides,
+  declined meetings, dedupe, busy twins, one ring per minute, board text) with 45 JVM tests;
+  reads calendars from Android's `CalendarContract`, schedules with
+  `AlarmManager.setAlarmClock`, and rings through a full-screen alarm notification. Re-arms on
+  calendar changes, hourly and after reboot. Alarm timing, lock-screen ring and silent-mode sound checked on a Galaxy S10e.
+- **Android alarms ring in silent mode.** First device test (Galaxy S10e) showed the alarm card
+  with no sound: a notification's sound obeys the ringer. A foreground service now plays the
+  alarm on the alarm stream, looping with vibration until Stop, Snooze or ten minutes.
+- **Android countdown notification**, the Live Activity's counterpart: a silent chronometer
+  card counting down to the next ring, from 5 minutes before by default. Plus Android CI
+  (`.github/workflows/android.yml`) and optional release signing from a gitignored
+  `keystore.properties`.
+- **Android looks like the iOS app.** The schedule is the same departure board (Geist Pixel
+  flip tiles, mono titles, lit arm squares), and the event screen, add-alarm sheet and
+  board-style Settings follow the iOS screens, compared side by side on the S10e.
 
 ### Changed
 

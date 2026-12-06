@@ -357,6 +357,21 @@ ID, journals fire times and reschedules on time-zone and clock changes. Most car
   corroborating the trap in AGENTS.md. **REPORTED.**
 - Nobody found names `maximumLimitReached` or knows the real limit; calarm does not name it.
 
+## Android alarms (observed on device, 2026-12-06)
+
+Galaxy S10e, Android 12 (API 31), One UI, ringer in **Silent**. Evidence: `adb shell dumpsys
+alarm|notification|audio|window` during real rings.
+
+- **A notification channel's sound does not ring in silent mode**, even with
+  `AudioAttributes.USAGE_ALARM`, `IMPORTANCE_HIGH`, `FLAG_INSISTENT` and `CATEGORY_ALARM`. The
+  full-screen card showed and no audio player was ever created. *Verified on device.*
+- **`MediaPlayer` with `USAGE_ALARM` from a foreground service does ring in silent mode**: a
+  player on the alarm stream, routed to the speaker, at the ring time. *Verified on device.* The
+  alarm stream is not in the ringer's muted streams (`0x126`: system, ring, notification, DTMF).
+- **`setAlarmClock` + full-screen intent opens the alarm activity over a locked keyguard** on
+  time (`mCurrentFocus` was `AlarmActivity` with `isKeyguardShowing=true`). *Verified on device.*
+- Not yet checked: Do Not Disturb, after a reboot, Android 14+ full-screen-intent permission.
+
 ## App Store Connect API (observed 2026-09-26)
 
 - **Build numbers come back with leading zeros stripped per dotted part**: `20260926.0204`

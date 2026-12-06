@@ -143,6 +143,13 @@ is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
   ssh macmini-remote 'cd ~/projects/calarm && git reset -q --hard HEAD && git pull -q --ff-only origin main && xcodebuild build -project Calarm.xcodeproj -scheme Calarm -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO -quiet'
   ```
 
+**Android** lives in `android/` (native Kotlin + Jetpack Compose, chosen 2026-12-06). No
+emulator, for the same RAM reason as the Simulator: verify with
+`./gradlew testDebugUnitTest assembleDebug lintDebug` and a real device. Toolchain paths and
+`JAVA_HOME`/`GRADLE_USER_HOME` are in [android/README.md](android/README.md). Pure rules go in
+`android/app/src/main/java/com/calarmapp/calarm/core/` with JVM tests, mirroring the iOS
+pattern; keep their behaviour in step with the Swift versions they port.
+
 ## Hard constraints
 
 - **Never commit a credential.** This repo has already had a history purge for personal
@@ -236,6 +243,7 @@ Calarm/                  Main app — AlarmKit, EventKit, Google client, views
 CalarmWidgetExtension/   Live Activity + Dynamic Island views
 CalarmShared/            Types compiled into both targets (not a module)
 CalarmTests/             Unit tests      CalarmUITests/   Screenshot automation
+android/                 Android app: Kotlin + Compose, its own Gradle build (see android/README.md)
 apps-script/             Apps Script relay (alternative backend, not deployed)
 scripts/                 ship.sh (+ lib/pipeline.sh), credential and asset setup tools
 docs/app-store/          Publishing playbooks; docs/ is also the Pages site
