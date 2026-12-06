@@ -1,0 +1,3 @@
+New: Outlook calendars. Connect Outlook.com, Hotmail or Microsoft 365 in Settings → Calendars, and CALarm rings for those meetings too, alongside Apple Calendar and Google. A meeting that appears in more than one calendar still rings once.
+
+Declined meetings no longer ring by default. They stay on your schedule marked "declined". Tap one to arm it, or turn them all back on in Settings → Alarms → Declined meetings.
