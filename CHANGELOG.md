@@ -21,10 +21,14 @@ this file exists so an agent can see the shape of the project's history without 
 
 - **Android app, first build** (`android/`, not part of any iOS build). Native Kotlin and
   Jetpack Compose. Ports the pure rules (offsets, occurrence IDs, per-event overrides,
-  declined meetings, dedupe, busy twins, one ring per minute, board text) with 38 JVM tests;
+  declined meetings, dedupe, busy twins, one ring per minute, board text) with 45 JVM tests;
   reads calendars from Android's `CalendarContract`, schedules with
   `AlarmManager.setAlarmClock`, and rings through a full-screen alarm notification. Re-arms on
   calendar changes, hourly and after reboot. Untested on a device so far.
+- **Android countdown notification**, the Live Activity's counterpart: a silent chronometer
+  card counting down to the next ring, from 5 minutes before by default. Plus Android CI
+  (`.github/workflows/android.yml`) and optional release signing from a gitignored
+  `keystore.properties`.
 
 ### Changed
 

@@ -23,7 +23,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Backend** | None. No Worker, no relay deployed |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
-`android/`. First build compiles (debug and minified release), 38 JVM unit tests pass, lint
+`android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
 clean of errors. Reads every calendar the phone syncs through `CalendarContract`, arms with
 `AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **Not yet run on
 a device**; no Play listing. Next: install on an Android phone and check ringing locked,
