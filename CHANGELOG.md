@@ -17,6 +17,15 @@ this file exists so an agent can see the shape of the project's history without 
 
 ## Unreleased — 2026-12-03
 
+### Added
+
+- **Android app, first build** (`android/`, not part of any iOS build). Native Kotlin and
+  Jetpack Compose. Ports the pure rules (offsets, occurrence IDs, per-event overrides,
+  declined meetings, dedupe, busy twins, one ring per minute, board text) with 38 JVM tests;
+  reads calendars from Android's `CalendarContract`, schedules with
+  `AlarmManager.setAlarmClock`, and rings through a full-screen alarm notification. Re-arms on
+  calendar changes, hourly and after reboot. Untested on a device so far.
+
 ### Changed
 
 - **Website redesign** (calarm.parthchandak.info, GitHub Pages from `docs/`). The landing

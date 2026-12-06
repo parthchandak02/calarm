@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-03** — update this date whenever you change this file.
+**Last updated: 2026-12-06** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -21,6 +21,13 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Backend** | None. No Worker, no relay deployed |
+
+**Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
+`android/`. First build compiles (debug and minified release), 38 JVM unit tests pass, lint
+clean of errors. Reads every calendar the phone syncs through `CalendarContract`, arms with
+`AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **Not yet run on
+a device**; no Play listing. Next: install on an Android phone and check ringing locked,
+unlocked, in Do Not Disturb and after a reboot. See [android/README.md](android/README.md).
 
 The app is installable from TestFlight and works off EventKit alone. Everything in
 [The plan](#the-plan) below is about making it *trustworthy*, not about making it work.
