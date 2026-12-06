@@ -25,9 +25,10 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
 clean of errors. Reads every calendar the phone syncs through `CalendarContract`, arms with
-`AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **Not yet run on
-a device**; no Play listing. Next: install on an Android phone and check ringing locked,
-unlocked, in Do Not Disturb and after a reboot. See [android/README.md](android/README.md).
+`AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **On device (Galaxy S10e,
+Android 12, 2026-12-06):** rang on time over the lock screen, with sound in silent mode, Stop
+worked, countdown card showed. Not yet checked: Snooze, unlocked, Do Not Disturb, after reboot.
+No Play listing. See [android/README.md](android/README.md).
 
 The app is installable from TestFlight and works off EventKit alone. Everything in
 [The plan](#the-plan) below is about making it *trustworthy*, not about making it work.

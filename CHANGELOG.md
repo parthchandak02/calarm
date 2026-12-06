@@ -25,6 +25,9 @@ this file exists so an agent can see the shape of the project's history without 
   reads calendars from Android's `CalendarContract`, schedules with
   `AlarmManager.setAlarmClock`, and rings through a full-screen alarm notification. Re-arms on
   calendar changes, hourly and after reboot. Untested on a device so far.
+- **Android alarms ring in silent mode.** First device test (Galaxy S10e) showed the alarm card
+  with no sound: a notification's sound obeys the ringer. A foreground service now plays the
+  alarm on the alarm stream, looping with vibration until Stop, Snooze or ten minutes.
 - **Android countdown notification**, the Live Activity's counterpart: a silent chronometer
   card counting down to the next ring, from 5 minutes before by default. Plus Android CI
   (`.github/workflows/android.yml`) and optional release signing from a gitignored

@@ -8,7 +8,7 @@ the loudest alarm the platform allows. First build, not on Play yet.
 | iOS | Android |
 |---|---|
 | EventKit + Google Calendar API client | `CalendarContract` provider (`data/CalendarRepository.kt`). Google, Exchange/Outlook and CalDAV accounts all sync into it, so no per-service client |
-| AlarmKit | `AlarmManager.setAlarmClock` (exact, Doze-exempt, shows as the next alarm) → `AlarmReceiver` → full-screen, insistent notification on an alarm-usage channel → `AlarmActivity` over the lock screen |
+| AlarmKit | `AlarmManager.setAlarmClock` (exact, Doze-exempt, shows as the next alarm) → `AlarmReceiver` → `AlarmRingService` (foreground service playing on the alarm stream, so silent mode does not mute it) + full-screen notification → `AlarmActivity` over the lock screen |
 | `rescheduleIfNeeded` on launch, EventKit change notifications | `SyncWorker`: on app resume, on calendar-provider changes (WorkManager content-URI trigger), hourly, and after reboot, clock or timezone change (`RescheduleReceiver`) |
 | Live Activity countdown (`LiveActivityWindow`) | Silent ongoing notification with a system chronometer counting down, posted by an exact alarm `CountdownLead` minutes before the ring (`CountdownWindow`) |
 | `UserDefaults` + `EventAlarmPreferences` | `SharedPreferences` behind `KeyValueStore`, same override shape and raw values |
@@ -46,7 +46,9 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
 
 ## Not done yet
 
-- On-device check of ringing: locked, unlocked, Do Not Disturb, after reboot.
+- On-device checks still open: unlocked heads-up, Snooze, Do Not Disturb, after reboot. Locked
+  ring, sound in silent mode, Stop and the countdown card passed on a Galaxy S10e (Android 12),
+  see RESEARCH.md § Android alarms.
 - A Play Console listing (`USE_EXACT_ALARM` and full-screen intent need
   the alarm-app declaration there).
 - Themes and accents, tips, activity log.

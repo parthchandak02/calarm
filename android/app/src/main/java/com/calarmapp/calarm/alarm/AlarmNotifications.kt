@@ -6,32 +6,26 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.ui.AlarmActivity
 
 object AlarmNotifications {
-    const val CHANNEL_ID = "calarm-alarms-v1"
+    const val CHANNEL_ID = "calarm-alarms-v2"
+    private const val OLD_CHANNEL_ID = "calarm-alarms-v1"
     const val NOTIFICATION_ID = 4_201
     const val COUNTDOWN_CHANNEL_ID = "calarm-countdown-v1"
     const val COUNTDOWN_ID = 4_202
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+        if (manager.getNotificationChannel(CHANNEL_ID) != null && manager.getNotificationChannel(COUNTDOWN_CHANNEL_ID) != null) return
+        // Silent channel: AlarmRingService plays the sound on the alarm stream itself.
         val channel = NotificationChannel(CHANNEL_ID, "Meeting alarms", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Rings for calendar events you armed"
-            setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 800, 400, 800)
+            setSound(null, null)
+            enableVibration(false)
             setBypassDnd(true)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -82,7 +76,7 @@ object AlarmNotifications {
      * A full-screen, insistent alarm notification: on a locked phone it opens the alarm screen,
      * on an unlocked one it shows a heads-up card, and either way the sound loops until stopped.
      */
-    fun showRinging(context: Context, title: String, eventStartMillis: Long) {
+    fun ringing(context: Context, title: String, eventStartMillis: Long): Notification {
         ensureChannel(context)
         val screen = Intent(context, AlarmActivity::class.java)
             .putExtra(AlarmReceiver.EXTRA_TITLE, title)
@@ -103,7 +97,7 @@ object AlarmNotifications {
                 .putExtra(AlarmReceiver.EXTRA_EVENT_START, eventStartMillis),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(title)
             .setContentText("Calendar alarm")
@@ -116,12 +110,12 @@ object AlarmNotifications {
             .setAutoCancel(false)
             .addAction(0, "Snooze", snooze)
             .addAction(0, "Stop", stop)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-            .apply { flags = flags or Notification.FLAG_INSISTENT }
-        context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
 
     fun dismiss(context: Context) {
+        AlarmRingService.stop(context)
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 }

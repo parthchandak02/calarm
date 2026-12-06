@@ -13,7 +13,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_RING -> {
                 AlarmNotifications.dismissCountdown(context)
-                AlarmNotifications.showRinging(context, title, start)
+                AlarmRingService.start(context, title, start)
             }
             ACTION_COUNTDOWN -> {
                 val fire = intent.getLongExtra(EXTRA_FIRE_TIME, 0L)
