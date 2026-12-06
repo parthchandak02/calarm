@@ -80,18 +80,19 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color? = null,
+    fill: Color? = null,
 ) {
     val c = LocalCalarm.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "glass")
-    val rim = if (c.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+    val rim = if (c.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
     Box(
         modifier
             .size(44.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .background(c.toolbarIconBackground)
+            .background(fill ?: c.toolbarIconBackground)
             .border(BorderStroke(1.dp, rim), CircleShape)
             .clickable(interaction, ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },

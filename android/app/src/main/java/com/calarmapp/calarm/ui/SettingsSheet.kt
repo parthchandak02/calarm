@@ -98,11 +98,11 @@ fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, 
             DragHandle()
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 if (page != Page.ROOT) {
-                    GlassIconButton(R.drawable.ic_back, "Back", { page = Page.ROOT }, tint = c.accent, modifier = Modifier.align(Alignment.CenterStart))
+                    GlassIconButton(R.drawable.ic_back, "Back", { page = Page.ROOT }, tint = c.accent, fill = c.sheetButtonFill, modifier = Modifier.align(Alignment.CenterStart))
                 }
                 Text(page.title.uppercase(), style = CalarmType.boardTitleBar, color = c.textPrimary, modifier = Modifier.align(Alignment.Center))
                 if (page == Page.ROOT) {
-                    GlassIconButton(R.drawable.ic_close, "Close", onClose, tint = c.accent, modifier = Modifier.align(Alignment.CenterEnd))
+                    GlassIconButton(R.drawable.ic_close, "Close", onClose, tint = c.accent, fill = c.sheetButtonFill, modifier = Modifier.align(Alignment.CenterEnd))
                 }
             }
             AnimatedContent(
@@ -144,7 +144,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
             contentDescription = "${state.accent.title}, ${state.appearance.title}"
         }) {
             Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(c.accent))
-            Text(appearanceGlyph(state.appearance), style = CalarmType.boardDetail, color = c.textSecondary)
+            AppearanceGlyph(state.appearance, c.textSecondary)
             Chevron()
         }
     }
@@ -183,10 +183,35 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
     )
 }
 
-private fun appearanceGlyph(a: CalarmAppearance) = when (a) {
-    CalarmAppearance.SYSTEM -> "◐"
-    CalarmAppearance.LIGHT -> "☀"
-    CalarmAppearance.DARK -> "☾"
+/** Filled sun / moon / half circle, like the iOS sun.max.fill, moon.fill and circle.lefthalf.filled. */
+@Composable
+private fun AppearanceGlyph(a: CalarmAppearance, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+        val r = size.minDimension / 2f
+        when (a) {
+            CalarmAppearance.DARK -> {
+                val moon = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(center, r * 0.9f))
+                }
+                val bite = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(center + androidx.compose.ui.geometry.Offset(r * 0.55f, -r * 0.45f), r * 0.75f))
+                }
+                drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, moon, bite), color)
+            }
+            CalarmAppearance.LIGHT -> {
+                drawCircle(color, r * 0.42f)
+                repeat(8) { i ->
+                    val angle = Math.toRadians(i * 45.0)
+                    val dir = androidx.compose.ui.geometry.Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
+                    drawLine(color, center + dir * (r * 0.62f), center + dir * (r * 0.92f), strokeWidth = r * 0.16f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+            CalarmAppearance.SYSTEM -> {
+                drawCircle(color, r * 0.82f, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.14f))
+                drawArc(color, 90f, 180f, useCenter = true, topLeft = center - androidx.compose.ui.geometry.Offset(r * 0.82f, r * 0.82f), size = androidx.compose.ui.geometry.Size(r * 1.64f, r * 1.64f))
+            }
+        }
+    }
 }
 
 @Composable

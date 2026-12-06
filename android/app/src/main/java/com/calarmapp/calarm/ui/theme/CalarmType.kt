@@ -48,6 +48,6 @@ object CalarmType {
     val caption = pixel(12)
     val sectionHeader = pixel(14, 1.1f)
     val boardTitleBar = pixel(13, 2.5f)
-    val boardTitle = mono(15, FontWeight.Medium)
+    val boardTitle = mono(15)
     val boardDetail = mono(12)
 }
