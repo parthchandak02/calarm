@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
@@ -23,6 +24,7 @@ data class ScheduleUiState(
     val defaultOffset: AlarmOffset = AlarmOffset.NO_ALARM,
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
     val ringDeclined: Boolean = false,
+    val countdownLead: CountdownLead = CountdownLead.DEFAULT,
     val scheduledCount: Int = 0,
     val loaded: Boolean = false,
 )
@@ -45,6 +47,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 defaultOffset = prefs.defaultOffset,
                 snooze = prefs.snooze,
                 ringDeclined = prefs.ringDeclinedEvents,
+                countdownLead = prefs.countdownLead,
                 scheduledCount = snapshot.scheduled,
                 loaded = true,
             )
@@ -64,6 +67,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDefaultOffset(offset: AlarmOffset) = change { prefs.defaultOffset = offset }
     fun setSnooze(snooze: SnoozeDuration) = change { prefs.snooze = snooze }
+    fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
 
     fun setCalendarEnabled(id: String, enabled: Boolean) = change {

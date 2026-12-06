@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
+import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.SnoozeDuration
 
 @Composable
@@ -58,6 +59,18 @@ fun SettingsScreen(state: ScheduleUiState, viewModel: ScheduleViewModel, onClose
                             selected = state.snooze == snooze,
                             onClick = { viewModel.setSnooze(snooze) },
                             label = { Text(snooze.title) },
+                        )
+                    }
+                }
+            }
+            item { Section("COUNTDOWN NOTIFICATION") }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CountdownLead.entries.forEach { lead ->
+                        FilterChip(
+                            selected = state.countdownLead == lead,
+                            onClick = { viewModel.setCountdownLead(lead) },
+                            label = { Text(lead.title) },
                         )
                     }
                 }

@@ -11,7 +11,14 @@ class AlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifEmpty { "Calendar alarm" }
         val start = intent.getLongExtra(EXTRA_EVENT_START, 0L)
         when (intent.action) {
-            ACTION_RING -> AlarmNotifications.showRinging(context, title, start)
+            ACTION_RING -> {
+                AlarmNotifications.dismissCountdown(context)
+                AlarmNotifications.showRinging(context, title, start)
+            }
+            ACTION_COUNTDOWN -> {
+                val fire = intent.getLongExtra(EXTRA_FIRE_TIME, 0L)
+                if (fire > System.currentTimeMillis()) AlarmNotifications.showCountdown(context, title, Instant.ofEpochMilli(fire))
+            }
             ACTION_STOP -> AlarmNotifications.dismiss(context)
             ACTION_SNOOZE -> snooze(context, title, start)
         }
@@ -21,6 +28,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_RING = "com.calarmapp.calarm.RING"
         const val ACTION_STOP = "com.calarmapp.calarm.STOP"
         const val ACTION_SNOOZE = "com.calarmapp.calarm.SNOOZE"
+        const val ACTION_COUNTDOWN = "com.calarmapp.calarm.COUNTDOWN"
+        const val EXTRA_FIRE_TIME = "fireTime"
         const val EXTRA_TITLE = "title"
         const val EXTRA_EVENT_START = "eventStart"
 

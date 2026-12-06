@@ -35,6 +35,10 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = store.getString(KEY_SNOOZE)?.toIntOrNull()?.let(SnoozeDuration::fromMinutes) ?: SnoozeDuration.FIVE
         set(value) = store.putString(KEY_SNOOZE, value.minutes.toString())
 
+    var countdownLead: CountdownLead
+        get() = store.getString(KEY_COUNTDOWN)?.toIntOrNull()?.let(CountdownLead::fromMinutes) ?: CountdownLead.DEFAULT
+        set(value) = store.putString(KEY_COUNTDOWN, value.minutes.toString())
+
     /** Deny list: a calendar added later shows up and rings. Fail open. */
     var disabledCalendarIds: Set<String>
         get() = store.getString(KEY_DISABLED_CALENDARS)
@@ -138,5 +142,6 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_SNOOZE = "defaultSnoozeMinutes"
         const val KEY_OVERRIDES = "eventOverrides"
         const val KEY_DISABLED_CALENDARS = "disabledCalendarIds"
+        const val KEY_COUNTDOWN = "countdownLeadMinutes"
     }
 }

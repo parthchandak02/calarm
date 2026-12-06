@@ -40,7 +40,7 @@ class ScheduleRepository(context: Context) {
     fun sync(now: Instant = Instant.now()): Snapshot {
         val events = load(now)
         val plan = AlarmPlanner.plan(events, now)
-        val scheduled = scheduler.replaceAll(plan.groups)
+        val scheduled = scheduler.replaceAll(plan.groups, preferences.countdownLead, now)
         val keep = events.map { it.id }.toSet()
         preferences.pruneOverrides { id -> id.rawValue in keep || id.start.isAfter(now) }
         return Snapshot(events, plan, scheduled)

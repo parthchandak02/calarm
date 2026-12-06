@@ -15,6 +15,8 @@ import com.calarmapp.calarm.ui.AlarmActivity
 object AlarmNotifications {
     const val CHANNEL_ID = "calarm-alarms-v1"
     const val NOTIFICATION_ID = 4_201
+    const val COUNTDOWN_CHANNEL_ID = "calarm-countdown-v1"
+    const val COUNTDOWN_ID = 4_202
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -34,6 +36,46 @@ object AlarmNotifications {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
+        val countdown = NotificationChannel(COUNTDOWN_CHANNEL_ID, "Next alarm countdown", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "A silent countdown shortly before an alarm rings"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(countdown)
+    }
+
+    /** The system chronometer ticks on its own, so the app need not run while it counts down. */
+    fun showCountdown(context: Context, title: String, fireTime: java.time.Instant) {
+        ensureChannel(context)
+        val remaining = fireTime.toEpochMilli() - System.currentTimeMillis()
+        if (remaining <= 0) return
+        val open = PendingIntent.getActivity(
+            context, 4, Intent(context, com.calarmapp.calarm.ui.MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, COUNTDOWN_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setContentTitle(title)
+            .setContentText("Alarm rings at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(fireTime.toEpochMilli()))}")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(fireTime.toEpochMilli())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(remaining)
+            .setContentIntent(open)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(COUNTDOWN_ID, notification)
+    }
+
+    fun dismissCountdown(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(COUNTDOWN_ID)
     }
 
     /**
