@@ -6,4 +6,10 @@
 // that file this placeholder keeps Info.plist valid and Google sign-in stays off.
 GOOGLE_REVERSED_CLIENT_ID = com.calarmapp.calarm.google-unconfigured
 
+// Outlook sign-in uses the Microsoft Entra app registration's client ID (a GUID, not a
+// secret). Empty here keeps Outlook hidden; scripts/setup-microsoft-oauth.sh writes the
+// gitignored Microsoft.local.xcconfig that sets it.
+MICROSOFT_CLIENT_ID =
+
 #include? "Google.local.xcconfig"
+#include? "Microsoft.local.xcconfig"

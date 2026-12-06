@@ -19,12 +19,23 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Outlook calendars.** Settings → Calendars → Connect Outlook Calendar signs in with a
+  Microsoft account (Outlook.com, Hotmail, Microsoft 365) and reads events read-only from
+  Microsoft Graph (`Calendars.Read`), alongside iOS calendars and Google. Per-calendar
+  toggles, declined meetings, sync errors in the banner and Settings → Status, and a lapsed
+  sign-in keeps the last events instead of cancelling their alarms. The same meeting seen
+  through Google, Outlook and iOS rings once (Google wins, then Outlook, then iOS). Sign-in is
+  PKCE in `ASWebAuthenticationSession` with no new dependency; the refresh token is in the
+  Keychain. **Hidden until a client ID is configured** with
+  `scripts/setup-microsoft-oauth.sh`; needs an Entra app registration first.
+- **`scripts/test-logic.sh`** runs pure-logic unit tests on macOS with `swift test`, no
+  Simulator, for the Mac mini.
 - **Android app, first build** (`android/`, not part of any iOS build). Native Kotlin and
   Jetpack Compose. Ports the pure rules (offsets, occurrence IDs, per-event overrides,
   declined meetings, dedupe, busy twins, one ring per minute, board text) with 45 JVM tests;
   reads calendars from Android's `CalendarContract`, schedules with
   `AlarmManager.setAlarmClock`, and rings through a full-screen alarm notification. Re-arms on
-  calendar changes, hourly and after reboot. Untested on a device so far.
+  calendar changes, hourly and after reboot. Alarm timing, lock-screen ring and silent-mode sound checked on a Galaxy S10e.
 - **Android alarms ring in silent mode.** First device test (Galaxy S10e) showed the alarm card
   with no sound: a notification's sound obeys the ringer. A foreground service now plays the
   alarm on the alarm stream, looping with vibration until Stop, Snooze or ten minutes.
@@ -32,6 +43,9 @@ this file exists so an agent can see the shape of the project's history without 
   card counting down to the next ring, from 5 minutes before by default. Plus Android CI
   (`.github/workflows/android.yml`) and optional release signing from a gitignored
   `keystore.properties`.
+- **Android looks like the iOS app.** The schedule is the same departure board (Geist Pixel
+  flip tiles, mono titles, lit arm squares), and the event screen, add-alarm sheet and
+  board-style Settings follow the iOS screens, compared side by side on the S10e.
 
 ### Changed
 

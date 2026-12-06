@@ -37,6 +37,7 @@ final class ScheduleStore: ObservableObject {
 
     let calendarService = CalendarService()
     let googleCalendarService = GoogleCalendarService()
+    let outlookCalendarService = OutlookCalendarService()
     private let preferences = EventAlarmPreferences()
     private let alarmScheduler = AlarmScheduler()
     private let rescheduleCoordinator = RescheduleCoordinator()
@@ -50,12 +51,17 @@ final class ScheduleStore: ObservableObject {
     var hasEventSource: Bool {
         ScheduleEventSourcePolicy.hasEventSource(
             eventKitFullAccess: authorizationStatus == .fullAccess,
-            googleConnected: googleCalendarService.isConnected
+            googleConnected: googleCalendarService.isConnected,
+            outlookConnected: outlookCalendarService.isConnected
         )
     }
 
     var googleSyncErrorMessage: String? {
         googleCalendarService.lastSyncError
+    }
+
+    var outlookSyncErrorMessage: String? {
+        outlookCalendarService.lastSyncError
     }
 
     /// What the schedule shows. `events` stays complete, so a hidden busy block still rings.
@@ -106,8 +112,8 @@ final class ScheduleStore: ObservableObject {
             .assign(to: &$authorizationStatus)
 
         calendarService.$isLoading
-            .combineLatest(googleCalendarService.$isLoading)
-            .map { $0 || $1 }
+            .combineLatest(googleCalendarService.$isLoading, outlookCalendarService.$isLoading)
+            .map { $0 || $1 || $2 }
             .receive(on: DispatchQueue.main)
             .assign(to: &$isLoading)
 
@@ -168,7 +174,11 @@ final class ScheduleStore: ObservableObject {
             try? await googleCalendarService.refreshCalendarList()
         }
 
-        if authorizationStatus == .fullAccess || googleCalendarService.isConnected {
+        if outlookCalendarService.isConnected {
+            try? await outlookCalendarService.refreshCalendarList()
+        }
+
+        if hasEventSource {
             await reload()
         }
     }
@@ -209,10 +219,23 @@ final class ScheduleStore: ObservableObject {
         Task { await reload() }
     }
 
+    func connectOutlookCalendar() async throws {
+        try await outlookCalendarService.connect()
+        await reload()
+    }
+
+    func disconnectOutlookCalendar() {
+        outlookCalendarService.disconnect()
+        Task { await reload() }
+    }
+
     func reload() async {
         let canLoadEventKit = authorizationStatus == .fullAccess
         let canLoadGoogle = googleCalendarService.isConnected
-        guard canLoadEventKit || canLoadGoogle else { return }
+        let canLoadOutlook = outlookCalendarService.isConnected
+        // A lapsed Outlook sign-in still reloads, so its retained events survive and every
+        // other source keeps syncing.
+        guard canLoadEventKit || canLoadGoogle || canLoadOutlook || outlookCalendarService.isWanted else { return }
 
         reloadTask?.cancel()
         let task = Task {
@@ -230,6 +253,52 @@ final class ScheduleStore: ObservableObject {
                 googleFetched: canLoadGoogle
             )
             let googleRetained = !googleEvents.isEmpty
+            var outlookEvents = ScheduleEventSourcePolicy.retainedEvents(
+                current: events,
+                source: .outlook,
+                wanted: outlookCalendarService.isWanted,
+                fetched: canLoadOutlook
+            )
+            let outlookRetained = !outlookEvents.isEmpty
+
+            if canLoadOutlook {
+                let cachedOutlook = events.filter { $0.source == .outlook }.map { event in
+                    OutlookCalendarFetchedEvent(
+                        outlookEventID: event.id,
+                        title: event.title,
+                        startDate: event.startDate,
+                        endDate: event.endDate,
+                        location: event.location,
+                        calendarID: "",
+                        calendarTitle: event.calendarTitle,
+                        calendarColorHex: event.calendarColorHex,
+                        occurrenceID: event.id,
+                        isDeclined: event.isDeclined
+                    )
+                }
+                let fetched = await outlookCalendarService.fetchUpcomingEvents(
+                    days: fetchDays,
+                    cachedEvents: cachedOutlook
+                )
+                guard !Task.isCancelled else { return }
+                outlookEvents.append(contentsOf: fetched.map { outlookEvent in
+                    ScheduleEvent(
+                        id: outlookEvent.occurrenceID,
+                        title: outlookEvent.title,
+                        startDate: outlookEvent.startDate,
+                        endDate: outlookEvent.endDate,
+                        location: outlookEvent.location,
+                        calendarTitle: outlookEvent.calendarTitle,
+                        source: .outlook,
+                        calendarColorHex: outlookEvent.calendarColorHex,
+                        alarmOffsets: preferences.effectiveAlarmOffsets(
+                            for: outlookEvent.occurrenceID,
+                            isDeclined: outlookEvent.isDeclined
+                        ),
+                        isDeclined: outlookEvent.isDeclined
+                    )
+                })
+            }
 
             if canLoadGoogle {
                 let cachedGoogle = events.filter { $0.source == .google }.map { event in
@@ -313,7 +382,8 @@ final class ScheduleStore: ObservableObject {
             // whether one meeting becomes one alarm or two is unit testable.
             var mergedEvents = ScheduleEventSourcePolicy.merge(
                 eventKit: eventKitEvents,
-                google: googleEvents
+                google: googleEvents,
+                outlook: outlookEvents
             )
             guard !Task.isCancelled else { return }
             carrySettingsAcrossIDChanges(from: events, to: &mergedEvents)
@@ -322,6 +392,8 @@ final class ScheduleStore: ObservableObject {
             ActivityLog.record(.sync, [
                 canLoadGoogle ? "google \(googleEvents.count)" : nil,
                 googleRetained ? "google kept \(googleEvents.count) (signing in)" : nil,
+                canLoadOutlook ? "outlook \(outlookEvents.count)" : nil,
+                outlookRetained ? "outlook kept \(outlookEvents.count) (sign in again)" : nil,
                 canLoadEventKit ? "ios \(eventKitEvents.count)" : nil,
             ].compactMap { $0 }.joined(separator: " · "))
 
@@ -554,6 +626,10 @@ final class ScheduleStore: ObservableObject {
 
     func clearGoogleSyncError() {
         googleCalendarService.clearLastSyncError()
+    }
+
+    func clearOutlookSyncError() {
+        outlookCalendarService.clearLastSyncError()
     }
 
     func setVibrateInsteadOfRinging(_ enabled: Bool) {

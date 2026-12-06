@@ -20,6 +20,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
+| **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
@@ -36,6 +37,12 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Try Connect Outlook on device (next build).** Settings → Calendars → Connect Outlook
+Calendar with a personal Outlook.com/Hotmail account: events should appear within a sync.
+**Work or school accounts will likely be refused** until the app has a verified publisher:
+Entra warns "End users cannot grant consent to newly registered multitenant apps without
+verified publishers" (needs a Microsoft Partner Network ID), or a tenant admin consents.
 
 **App Store 1.0: LIVE (approved 2026-12-03, `READY_FOR_DISTRIBUTION`), was submitted 2026-12-02** (build `20261202.1703`, release After approval, so it goes live when Apple approves). Check with `asc versions list --app 6787163619`. History of the prep: Version 1.0 has build `20261202.1703` attached,
 metadata and new screenshots uploaded, age rating all None, Free in all territories, content

@@ -9,4 +9,5 @@ import Foundation
 enum CalendarSource: String, Codable, Sendable, Equatable {
     case eventKit
     case google
+    case outlook
 }

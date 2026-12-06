@@ -79,7 +79,7 @@ nonisolated struct ConnectCalendarTip: Tip {
     let generation: Int
     var id: String { "calarm.tip.connectCalendar.\(generation)" }
     var title: Text { Text("Start with your calendar") }
-    var message: Text? { Text("CALarm reads your events from Apple Calendar, or from Google through Settings.") }
+    var message: Text? { Text("CALarm reads your events from Apple Calendar, or from Google or Outlook through Settings.") }
     var image: Image? { Image(systemName: "calendar") }
     var rules: [Rule] { [#Rule(CalarmTips.$isActive) { $0 }] }
 }

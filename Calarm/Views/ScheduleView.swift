@@ -184,6 +184,16 @@ struct ScheduleView: View {
                 }
             }
 
+            if let syncError = store.outlookSyncErrorMessage {
+                permissionBanner(
+                    title: "Outlook sync failed",
+                    message: syncError,
+                    actionTitle: "Dismiss"
+                ) {
+                    store.clearOutlookSyncError()
+                }
+            }
+
             if !store.scheduleFailures.isEmpty {
                 let failure = store.scheduleFailures.first!
                 let title = store.scheduleFailures.count > 1
@@ -340,7 +350,7 @@ struct ScheduleView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(theme.accent)
 
-                Button("Connect Google Calendar in Settings") {
+                Button("Connect Google or Outlook in Settings") {
                     showingSettings = true
                 }
                 .font(CalarmFont.subheadline)
