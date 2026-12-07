@@ -27,6 +27,7 @@ about which build they meant.
 | `./scripts/ship.sh version <x.y.z>` | Start the next App Store version: create it in ASC (copying metadata), set `MARKETING_VERSION`, commit, push |
 | `./scripts/ship.sh release [build]` | App Review submission: metadata, attach build (default: STATUS *Latest build*), release type, `asc validate`, typed confirm (`CONFIRM=1` skips), submit, verify `WAITING_FOR_REVIEW`, record in STATUS |
 | `./scripts/ship.sh status` | App Store versions and recent builds |
+| `./scripts/ship.sh site` | Website and App Store text vs the app (`scripts/check-site.sh`); `release` refuses on failure. See `calarm-site-sync` |
 | `./deploy.sh 1` / `./deploy.sh 2` | Simulator / physical device debug install |
 
 ## Config

@@ -17,12 +17,13 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
 | **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 26.6 = the release toolchain. Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
 | **Latest build** | `20261206.1131` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
-| **App Store** | 1.0.1 (build `20261206.1131`, includes Outlook) `IN_REVIEW` since 2026-12-07 (Apple's status email), submitted 2026-12-06 by `ship.sh release`. That upload warned ITMS-90725: from April 2027 uploads need the iOS 27 SDK (Xcode 27), which the Mac mini cannot run on macOS 26.5.2 |
+| **App Store** | 1.0.1 (build `20261206.1131`, includes Outlook) **live**: `READY_FOR_DISTRIBUTION` 2026-12-07 (Apple's status email), submitted 2026-12-06 by `ship.sh release`. That upload warned ITMS-90725: from April 2027 uploads need the iOS 27 SDK (Xcode 27), which the Mac mini cannot run on macOS 26.5.2 |
 | **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
+| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.1 / Android 0.1.0 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
