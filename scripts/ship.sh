@@ -20,6 +20,8 @@
 #                                     RELEASE_TYPE=MANUAL holds it after approval;
 #                                     CONFIRM=1 skips the typed confirmation.
 #   ./scripts/ship.sh status          App Store versions, recent builds, review state.
+#   ./scripts/ship.sh site            Check the website and App Store text against the app
+#                                     (scripts/check-site.sh). `release` refuses if it fails.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -111,6 +113,7 @@ case "${1:-}" in
     finish "$build"
     ;;
   doctor) run_doctor ;;
+  site) ./scripts/check-site.sh "${@:2}" ;;
   stamp) stamp_build_number ;;
   metadata)
     asc_env_ready || { echo "Configure credentials first: ./scripts/configure-credentials.sh <ISSUER_ID>"; exit 1; }
@@ -132,10 +135,15 @@ case "${1:-}" in
     git commit -q -m "Start version $version"
     git push -q origin main
     echo "Next: add a ## Unreleased CHANGELOG entry, ship.sh beta, test, then ship.sh release."
+    echo "Before release: review the website for $version and bump its marker (ship.sh site)."
     ;;
   release)
     update_checkout
     start_log "Releasing $(marketing_version)"
+    # App Review opens the support and privacy URLs, and users read the site next to the
+    # listing, so a version goes out only once someone has read the site against it.
+    step "Website reviewed for this release"
+    ./scripts/check-site.sh || { echo "ERROR: fix the site first; nothing was submitted."; exit 1; }
     load_asc_env
     asc_env_ready || { echo "ERROR: App Store Connect credentials missing (fastlane/.env)."; exit 1; }
     ensure_gems
@@ -187,7 +195,7 @@ case "${1:-}" in
     asc builds list --app "$ASC_APP_APPLE_ID" --sort -uploadedDate --limit 5 --output table
     ;;
   *)
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

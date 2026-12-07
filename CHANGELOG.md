@@ -19,6 +19,13 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Website release check.** `scripts/check-site.sh` (`ship.sh site`) checks the Pages site
+  and App Store description against the app: local links, store URLs, the minimum iOS,
+  every calendar service the code calls named on every page, and a
+  `calarm-site-reviewed` marker in `docs/index.html` that must name the current iOS and
+  Android versions. `ship.sh release` refuses while it fails, `ship.sh doctor` warns, and
+  `.github/workflows/site.yml` runs it on PRs, on `main` and weekly against the live site.
+  `calarm-site-sync` skill for the review; PR template with a website line.
 - **Open source release.** MIT `LICENSE`; `.github/CONTRIBUTING.md` (build both apps, bring
   your own keys, PR rules); README covers Android, Outlook, signing a fork and the key
   templates; `Config/Google.local.xcconfig.example` and `Config/Microsoft.local.xcconfig.example`.
@@ -28,6 +35,9 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Changed
 
+- **Website and App Store text mention Outlook** (home page, a support section for
+  connecting and disconnecting Outlook, the App Store description for the next version). The
+  new check found them missing; site marked reviewed for iOS 1.0.1 and Android 0.1.0.
 - `.gitignore` also covers Android and Apple signing material (`*.jks`, `*.keystore`,
   `keystore.properties`, `*.p12`, `*.mobileprovision`, `google-services.json`, …) at any depth.
 - SECURITY.md: private vulnerability reporting, what to rotate if something leaks, and the

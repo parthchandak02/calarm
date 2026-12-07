@@ -1,0 +1,43 @@
+name: Website
+
+# Keeps calarm.parthchandak.info (docs/) and the App Store text in step with the app.
+# Offline checks run on any change that could make the site wrong; the weekly run also
+# fetches the live pages. A failure on main emails the owner: that is the reminder to
+# review the site for a new version. Takes seconds; no Xcode, no Gradle.
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "fastlane/metadata/**"
+      - "Calarm/**"
+      - "Calarm.xcodeproj/project.pbxproj"
+      - "android/app/build.gradle.kts"
+      - "ios-app.config.sh"
+      - "scripts/check-site.sh"
+      - ".github/workflows/site.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "fastlane/metadata/**"
+      - "Calarm/**"
+      - "Calarm.xcodeproj/project.pbxproj"
+      - "android/app/build.gradle.kts"
+      - "ios-app.config.sh"
+      - "scripts/check-site.sh"
+      - ".github/workflows/site.yml"
+  schedule:
+    - cron: "17 15 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the site against the app
+        run: ./scripts/check-site.sh ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--live' || '' }}

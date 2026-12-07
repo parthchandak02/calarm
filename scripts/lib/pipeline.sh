@@ -388,6 +388,12 @@ run_doctor() {
     fails=$((fails + 1))
   fi
 
+  if ./scripts/check-site.sh >/tmp/ios-doctor-site.log 2>&1; then
+    echo -e "${green}✓${nc} Website matches the app"
+  else
+    note "Website out of step with the app (ship.sh release will refuse): ./scripts/check-site.sh"
+  fi
+
   local shots
   shots=$(find fastlane/screenshots/en-US -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
   if [[ "$shots" -ge 1 ]]; then

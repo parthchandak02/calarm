@@ -6,7 +6,7 @@ FEATURES
 • A default alarm time and snooze length you choose
 • Live countdowns on the Lock Screen and in the Dynamic Island
 • Works with the calendars already on your iPhone
-• Optional: connect Google Calendar for faster updates from Google
+• Optional: connect Google Calendar or Outlook directly
 • Light, dark or system appearance, with accent colors
 • Private by design: your calendar stays on your iPhone. No account, no servers, no tracking
 

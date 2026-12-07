@@ -65,6 +65,7 @@ xcrun simctl delete "$UDID"
 ./scripts/ship.sh release [build] # metadata, attach, validate, typed confirm, submit, record
 ./deploy.sh 1                     # simulator      ./deploy.sh 2   # device
 ./scripts/test-logic.sh           # pure-logic tests via swift test on macOS, no Simulator
+./scripts/check-site.sh           # website + App Store text vs the app (--live: fetch the site)
 ```
 
 **An App Store update is three commands on the Mac mini:** `ship.sh version x.y.z` (once
@@ -90,6 +91,16 @@ anything after the upload fails, `ship.sh finish <build>` resumes. Timed log in 
 `build/logs/`. Do not add more ship scripts: add a function to the library and a step to
 `ship.sh`. Work happens on `main`; no side branches. Before shipping, title
 pending CHANGELOG work `## Unreleased — YYYY-MM-DD` so it gets the build number.
+
+**The website ships with the app.** `docs/` is the GitHub Pages site (home, support,
+privacy) that the App Store, Google OAuth review and users read. Any change a user would
+notice (a calendar source, a platform, a Settings name, a permission, a data flow) updates
+those pages and `fastlane/metadata/en-US/description.txt` in the same piece of work, or says
+why not. Every new version is reviewed against the site: `./scripts/check-site.sh`
+(`ship.sh site`) fails until the `calarm-site-reviewed` marker in `docs/index.html` names
+the current versions, `ship.sh release` refuses until then, and the Website workflow fails
+on `main` to remind the owner. Bump the marker even when the review changes nothing. See
+the `calarm-site-sync` skill.
 
 **Release Mac vs dev Mac toolchains can differ.** An iOS 27 SDK API compiles under Xcode 27
 and breaks an Xcode 26 release build. Wrap such code in `#if compiler(>=6.4)` as well as
