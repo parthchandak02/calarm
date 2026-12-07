@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-06** — update this date whenever you change this file.
+**Last updated: 2026-12-07** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -17,7 +17,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
 | **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 26.6 = the release toolchain. Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
 | **Latest build** | `20261206.1131` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
-| **App Store** | 1.0.1 (build `20261206.1131`) `WAITING_FOR_REVIEW`, submitted 2026-12-06 by `ship.sh release` |
+| **App Store** | 1.0.1 (build `20261206.1131`, includes Outlook) `IN_REVIEW` since 2026-12-07 (Apple's status email), submitted 2026-12-06 by `ship.sh release`. That upload warned ITMS-90725: from April 2027 uploads need the iOS 27 SDK (Xcode 27), which the Mac mini cannot run on macOS 26.5.2 |
 | **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
@@ -61,7 +61,9 @@ rights "no third-party content", review contact and notes set. `asc validate`: 0
 **Security check (2026-12-02):** gitleaks and trufflehog over the full history found nothing;
 no credential, provisioning or `.env` file is tracked; no employer reference in tree or
 history. Network use is Google Calendar over HTTPS with `calendar.readonly` only. Deep links
-only navigate. Keep the repo **public**: GitHub Pages serves the privacy and support URLs
+only navigate. **Open source (2026-12-07):** MIT licensed, CONTRIBUTING in `.github/`, pre-commit
+secret check in `.githooks/`; full-history audit of every branch found nothing (SECURITY.md).
+Keep the repo **public**: GitHub Pages serves the privacy and support URLs
 from `/docs`, and Pages on a private repo needs a paid plan, so making it private would
 break both App Store and Google OAuth review links.
 Full checklist: [YOUR_ACTIONS.md](docs/app-store/YOUR_ACTIONS.md).

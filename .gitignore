@@ -147,6 +147,21 @@ AuthKey_*.p8
 Calarm/GoogleService-Info.plist
 Config/Google.local.xcconfig
 Config/Microsoft.local.xcconfig
+Config/*.local.xcconfig
+
+## Signing material and other credentials (iOS and Android)
+*.p12
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.jks
+*.keystore
+keystore.properties
+local.properties
+google-services.json
+service-account*.json
 
 ## Xcode Cloud
 .xcode-cloud

@@ -14,7 +14,9 @@
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-FF736B?style=flat-square&logo=swift&logoColor=white)
 ![AlarmKit](https://img.shields.io/badge/AlarmKit-native-FF736B?style=flat-square)
 ![Live Activities](https://img.shields.io/badge/Live%20Activities-Dynamic%20Island-111111?style=flat-square)
-![Status](https://img.shields.io/badge/TestFlight-private%20beta-555555?style=flat-square)
+![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-111111?style=flat-square&logo=android&logoColor=white)
+![App Store](https://img.shields.io/badge/App%20Store-free-555555?style=flat-square&logo=appstore&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)
 
 </h6>
 
@@ -48,8 +50,8 @@ as the Clock app. CALarm connects that to your calendar.
 
 **1 · Read the calendar**
 
-Events come from your iPhone calendars and straight from Google Calendar, with free/busy
-shares, recurring series and moved meetings kept in step.
+Events come from your iPhone calendars and straight from Google Calendar and Outlook, with
+free/busy shares, recurring series and moved meetings kept in step.
 
 </td>
 <td width="33%" valign="top">
@@ -91,6 +93,10 @@ and CarPlay.
 - **Several alarms per meeting.** A heads-up at 10 minutes and a final call at start.
 - **One ring per minute.** Back-to-back events at the same time merge into one alarm, titled `Standup + 2 more`.
 - **Google Calendar built in.** Direct API sync with incremental change detection, alongside EventKit.
+- **Outlook too.** Outlook.com, Hotmail and Microsoft 365 calendars through Microsoft Graph,
+  read-only. The same meeting seen through several calendars rings once.
+- **Android.** A native Kotlin app that reads every calendar the phone syncs and rings on
+  the alarm stream, over the lock screen and through silent mode.
 - **Fails open.** When the app is unsure whether an event still exists, it keeps the alarm.
   A missed meeting is the one outcome it is built to prevent.
 - **Knows when it missed.** An alarm journal compares intended and actual ring times, and a
@@ -112,18 +118,47 @@ and CarPlay.
 
 ## Build it
 
-Requires Xcode 26 and an iPhone on iOS 26. The Simulator runs the app but cannot ring an
-AlarmKit alarm.
+CALarm is free and open source under the [MIT License](LICENSE). Clone it, build it, change
+it. A fresh clone needs **no keys**: iPhone calendars on iOS and every synced calendar on
+Android work out of the box.
+
+**iOS** needs Xcode 26+ and an iPhone on iOS 26. The Simulator runs the app but cannot ring
+an AlarmKit alarm.
 
 ```bash
 git clone https://github.com/parthchandak02/calarm.git
 cd calarm
-./deploy.sh 1   # Simulator
-./deploy.sh 2   # connected iPhone
+./deploy.sh 1               # Simulator
+./deploy.sh 2               # connected iPhone
+./scripts/test-logic.sh     # logic tests on macOS, no Simulator
 ```
 
-Google sign-in is off on a fresh clone and the iPhone calendar path works without it.
-Tests run from the command line; see [AGENTS.md](AGENTS.md#commands).
+To install on your own iPhone, sign with your own Apple team: replace `DEVELOPMENT_TEAM`
+and the `com.calarmapp.calarm` bundle ID prefix in `Calarm.xcodeproj` (or in Xcode's Signing
+tab), and keep that change out of commits.
+
+**Android** needs JDK 21 and the Android SDK. See [android/README.md](android/README.md).
+
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug lintDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+**Google Calendar and Outlook** are optional and off on a fresh clone. Turn them on with
+your own OAuth clients; both are public clients with no secret:
+
+| | Create | Then run |
+|---|---|---|
+| Google | iOS OAuth client in Google Cloud, Calendar API, `calendar.readonly` | `./scripts/setup-google-oauth.sh <client plist>` |
+| Outlook | Microsoft Entra app registration, all account types, redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read` | `./scripts/setup-microsoft-oauth.sh <client-id>` |
+
+Each writes a gitignored file under `Config/`; the `*.example` files show the shape. Release
+credentials (App Store Connect API key, Play upload keystore) follow the same pattern:
+`fastlane/.env.example` and `android/keystore.properties.example`.
+
+Contributions are welcome: see [CONTRIBUTING](.github/CONTRIBUTING.md). Report security
+problems privately, as [SECURITY.md](SECURITY.md#reporting-a-vulnerability) describes.
 
 <details>
 <summary><b>Project layout</b></summary>
@@ -133,7 +168,10 @@ Calarm/                  App: AlarmKit scheduling, EventKit and Google sync, Swi
 CalarmWidgetExtension/   Live Activity and Dynamic Island
 CalarmShared/            Types compiled into both targets
 CalarmTests/             Unit tests for the scheduling and sync logic
-scripts/                 Release pipeline (ship.sh) and asset tools
+android/                 Android app: Kotlin, Jetpack Compose, its own Gradle build
+scripts/                 Release pipeline (ship.sh), OAuth setup and asset tools
+Config/                  Build settings; *.local.xcconfig (gitignored) holds your client IDs
+docs/                    Website, privacy policy and support pages (GitHub Pages)
 ```
 
 </details>
@@ -147,12 +185,14 @@ scripts/                 Release pipeline (ship.sh) and asset tools
 | [STATUS.md](STATUS.md) | Where the project stands and what comes next |
 | [RESEARCH.md](RESEARCH.md) | Verified AlarmKit, EventKit and Google Calendar facts, with sources |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, build by build |
-| [SECURITY.md](SECURITY.md) | What must never be committed |
+| [SECURITY.md](SECURITY.md) | What must never be committed, and how to report a problem |
+| [CONTRIBUTING](.github/CONTRIBUTING.md) | How to build, bring your own keys and send a PR |
+| [LICENSE](LICENSE) | MIT |
 
 </details>
 
 <br>
 
 <div align="center">
-<sub>Built with AlarmKit, ActivityKit, EventKit and SwiftUI.</sub>
+<sub>Built with AlarmKit, ActivityKit, EventKit and SwiftUI on iOS, and Kotlin and Jetpack Compose on Android. MIT licensed.</sub>
 </div>
