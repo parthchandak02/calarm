@@ -25,6 +25,11 @@ this file exists so an agent can see the shape of the project's history without 
 - **`.githooks/pre-commit`** refuses credential files (`.p8`, `.jks`, `.env`,
   `keystore.properties`, `*.local.xcconfig`, …) and staged lines that look like private keys
   or API secrets. Enable with `git config core.hooksPath .githooks`.
+- **Privacy policy covers Android** (`docs/privacy.html`): what the Android app reads (phone
+  calendars, read-only), what it stores, and that it makes no network requests, for the Google
+  Play listing.
+- **Android: where Outlook calendars come from.** Settings → Calendars explains that Outlook
+  events reach CALarm once the Outlook app's *Sync calendars* is on (PR 18, `57a4e90`).
 
 ### Changed
 
