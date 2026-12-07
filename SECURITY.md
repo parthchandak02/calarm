@@ -1,6 +1,14 @@
 # Security & privacy (repository)
 
-Last audited: 2026-08-13 (Google Calendar OAuth integration)
+Last audited: 2026-12-07 (open-source readiness: working tree and all 176 commits on every
+branch, iOS, Android and Outlook)
+
+## Reporting a vulnerability
+
+Please **do not open a public issue** for a security problem or a leaked credential. Use
+GitHub's private report instead: the repository's **Security** tab → **Report a
+vulnerability**. You can expect a reply within a week. If a credential is involved it will
+be rotated first and the fix published after.
 
 ## What this app stores on device
 
@@ -44,12 +52,29 @@ When the user connects Outlook in Settings:
 - `Calarm/GoogleService-Info.plist` (Google OAuth client ID; local)
 - `Config/Google.local.xcconfig` (generated from that plist by `scripts/setup-google-oauth.sh`)
 - `Config/Microsoft.local.xcconfig` (Outlook client ID, written by `scripts/setup-microsoft-oauth.sh`)
+- `android/keystore.properties`, `*.jks`, `*.keystore` (Play upload key: losing or leaking it
+  locks out updates), `android/local.properties`, `google-services.json`
+- Signing material: `*.p12`, `*.cer`, `*.mobileprovision`, `*.pem`
+- An OAuth **client secret** of any kind. Both sign-ins are public clients (PKCE), so none
+  is ever needed
 - `build/`, `build-device/`, `build-sim/`, `DerivedData/`
 - Device UDIDs or named device identifiers in docs/scripts
 - Personal machine paths (`/Users/...`) in shared docs or scripts; machine names outside
   AGENTS.md § Owner's setup
 
-All of the above are covered by `.gitignore` or project conventions.
+All of the above are covered by `.gitignore`. `.githooks/pre-commit` also refuses them, and
+staged lines that look like private keys or API secrets; enable it once per clone with
+`git config core.hooksPath .githooks`. Templates with empty values (`*.example`) are the
+only versions that belong in git.
+
+## Audit 2026-12-07
+
+Scanned the working tree and the full history of every branch (176 commits) for: private
+keys, `.p8`/`.p12`/`.jks`/`.mobileprovision`/`.env` files ever added, Google API keys and
+OAuth client secrets, GitHub/AWS/Slack tokens, App Store Connect key and issuer IDs,
+keystore passwords, personal machine paths and device UDIDs. **Nothing found.** The only
+`.env`-shaped file ever committed is `fastlane/.env.example`, with empty values. All commits
+are authored by the owner (plus one Dependabot PR).
 
 ## Intentionally public in this repo
 
@@ -57,6 +82,9 @@ These identify the app / Apple Developer account but are **not secrets** (they a
 
 - Bundle IDs: `com.calarmapp.calarm`, `com.calarmapp.calarm.CalarmWidgetExtension`
 - Apple Developer Team ID in `Calarm.xcodeproj` and `fastlane/Appfile` (required for local signing)
+- The Outlook Entra **client ID** (a GUID in STATUS.md). It identifies a public client and
+  grants nothing on its own; the app registration has no secret
+- The owner's contact email on the privacy and support pages (App Store requirement)
 
 ## App Store publishing
 
@@ -91,6 +119,9 @@ The following were removed from **all commits** via `git filter-repo` and force-
 
 Forks and local copies made before the force-push may still contain the old history until their owners rebase or delete the fork.
 
-## Reporting
+## If something leaks
 
-If you find credentials or personal device data in the repository, rotate affected Apple API keys and open an issue. Do not commit device UDIDs or local machine paths in docs or scripts.
+Rotate first, clean up second: revoke the App Store Connect key (Users and Access →
+Integrations), the Google or Microsoft client, or the Play upload key (Play Console → App
+integrity → request upload key reset). Removing a file from history does not un-leak it:
+forks, clones and caches keep it.

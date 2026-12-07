@@ -15,6 +15,24 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Open source release.** MIT `LICENSE`; `.github/CONTRIBUTING.md` (build both apps, bring
+  your own keys, PR rules); README covers Android, Outlook, signing a fork and the key
+  templates; `Config/Google.local.xcconfig.example` and `Config/Microsoft.local.xcconfig.example`.
+- **`.githooks/pre-commit`** refuses credential files (`.p8`, `.jks`, `.env`,
+  `keystore.properties`, `*.local.xcconfig`, …) and staged lines that look like private keys
+  or API secrets. Enable with `git config core.hooksPath .githooks`.
+
+### Changed
+
+- `.gitignore` also covers Android and Apple signing material (`*.jks`, `*.keystore`,
+  `keystore.properties`, `*.p12`, `*.mobileprovision`, `google-services.json`, …) at any depth.
+- SECURITY.md: private vulnerability reporting, what to rotate if something leaks, and the
+  2026-12-07 audit of every branch's full history (nothing found).
+
 ## Build 20261206.1131 — 2026-12-03
 
 ### Added

@@ -1,0 +1,7 @@
+// Copy to Config/Microsoft.local.xcconfig (gitignored), or let
+// ./scripts/setup-microsoft-oauth.sh <client-id> write it for you.
+// The value is the Application (client) ID of YOUR OWN Microsoft Entra app registration:
+// "Mobile and desktop" platform with redirect URI msauth.com.calarmapp.calarm://auth
+// (MicrosoftOAuthConfig.redirectScheme), delegated Calendars.Read and User.Read.
+// A public client has no secret; never add one here.
+MICROSOFT_CLIENT_ID = 00000000-0000-0000-0000-000000000000

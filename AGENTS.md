@@ -153,7 +153,9 @@ pattern; keep their behaviour in step with the Swift versions they port.
 ## Hard constraints
 
 - **Never commit a credential.** This repo has already had a history purge for personal
-  data. See [SECURITY.md](SECURITY.md).
+  data. See [SECURITY.md](SECURITY.md). It is public and MIT licensed: run
+  `git config core.hooksPath .githooks` in every clone so the pre-commit check runs, and
+  give contributors a `*.example` template for any new key, never the key.
 - **Never handle the owner's passwords.** Keychain unlocks and logins are theirs to type.
 - **Do not add a work (employer) calendar as a source, and keep employer details out of
   this public repo** — names, emails, internal policy or tools. Local notes go in the
