@@ -278,6 +278,9 @@ private fun CalendarsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) 
         "All-day events are always skipped. Numbers are upcoming events in the next ${AlarmOffset.recommendedFetchDays} days.",
         Modifier.padding(top = 2.dp),
     )
+    // Android has no Outlook client of its own: Outlook reaches CALarm through the system
+    // calendar, which the Outlook app only fills once its calendar sync is switched on.
+    Footnote("Outlook calendars missing? In the Outlook app, open Settings, tap your account and turn on Sync calendars. They then appear here.")
 }
 
 @Composable
