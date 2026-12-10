@@ -19,6 +19,10 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Android 1.0.0 release setup.** Version 1.0.0 for the first Play upload, a `staging` build
+  type (the shrunk release build under `com.calarmapp.calarm.staging` with the debug key, to test
+  on a phone beside the real app), and the Play listing text and graphics in `android/play/`.
+  The upload key lives outside the repo, in `~/.config/calarm-android/` on the Mac mini.
 - **Android: tests for the alarm path that was untested.** `RingPlan` (pulled out of
   `AlarmScheduler.replaceAll`) decides which rings and countdown cards to set, which card shows
   now, and which old keys to cancel, so a deleted or moved meeting can no longer keep a ring
