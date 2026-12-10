@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import com.calarmapp.calarm.core.CalendarRows
 import com.calarmapp.calarm.core.OccurrenceId
 import java.time.Duration
 import java.time.Instant
@@ -84,19 +85,17 @@ class CalendarRepository(private val context: Context) {
             "${CalendarContract.Instances.BEGIN} ASC",
         )?.use { c ->
             while (c.moveToNext()) {
-                if (c.getInt(9) == 1) continue
-                if (!c.isNull(10) && c.getInt(10) == CalendarContract.Events.STATUS_CANCELED) continue
                 val calendarId = c.getLong(5).toString()
-                if (calendarId in disabledCalendarIds) continue
                 val endTime = Instant.ofEpochMilli(c.getLong(3))
-                if (!endTime.isAfter(now)) continue
+                val cancelled = !c.isNull(10) && c.getInt(10) == CalendarContract.Events.STATUS_CANCELED
+                if (!CalendarRows.include(c.getInt(9) == 1, cancelled, calendarId, disabledCalendarIds, endTime, now)) continue
                 val start = Instant.ofEpochMilli(c.getLong(2))
                 result += RawEvent(
                     occurrenceId = OccurrenceId.of(c.getLong(0).toString(), start).rawValue,
-                    title = c.getString(1)?.takeIf { it.isNotBlank() } ?: "(No title)",
+                    title = CalendarRows.title(c.getString(1)),
                     start = start,
                     end = endTime,
-                    location = c.getString(4)?.takeIf { it.isNotBlank() },
+                    location = CalendarRows.location(c.getString(4)),
                     calendarId = calendarId,
                     calendarTitle = c.getString(6) ?: "",
                     calendarColor = if (c.isNull(7)) null else c.getInt(7),

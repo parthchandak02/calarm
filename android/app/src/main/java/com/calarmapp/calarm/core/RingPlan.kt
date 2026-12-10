@@ -1,0 +1,39 @@
+package com.calarmapp.calarm.core
+
+import java.time.Instant
+
+/**
+ * What `AlarmScheduler.replaceAll` hands the OS, worked out without touching it: the rings and
+ * countdown cards to set, the card to show right now, and which keys from the last plan to cancel.
+ * A key left out of `toCancel` that is no longer wanted would ring for a deleted meeting.
+ */
+object RingPlan {
+    const val CARD_PREFIX = "card|"
+
+    data class Card(val key: String, val group: AlarmGrouping.Group, val start: Instant)
+
+    data class Result(
+        val rings: Map<String, AlarmGrouping.Group>,
+        val futureCards: List<Card>,
+        val showNow: Card?,
+        val toCancel: Set<String>,
+        val wanted: Set<String>,
+    )
+
+    fun isCardKey(key: String): Boolean = key.startsWith(CARD_PREFIX)
+
+    fun of(groups: List<AlarmGrouping.Group>, lead: CountdownLead, previous: Set<String>, now: Instant): Result {
+        val sorted = groups.sortedBy { it.fireTime }
+        val rings = sorted.associateBy { it.primary.key }
+        val starts = CountdownWindow.starts(sorted.map { it.fireTime }, lead, now)
+        val cards = sorted.zip(starts).mapNotNull { (group, start) -> start?.let { Card(CARD_PREFIX + group.primary.key, group, it) } }
+        val wanted = rings.keys + cards.map { it.key }
+        return Result(
+            rings = rings,
+            futureCards = cards.filter { it.start.isAfter(now) },
+            showNow = cards.filter { !it.start.isAfter(now) }.minByOrNull { it.group.fireTime },
+            toCancel = previous - wanted,
+            wanted = wanted,
+        )
+    }
+}

@@ -16,7 +16,8 @@ the loudest alarm the platform allows. First build, not on Play yet.
 Ported rules live in `core/` as pure Kotlin with JVM unit tests: alarm offsets, occurrence IDs,
 per-event overrides with pause/resume, the declined-meeting rule (silent unless the setting is
 on or armed by hand), cross-calendar dedupe, busy-twin hiding, one ring per minute
-(`AlarmGrouping`), and the departure-board text.
+(`AlarmGrouping`), the departure-board text, the ring and countdown-card plan with what to
+cancel (`RingPlan`), and which calendar rows become events (`CalendarRows`).
 
 ## Commands
 
