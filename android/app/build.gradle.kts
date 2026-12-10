@@ -63,6 +63,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Store screenshots: ./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'
+            it.systemProperty("calarm.screenshots", project.hasProperty("screenshots").toString())
+            it.systemProperty("roborazzi.test.record", "true")
+        }
     }
 }
 
@@ -84,4 +90,10 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
