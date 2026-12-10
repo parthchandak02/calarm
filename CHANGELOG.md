@@ -19,6 +19,12 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Android: tests for the alarm path that was untested.** `RingPlan` (pulled out of
+  `AlarmScheduler.replaceAll`) decides which rings and countdown cards to set, which card shows
+  now, and which old keys to cancel, so a deleted or moved meeting can no longer keep a ring
+  without a failing test. `CalendarRows` (pulled out of `CalendarRepository`) is the row filter:
+  all-day, cancelled, ended and switched-off calendars are dropped, declined and untitled
+  meetings kept. New `RingPlanTest`, `CalendarRowsTest`, `AlarmGroupingTest`, `ScheduleEventTest`.
 - **Website release check.** `scripts/check-site.sh` (`ship.sh site`) checks the Pages site
   and App Store description against the app: local links, store URLs, the minimum iOS,
   every calendar service the code calls named on every page, and a
