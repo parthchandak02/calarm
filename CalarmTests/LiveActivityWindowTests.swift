@@ -17,6 +17,11 @@ final class LiveActivityWindowTests: XCTestCase {
         XCTAssertEqual(plans, [.countdownNow(preAlert: 3600), .alertOnly])
     }
 
+    func testOffRingsEveryAlarmWithoutACountdown() {
+        let plans = LiveActivityWindow.plans(fireDates: [minutes(1), minutes(60)], lead: .off, now: now)
+        XCTAssertEqual(plans, [.alertOnly, .alertOnly])
+    }
+
     func testEveryDistantAlarmGetsItsOwnWindow() {
         let plans = LiveActivityWindow.plans(fireDates: [minutes(60), minutes(120)], lead: .five, now: now)
         XCTAssertEqual(plans, [
@@ -149,7 +154,8 @@ final class LiveActivityWindowTests: XCTestCase {
     }
 
     func testLeadOrderAndDefault() {
-        XCTAssertEqual(LiveActivityLead.allCases, [.always, .ten, .five, .two])
+        XCTAssertEqual(LiveActivityLead.allCases, [.off, .always, .ten, .five, .two])
+        XCTAssertNil(LiveActivityLead.off.seconds)
         XCTAssertEqual(LiveActivityLead.defaultLead, .five)
         XCTAssertNil(LiveActivityLead.always.seconds)
         XCTAssertEqual(LiveActivityLead.two.seconds, 120)

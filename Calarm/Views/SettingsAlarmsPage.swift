@@ -61,14 +61,20 @@ struct SettingsAlarmsPage: View {
                 FlapPicker(
                     options: LiveActivityLead.allCases,
                     selection: store.liveActivityLead,
-                    columns: 4,
+                    columns: 5,
                     tileLabel: SettingsSummary.leadTile,
-                    accessibilityLabel: { $0 == .always ? "Live Activity always" : "Live Activity \($0.title)" },
+                    accessibilityLabel: {
+                        switch $0 {
+                        case .off: "No Live Activity"
+                        case .always: "Live Activity always"
+                        default: "Live Activity \($0.title)"
+                        }
+                    },
                     onSelect: store.setLiveActivityLead
                 )
                 .accessibilityIdentifier("settings.alarms.liveActivityLead")
 
-                Text("The Live Activity appears this long before the alarm rings.")
+                Text("The Live Activity appears this long before the alarm rings. OFF rings with no countdown.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)

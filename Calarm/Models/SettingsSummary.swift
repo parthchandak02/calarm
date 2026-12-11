@@ -26,7 +26,11 @@ nonisolated enum SettingsSummary {
     }
 
     static func leadTile(_ lead: LiveActivityLead) -> String {
-        lead == .always ? "ALL" : "\(lead.rawValue)"
+        switch lead {
+        case .off: "OFF"
+        case .always: "ALL"
+        default: "\(lead.rawValue)"
+        }
     }
 
     static func alarmsLine(offset: AlarmOffsetOption, snooze: SnoozeDurationOption, vibrates: Bool) -> String {
