@@ -1,6 +1,7 @@
 package com.calarmapp.calarm.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -53,15 +54,46 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = store.getBoolean(KEY_VIBRATE, false)
         set(value) = store.putBoolean(KEY_VIBRATE, value)
 
+    /** Vibrate instead of ringing while Do Not Disturb is on: Android's stand-in for the iOS Focus filter. */
+    var vibrateDuringDnd: Boolean
+        get() = store.getBoolean(KEY_VIBRATE_DND, false)
+        set(value) = store.putBoolean(KEY_VIBRATE_DND, value)
+
+    /** Tint the countdown and ring notifications with the event's calendar colour instead of the accent. */
+    var useCalendarColor: Boolean
+        get() = store.getBoolean(KEY_CALENDAR_COLOR, false)
+        set(value) = store.putBoolean(KEY_CALENDAR_COLOR, value)
+
+    /** Tips already seen or acted on, by [Tip.key]. */
+    var tipsDone: Set<String>
+        get() = stringSet(KEY_TIPS_DONE)
+        set(value) = putStringSet(KEY_TIPS_DONE, value)
+
+    var tipsSeeded: Boolean
+        get() = store.getBoolean(KEY_TIPS_SEEDED, false)
+        set(value) = store.putBoolean(KEY_TIPS_SEEDED, value)
+
+    /** Whether anything was ever saved: a returning user skips the first-run tips. */
+    val hasSavedPreferences: Boolean
+        get() = listOf(KEY_DEFAULT_OFFSET, KEY_OVERRIDES, KEY_SNOOZE, KEY_DISABLED_CALENDARS, KEY_ACCENT).any { store.getString(it) != null }
+
+    /** The occurrences seen at the last sync, so a moved meeting can keep its alarm. */
+    var lastSyncedOccurrences: List<EventContinuity.Occurrence>
+        get() = store.getString(KEY_LAST_SYNCED)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(EventContinuity.Occurrence.serializer()), it) }.getOrNull() }
+            ?: emptyList()
+        set(value) = store.putString(KEY_LAST_SYNCED, json.encodeToString(ListSerializer(EventContinuity.Occurrence.serializer()), value))
+
     /** Deny list: a calendar added later shows up and rings. Fail open. */
     var disabledCalendarIds: Set<String>
-        get() = store.getString(KEY_DISABLED_CALENDARS)
-            ?.let { runCatching { json.decodeFromString(SetSerializer(String.serializer()), it) }.getOrNull() }
-            ?: emptySet()
-        set(value) = store.putString(
-            KEY_DISABLED_CALENDARS,
-            if (value.isEmpty()) null else json.encodeToString(SetSerializer(String.serializer()), value),
-        )
+        get() = stringSet(KEY_DISABLED_CALENDARS)
+        set(value) = putStringSet(KEY_DISABLED_CALENDARS, value)
+
+    private fun stringSet(key: String): Set<String> =
+        store.getString(key)?.let { runCatching { json.decodeFromString(SetSerializer(String.serializer()), it) }.getOrNull() } ?: emptySet()
+
+    private fun putStringSet(key: String, value: Set<String>) =
+        store.putString(key, if (value.isEmpty()) null else json.encodeToString(SetSerializer(String.serializer()), value))
 
     fun alarmOffsets(occurrenceId: String): List<AlarmOffset> {
         val all = allOverrides()
@@ -125,6 +157,17 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
 
     fun hasOverride(occurrenceId: String): Boolean = occurrenceId in allOverrides()
 
+    /** Hands each setting to the occurrence it moved to (iOS `moveOverrides`). A target with its own setting keeps it. */
+    fun moveOverrides(moves: Map<String, String>) {
+        if (moves.isEmpty()) return
+        val all = allOverrides().toMutableMap()
+        for ((from, to) in moves) {
+            if (to in all) continue
+            all.remove(from)?.let { all[to] = it }
+        }
+        persist(all)
+    }
+
     /** Drops settings for occurrences that ended, so the stored map does not grow forever. */
     fun pruneOverrides(keep: (OccurrenceId) -> Boolean) {
         val all = allOverrides()
@@ -160,5 +203,10 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_ACCENT = "accent"
         const val KEY_APPEARANCE = "appearance"
         const val KEY_VIBRATE = "vibrateInsteadOfRinging"
+        const val KEY_VIBRATE_DND = "vibrateDuringDoNotDisturb"
+        const val KEY_CALENDAR_COLOR = "useCalendarColorInCountdown"
+        const val KEY_TIPS_DONE = "tipsDone"
+        const val KEY_TIPS_SEEDED = "tipsSeeded"
+        const val KEY_LAST_SYNCED = "lastSyncedOccurrences"
     }
 }

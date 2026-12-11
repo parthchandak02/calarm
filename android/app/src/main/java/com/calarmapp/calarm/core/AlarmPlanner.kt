@@ -12,7 +12,7 @@ object AlarmPlanner {
     fun plan(events: List<ScheduleEvent>, now: Instant): Plan {
         val members = events.flatMap { event ->
             event.alarmOffsets.map { offset ->
-                AlarmGrouping.Member(event.id, offset, offset.fireTime(event.start), event.title, event.start, event.isBusyOnly)
+                AlarmGrouping.Member(event.id, offset, offset.fireTime(event.start), event.title, event.start, event.isBusyOnly, event.calendarColor)
             }
         }.filter { it.fireTime.isAfter(now) }
         val (tooSoon, schedulable) = members.partition { it.fireTime.epochSecond - now.epochSecond < MIN_LEAD_SECONDS }

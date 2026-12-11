@@ -4,8 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.core.ActivityLog
+import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.CountdownLead
+import com.calarmapp.calarm.core.DefaultAlarmChange
+import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
@@ -31,13 +35,23 @@ data class ScheduleUiState(
     val ringDeclined: Boolean = false,
     val countdownLead: CountdownLead = CountdownLead.DEFAULT,
     val vibrate: Boolean = false,
+    val vibrateDuringDnd: Boolean = false,
+    val useCalendarColor: Boolean = false,
+    val missed: List<AlarmJournal.Missed> = emptyList(),
+    val failures: List<String> = emptyList(),
+    val log: List<ActivityLog.Entry> = emptyList(),
+    val pendingAlignment: DefaultAlarmChange.Offer? = null,
+    val tipsDone: Set<String> = emptySet(),
+    val testAlarmMessage: String? = null,
     val accent: CalarmAccent = CalarmAccent.AMBER,
     val appearance: CalarmAppearance = CalarmAppearance.DARK,
     val scheduledCount: Int = 0,
     val lastSync: Instant? = null,
     val loading: Boolean = false,
     val loaded: Boolean = false,
-)
+) {
+    val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
+}
 
 class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ScheduleRepository(app)
@@ -48,6 +62,17 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<ScheduleUiState> = _state.asStateFlow()
 
+    init {
+        if (!prefs.tipsSeeded) {
+            // Runs before any permission prompt, so a granted calendar still means "used CALarm before".
+            if (Tip.isReturningUser(repository.calendars.hasPermission(), prefs.hasSavedPreferences)) {
+                prefs.tipsDone = Tip.entries.map { it.key }.toSet()
+            }
+            prefs.tipsSeeded = true
+        }
+        _state.value = _state.value.copy(tipsDone = prefs.tipsDone)
+    }
+
     fun refresh() {
         _state.value = _state.value.copy(loading = true)
         viewModelScope.launch {
@@ -55,6 +80,8 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val snapshot = withContext(Dispatchers.IO) { repository.sync(now) }
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
             val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()) }
+            val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
+            val previous = _state.value
             _state.value = ScheduleUiState(
                 events = snapshot.events,
                 tooSoon = snapshot.plan.tooSoon.map { it.occurrenceId }.toSet(),
@@ -66,6 +93,14 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 ringDeclined = prefs.ringDeclinedEvents,
                 countdownLead = prefs.countdownLead,
                 vibrate = prefs.vibrateInsteadOfRinging,
+                vibrateDuringDnd = prefs.vibrateDuringDnd,
+                useCalendarColor = prefs.useCalendarColor,
+                missed = snapshot.missed,
+                failures = snapshot.failures,
+                log = log,
+                pendingAlignment = previous.pendingAlignment,
+                tipsDone = prefs.tipsDone,
+                testAlarmMessage = previous.testAlarmMessage,
                 accent = CalarmAccent.from(prefs.accent),
                 appearance = CalarmAppearance.from(prefs.appearance),
                 scheduledCount = snapshot.scheduled,
@@ -76,7 +111,10 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleArmed(event: ScheduleEvent) = change { prefs.toggleArmed(event.id, event.isDeclined) }
+    fun toggleArmed(event: ScheduleEvent) {
+        if (!event.alarmEnabled) markTipDone(Tip.ARM_ALARM)
+        change { prefs.toggleArmed(event.id, event.isDeclined) }
+    }
 
     fun addOffset(event: ScheduleEvent, offset: AlarmOffset) = change {
         prefs.setAlarmOffsets(event.alarmOffsets + offset, event.id)
@@ -99,10 +137,69 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun testAlarm() {
-        viewModelScope.launch(Dispatchers.IO) { scheduler.testRing() }
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                scheduler.testRing().also {
+                    ActivityLog.record(repository.store, if (it == null) ActivityLog.Kind.TEST else ActivityLog.Kind.FAIL, it ?: "scheduled · rings in ${AlarmScheduler.TEST_RING_SECONDS}s")
+                }
+            }
+            _state.value = _state.value.copy(
+                testAlarmMessage = error ?: "Test alarm scheduled. It should ring in about ${AlarmScheduler.TEST_RING_SECONDS} seconds.",
+            )
+            refresh()
+        }
     }
 
-    fun setDefaultOffset(offset: AlarmOffset) = change { prefs.defaultOffset = offset }
+    fun dismissTestAlarmMessage() {
+        _state.value = _state.value.copy(testAlarmMessage = null)
+    }
+
+    fun setDefaultOffset(offset: AlarmOffset) {
+        viewModelScope.launch {
+            val offer = withContext(Dispatchers.IO) {
+                prefs.defaultOffset = offset
+                val events = _state.value.events.map { it.copy(alarmOffsets = prefs.effectiveAlarmOffsets(it.id, it.isDeclined)) }
+                DefaultAlarmChange.offer(events, offset, Instant.now())
+            }
+            _state.value = _state.value.copy(pendingAlignment = offer)
+            refresh()
+        }
+    }
+
+    /** "Change N events": every upcoming armed event gets the new default as its only alarm. */
+    fun applyDefaultToArmedEvents() {
+        val offer = _state.value.pendingAlignment ?: return
+        _state.value = _state.value.copy(pendingAlignment = null)
+        val ids = DefaultAlarmChange.eventIdsToAlign(_state.value.events, offer.offset, Instant.now())
+        change { ids.forEach { prefs.setAlarmOffsets(listOf(offer.offset), it) } }
+    }
+
+    fun dismissFailures() {
+        _state.value = _state.value.copy(failures = emptyList())
+    }
+
+    fun dismissDefaultAlignment() {
+        _state.value = _state.value.copy(pendingAlignment = null)
+    }
+
+    fun setVibrateDuringDnd(on: Boolean) = change { prefs.vibrateDuringDnd = on }
+
+    fun setUseCalendarColor(on: Boolean) = change { prefs.useCalendarColor = on }
+
+    fun markTipDone(tip: Tip) {
+        if (tip.key in _state.value.tipsDone) return
+        prefs.tipsDone = prefs.tipsDone + tip.key
+        _state.value = _state.value.copy(tipsDone = prefs.tipsDone)
+    }
+
+    /** Settings → Show tips again. */
+    fun replayTips() {
+        prefs.tipsDone = emptySet()
+        _state.value = _state.value.copy(tipsDone = emptySet())
+    }
+
+    fun shareLogText(header: List<String>): String = ActivityLog.exportText(header, _state.value.log, java.time.ZoneId.systemDefault())
+
     fun setSnooze(snooze: SnoozeDuration) = change { prefs.snooze = snooze }
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
     fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }

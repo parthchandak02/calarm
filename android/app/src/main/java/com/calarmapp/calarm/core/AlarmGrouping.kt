@@ -15,6 +15,7 @@ object AlarmGrouping {
         val title: String,
         val start: Instant,
         val isBusyOnly: Boolean = false,
+        val calendarColor: Int? = null,
     ) {
         val key: String get() = "$occurrenceId|${offset.rawValue}"
     }

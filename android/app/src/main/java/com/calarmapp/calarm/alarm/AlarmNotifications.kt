@@ -7,8 +7,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.compose.ui.graphics.toArgb
 import com.calarmapp.calarm.R
+import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.ui.AlarmActivity
+import com.calarmapp.calarm.ui.MainActivity
+import com.calarmapp.calarm.ui.theme.CalarmAccent
 
 object AlarmNotifications {
     const val CHANNEL_ID = "calarm-alarms-v2"
@@ -41,17 +45,19 @@ object AlarmNotifications {
     }
 
     /** The system chronometer ticks on its own, so the app need not run while it counts down. */
-    fun showCountdown(context: Context, title: String, fireTime: java.time.Instant) {
+    fun showCountdown(context: Context, ring: RingInfo) {
         ensureChannel(context)
+        val fireTime = ring.fireTime
         val remaining = fireTime.toEpochMilli() - System.currentTimeMillis()
         if (remaining <= 0) return
         val open = PendingIntent.getActivity(
-            context, 4, Intent(context, com.calarmapp.calarm.ui.MainActivity::class.java),
+            context, 4, MainActivity.openEvent(context, ring.eventId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, COUNTDOWN_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setContentTitle(title)
+            .setColor(tint(context, ring))
+            .setContentTitle(ring.title)
             .setContentText("Alarm rings at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(fireTime.toEpochMilli()))}")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -76,30 +82,27 @@ object AlarmNotifications {
      * A full-screen, insistent alarm notification: on a locked phone it opens the alarm screen,
      * on an unlocked one it shows a heads-up card, and either way the sound loops until stopped.
      */
-    fun ringing(context: Context, title: String, eventStartMillis: Long): Notification {
+    fun ringing(context: Context, ring: RingInfo): Notification {
         ensureChannel(context)
-        val screen = Intent(context, AlarmActivity::class.java)
-            .putExtra(AlarmReceiver.EXTRA_TITLE, title)
-            .putExtra(AlarmReceiver.EXTRA_EVENT_START, eventStartMillis)
+        val screen = ring.writeTo(Intent(context, AlarmActivity::class.java))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         val fullScreen = PendingIntent.getActivity(
             context, 1, screen, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val stop = PendingIntent.getBroadcast(
             context, 2,
-            Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_STOP),
+            ring.writeTo(Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_STOP)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val snooze = PendingIntent.getBroadcast(
             context, 3,
-            Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_SNOOZE)
-                .putExtra(AlarmReceiver.EXTRA_TITLE, title)
-                .putExtra(AlarmReceiver.EXTRA_EVENT_START, eventStartMillis),
+            ring.writeTo(Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_SNOOZE)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setContentTitle(title)
+            .setColor(tint(context, ring))
+            .setContentTitle(ring.title)
             .setContentText("Calendar alarm")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -112,6 +115,13 @@ object AlarmNotifications {
             .addAction(0, "Stop", stop)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+    }
+
+    /** The accent, or the event's calendar colour when Settings → Look asks for it (iOS: the Island's tint). */
+    fun tint(context: Context, ring: RingInfo): Int {
+        val prefs = SharedPrefsStore.preferences(context)
+        val calendar = ring.calendarColor
+        return if (prefs.useCalendarColor && calendar != null) calendar else CalarmAccent.from(prefs.accent).color.toArgb()
     }
 
     fun dismiss(context: Context) {

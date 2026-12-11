@@ -3,6 +3,7 @@ package com.calarmapp.calarm.ui
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.SyncWorker
+import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.theme.CalarmTheme
 import com.calarmapp.calarm.ui.theme.LocalCalarm
 import kotlinx.coroutines.delay
@@ -44,8 +46,17 @@ import java.time.Instant
 class MainActivity : ComponentActivity() {
     private val viewModel: ScheduleViewModel by viewModels()
 
+    /** An event a notification asked to open (iOS: the Live Activity's `calarm://` deep link). */
+    private var pendingEventId by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingEventId = intent.getStringExtra(EXTRA_OPEN_EVENT)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) pendingEventId = intent.getStringExtra(EXTRA_OPEN_EVENT)
         AlarmNotifications.ensureChannel(this)
         SyncWorker.schedule(this)
         setContent {
@@ -77,8 +88,25 @@ class MainActivity : ComponentActivity() {
                 }
                 val setup = setupState(permissionTick)
                 val fix: (SetupStep) -> Unit = { step -> fix(step) { permissions.launch(it) } }
+                var unavailable by remember { mutableStateOf(false) }
+                LaunchedEffect(pendingEventId, state.loaded, state.events) {
+                    val wanted = pendingEventId ?: return@LaunchedEffect
+                    if (!state.loaded || state.loading) return@LaunchedEffect
+                    if (state.events.any { it.id == wanted }) {
+                        showSettings = false
+                        openEventId = wanted
+                    } else {
+                        unavailable = true
+                    }
+                    pendingEventId = null
+                }
+                LaunchedEffect(openEventId) { if (openEventId != null) viewModel.markTipDone(Tip.OPEN_EVENT) }
+                LaunchedEffect(showSettings) { if (showSettings) viewModel.markTipDone(Tip.SETTINGS) }
                 val event = state.events.firstOrNull { it.id == openEventId }
                 BackHandler(enabled = event != null) { openEventId = null }
+                if (unavailable) {
+                    EventUnavailableDialog { unavailable = false }
+                }
 
                 AnimatedContent(
                     targetState = event,
@@ -112,6 +140,16 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
             add(SetupStep.FULL_SCREEN)
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_EVENT = "openEvent"
+
+        /** Opens CALarm on [eventId]'s detail, or on the schedule when there is none. */
+        fun openEvent(context: Context, eventId: String?): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_OPEN_EVENT, eventId)
     }
 
     private fun granted(permission: String) =

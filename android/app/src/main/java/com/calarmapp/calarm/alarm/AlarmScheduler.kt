@@ -8,8 +8,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.content.edit
 import com.calarmapp.calarm.core.AlarmGrouping
+import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.RingPlan
+import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.ui.MainActivity
 import java.time.Instant
 
@@ -21,82 +23,129 @@ import java.time.Instant
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
     private val ledger = context.getSharedPreferences("calarm-alarms", Context.MODE_PRIVATE)
+    private val store = SharedPrefsStore(context)
+
+    data class Result(val scheduled: Int, val failures: List<String>, val changed: Boolean)
 
     fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    /** Cancels every alarm this app set last time and sets the new plan. Returns how many rings were set. */
-    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now()): Int {
-        val plan = RingPlan.of(groups, lead, ledger.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty(), now)
+    /** Cancels every alarm this app set last time and sets the new plan. */
+    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now()): Result {
+        val previous = ledger.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
+        val plan = RingPlan.of(groups, lead, previous, now)
         plan.toCancel.forEach { cancel(it) }
+        val journal = plan.toCancel.filterNot(RingPlan::isCardKey).map {
+            AlarmJournal.Entry(AlarmJournal.Kind.CANCELLED, it, now.toEpochMilli())
+        }.toMutableList()
         if (!canScheduleExact()) {
             ledger.edit { putStringSet(KEY_SCHEDULED, emptySet()) }
             AlarmNotifications.dismissCountdown(context)
-            return 0
+            AlarmJournal.record(store, journal, now)
+            return Result(0, if (plan.rings.isEmpty()) emptyList() else listOf("Alarm permission is off"), previous.isNotEmpty())
         }
         var count = 0
+        val failures = mutableListOf<String>()
         for ((key, group) in plan.rings) {
-            if (runCatching { setRing(key, group.title, group.fireTime, group.primary.start) }.isSuccess) count++
+            val info = ringInfo(key, group)
+            runCatching { setRing(info) }
+                .onSuccess {
+                    count++
+                    if (key !in previous) {
+                        journal += AlarmJournal.Entry(
+                            AlarmJournal.Kind.SCHEDULED, key, now.toEpochMilli(), group.fireTime.toEpochMilli(),
+                            group.title, group.members.map { it.occurrenceId }.distinct(),
+                        )
+                    }
+                }
+                .onFailure { failures += "${group.title}: ${it.message ?: it.javaClass.simpleName}" }
         }
         val dueNow = plan.showNow
         if (dueNow != null) {
-            AlarmNotifications.showCountdown(context, dueNow.group.title, dueNow.group.fireTime)
+            AlarmNotifications.showCountdown(context, ringInfo(dueNow.group.primary.key, dueNow.group))
         } else {
             AlarmNotifications.dismissCountdown(context)
         }
         for (card in plan.futureCards) {
-            runCatching { setCard(card.key, card.group.title, card.group.fireTime, card.start) }
+            runCatching { setCard(card.key, ringInfo(card.group.primary.key, card.group), card.start) }
         }
         ledger.edit { putStringSet(KEY_SCHEDULED, plan.wanted) }
-        return count
+        AlarmJournal.record(store, journal, now)
+        return Result(count, failures, plan.toCancel.isNotEmpty() || (plan.wanted - previous).isNotEmpty())
     }
 
-    fun snooze(title: String, eventStart: Instant, minutes: Int, now: Instant = Instant.now()) {
+    fun snooze(ring: RingInfo, minutes: Int, now: Instant = Instant.now()) {
         if (!canScheduleExact()) return
-        setRing("snooze|${now.toEpochMilli()}", title, now.plusSeconds(minutes * 60L), eventStart)
+        val info = ring.copy(key = "snooze|${now.toEpochMilli()}", fireTime = now.plusSeconds(minutes * 60L))
+        setRing(info)
+        AlarmJournal.record(
+            store,
+            listOf(AlarmJournal.Entry(AlarmJournal.Kind.SCHEDULED, info.key, now.toEpochMilli(), info.fireTime.toEpochMilli(), info.title, info.occurrenceIds)),
+            now,
+        )
     }
 
-    /** Rings in [TEST_RING_SECONDS]; the button label reads the same constant. */
-    fun testRing(now: Instant = Instant.now()) {
-        if (!canScheduleExact()) return
-        setRing("test|${now.toEpochMilli()}", "Test alarm", now.plusSeconds(TEST_RING_SECONDS), now.plusSeconds(TEST_RING_SECONDS))
+    /** Rings in [TEST_RING_SECONDS]; the button label reads the same constant. Returns why it could not, if it could not. */
+    fun testRing(now: Instant = Instant.now()): String? {
+        if (!canScheduleExact()) return "Turn on alarm permission for CALarm first."
+        val fire = now.plusSeconds(TEST_RING_SECONDS)
+        val info = RingInfo("test|${now.toEpochMilli()}", "Test alarm", fire, fire)
+        return runCatching { setRing(info) }.fold(
+            onSuccess = {
+                AlarmJournal.record(
+                    store,
+                    listOf(AlarmJournal.Entry(AlarmJournal.Kind.SCHEDULED, info.key, now.toEpochMilli(), fire.toEpochMilli(), info.title)),
+                    now,
+                )
+                null
+            },
+            onFailure = { it.message ?: "Could not schedule the test alarm." },
+        )
     }
 
-    private fun setRing(key: String, title: String, fireTime: Instant, eventStart: Instant) {
+    private fun ringInfo(key: String, group: AlarmGrouping.Group) = RingInfo(
+        key = key,
+        title = group.title,
+        eventStart = group.primary.start,
+        fireTime = group.fireTime,
+        eventId = group.primary.occurrenceId,
+        occurrenceIds = group.members.map { it.occurrenceId }.distinct(),
+        calendarColor = group.primary.calendarColor,
+    )
+
+    private fun setRing(info: RingInfo) {
         val showIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context, info.key.hashCode(), MainActivity.openEvent(context, info.eventId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         alarmManager.setAlarmClock(
-            AlarmManager.AlarmClockInfo(fireTime.toEpochMilli(), showIntent),
-            broadcast(key, AlarmReceiver.ACTION_RING, title, eventStart, fireTime, PendingIntent.FLAG_UPDATE_CURRENT)!!,
+            AlarmManager.AlarmClockInfo(info.fireTime.toEpochMilli(), showIntent),
+            broadcast(info.key, AlarmReceiver.ACTION_RING, info, PendingIntent.FLAG_UPDATE_CURRENT)!!,
         )
     }
 
     /** A plain exact alarm: the card is a courtesy, so it must not show as the next alarm clock. */
-    private fun setCard(key: String, title: String, fireTime: Instant, start: Instant) {
+    private fun setCard(key: String, info: RingInfo, start: Instant) {
         alarmManager.setExactAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             start.toEpochMilli(),
-            broadcast(key, AlarmReceiver.ACTION_COUNTDOWN, title, Instant.EPOCH, fireTime, PendingIntent.FLAG_UPDATE_CURRENT)!!,
+            broadcast(key, AlarmReceiver.ACTION_COUNTDOWN, info, PendingIntent.FLAG_UPDATE_CURRENT)!!,
         )
     }
 
     private fun cancel(key: String) {
         val action = if (RingPlan.isCardKey(key)) AlarmReceiver.ACTION_COUNTDOWN else AlarmReceiver.ACTION_RING
-        broadcast(key, action, "", Instant.EPOCH, Instant.EPOCH, PendingIntent.FLAG_NO_CREATE)?.let {
+        broadcast(key, action, null, PendingIntent.FLAG_NO_CREATE)?.let {
             alarmManager.cancel(it)
             it.cancel()
         }
     }
 
-    private fun broadcast(key: String, action: String, title: String, eventStart: Instant, fireTime: Instant, flags: Int): PendingIntent? {
+    private fun broadcast(key: String, action: String, info: RingInfo?, flags: Int): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(action)
             .setData(Uri.Builder().scheme("calarm").authority("alarm").appendPath(key).build())
-            .putExtra(AlarmReceiver.EXTRA_TITLE, title)
-            .putExtra(AlarmReceiver.EXTRA_EVENT_START, eventStart.toEpochMilli())
-            .putExtra(AlarmReceiver.EXTRA_FIRE_TIME, fireTime.toEpochMilli())
+        info?.writeTo(intent)
         return PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
