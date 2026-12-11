@@ -87,6 +87,7 @@ a:hover { text-decoration-thickness: 2px; }
   text-decoration: none;
 }
 .store:hover { background: #ff8a83; }
+.store.soon { background: none; border: 1px solid var(--rule); color: var(--dim); font-weight: 500; }
 .cta-row small { color: var(--faint); font-size: 0.9rem; }
 
 /* The board */
@@ -167,6 +168,8 @@ section.block h2 { margin: 0 0 1.5rem; font: 400 clamp(1.6rem, 4vw, 2.2rem)/1.1 
 }
 .steps h3 { margin: 0 0 0.35rem; font-size: 1.1rem; font-weight: 650; }
 .steps p { margin: 0; color: var(--dim); }
+
+.section-lede { max-width: var(--measure); margin: -0.5rem 0 1.75rem; color: var(--dim); }
 
 .shots {
   display: flex;
