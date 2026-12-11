@@ -15,11 +15,14 @@
 ![AlarmKit](https://img.shields.io/badge/AlarmKit-native-FF736B?style=flat-square)
 ![Live Activities](https://img.shields.io/badge/Live%20Activities-Dynamic%20Island-111111?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-111111?style=flat-square&logo=android&logoColor=white)
-![App Store](https://img.shields.io/badge/App%20Store-free-555555?style=flat-square&logo=appstore&logoColor=white)
+[![App Store](https://img.shields.io/badge/App%20Store-free-555555?style=flat-square&logo=appstore&logoColor=white)](https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619)
+![Google Play](https://img.shields.io/badge/Google%20Play-coming%20soon-555555?style=flat-square&logo=googleplay&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)
 
 </h6>
 
+<a href="https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619"><b>App Store</b></a> ·
+<a href="#on-android"><b>Android</b></a> ·
 <a href="#how-it-works"><b>How it works</b></a> ·
 <a href="#features"><b>Features</b></a> ·
 <a href="#why-not-just-a-notification"><b>Why</b></a> ·
@@ -29,7 +32,7 @@
 
 <img src="docs/assets/readme/schedule.png" width="32%" alt="Schedule with the next-alarm flip board">&nbsp;&nbsp;&nbsp;<img src="docs/assets/readme/settings.png" width="32%" alt="Settings sheet">
 
-<sub>Demo calendar data. Captured from the app's screenshot mode.</sub>
+<sub>iPhone. Demo calendar data, captured from the app's screenshot mode.</sub>
 
 </div>
 
@@ -40,7 +43,11 @@
 Calendar reminders are notifications. Silent mode mutes them, Focus hides them, and a
 buried banner is exactly how a meeting gets missed. iOS 26 finally lets third-party apps
 schedule **real alarms** through AlarmKit: the same full-screen, ring-through-silent alert
-as the Clock app. CALarm connects that to your calendar.
+as the Clock app. CALarm connects that to your calendar, and does the same on Android
+with the phone's alarm stream.
+
+**Get it:** free on the [App Store](https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619)
+for iPhone (iOS 26+). The Android app is in Google Play review and coming soon.
 
 ## How it works
 
@@ -87,6 +94,21 @@ Minutes before a meeting, a flight-board countdown appears in the Dynamic Island
 the Lock Screen, then hands off to the alarm. A compact version is built for Apple Watch
 and CarPlay.
 
+## On Android
+
+<div align="center">
+
+<img src="docs/assets/readme/android-schedule.png" width="30%" alt="Android schedule with the next-alarm flip board">&nbsp;&nbsp;<img src="docs/assets/readme/android-event.png" width="30%" alt="Android event with two alarms">&nbsp;&nbsp;<img src="docs/assets/readme/android-settings.png" width="30%" alt="Android settings sheet">
+
+<sub>Android 1.0.0, coming soon to Google Play. Sample events.</sub>
+
+</div>
+
+The same departure board, built natively in Kotlin and Jetpack Compose. It reads every
+calendar the phone already syncs (Google, Samsung, Outlook, Exchange), arms alarms with
+`AlarmManager`, and rings full screen over the lock screen, even on silent. No sign-in and
+no internet access.
+
 ## Features
 
 - **Real alarms, not banners.** Full-screen AlarmKit alerts that break through Silent and Focus.
@@ -96,7 +118,7 @@ and CarPlay.
 - **Outlook too.** Outlook.com, Hotmail and Microsoft 365 calendars through Microsoft Graph,
   read-only. The same meeting seen through several calendars rings once.
 - **Android.** A native Kotlin app that reads every calendar the phone syncs and rings on
-  the alarm stream, over the lock screen and through silent mode.
+  the alarm stream, over the lock screen and through silent mode. Coming soon to Google Play.
 - **Fails open.** When the app is unsure whether an event still exists, it keeps the alarm.
   A missed meeting is the one outcome it is built to prevent.
 - **Knows when it missed.** An alarm journal compares intended and actual ring times, and a

@@ -19,6 +19,12 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **README and website show Android and the App Store listing.** The README links the live
+  App Store page, adds a Google Play "coming soon" badge and an *On Android* section with the
+  Play screenshots; the site's home page adds an *On Android too* section, a "coming soon to
+  Google Play" note beside the App Store button, and says the calendar stays on your *phone*.
+  Support notes the Android app is coming. Switch "coming soon" to a Play link once the listing
+  is live.
 - **Android 1.0.0 release setup.** Version 1.0.0 for the first Play upload, a `staging` build
   type (the shrunk release build under `com.calarmapp.calarm.staging` with the debug key, to test
   on a phone beside the real app), and the Play listing text and graphics in `android/play/`.
