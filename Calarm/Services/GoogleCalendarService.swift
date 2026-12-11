@@ -5,7 +5,18 @@
 
 import Combine
 import Foundation
-import UIKit
+
+/// The Google sign-in `GoogleCalendarService` needs. `GoogleAuthManager` (GoogleSignIn) is
+/// the real one; tests pass a fake that hands out a token or throws.
+@MainActor
+protocol GoogleAuthProviding: AnyObject {
+    var isSignedIn: Bool { get }
+    var userEmail: String? { get }
+    var isSignedInPublisher: AnyPublisher<Bool, Never> { get }
+    func configure()
+    func signOut()
+    func accessToken() async throws -> String
+}
 
 @MainActor
 final class GoogleCalendarService: ObservableObject {
@@ -13,9 +24,10 @@ final class GoogleCalendarService: ObservableObject {
     @Published private(set) var availableCalendars: [GoogleCalendarListEntry] = []
     @Published private(set) var lastSyncError: String?
 
-    let authManager = GoogleAuthManager()
-    private let api = GoogleCalendarAPIClient()
-    private var preferences = GoogleCalendarPreferences()
+    let authManager: GoogleAuthProviding
+    private let api: GoogleCalendarAPIClient
+    private var preferences: GoogleCalendarPreferences
+    private let clock: () -> Date
     /// Cached events carry no calendar ID and a newly enabled calendar may hold a sync token
     /// with no pending delta, so the cheap path would keep a disabled calendar's events and
     /// never fetch an enabled one's. Any selection change forces the window fetch.
@@ -28,15 +40,26 @@ final class GoogleCalendarService: ObservableObject {
     var isWanted: Bool { preferences.isConnected }
     var connectedEmail: String? { preferences.connectedEmail ?? authManager.userEmail }
 
-    init() {
+    /// The app uses `init()` (in `GoogleAuthManager.swift`); tests inject a stubbed network.
+    init(
+        authManager: GoogleAuthProviding,
+        api: GoogleCalendarAPIClient = GoogleCalendarAPIClient(),
+        preferences: GoogleCalendarPreferences = GoogleCalendarPreferences(),
+        now: @escaping () -> Date = Date.init
+    ) {
+        self.authManager = authManager
+        self.api = api
+        self.preferences = preferences
+        self.clock = now
         authManager.configure()
         if authManager.isSignedIn, preferences.connectedEmail == nil {
             preferences.connectedEmail = authManager.userEmail
         }
     }
 
-    func connect(presenting viewController: UIViewController) async throws {
-        try await authManager.signIn(presenting: viewController)
+    /// The second half of connecting, after the Google sign-in sheet succeeded. The first
+    /// half is `connect(presenting:)`, next to the UIKit sheet in `GoogleAuthManager.swift`.
+    func completeConnect() async throws {
         preferences.connectedEmail = authManager.userEmail
         preferences.lastSyncCheck = nil
         preferences.clearSyncTokens()
@@ -119,7 +142,7 @@ final class GoogleCalendarService: ObservableObject {
                 try await refreshCalendarList()
             }
             let token = try await authManager.accessToken()
-            let now = Date()
+            let now = clock()
             let end = Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
 
             // Step 1: ask each calendar whether anything changed, as cheaply as possible.
@@ -179,7 +202,7 @@ final class GoogleCalendarService: ObservableObject {
                 }
             }
 
-            preferences.lastSyncCheck = Date()
+            preferences.lastSyncCheck = clock()
 
             guard needsWindowFetch else {
                 // Steady state: one cheap request per calendar and no expansion work.
@@ -216,7 +239,7 @@ final class GoogleCalendarService: ObservableObject {
             lastSyncError = error.localizedDescription
             ActivityLog.record(.fail, "google \(error.localizedDescription)")
             SchedulerLog.error("google calendar sync failed")
-            let now = Date()
+            let now = clock()
             let end = Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
             return Self.windowed(cachedEvents, now: now, end: end)
         }

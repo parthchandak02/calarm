@@ -36,7 +36,21 @@ this file exists so an agent can see the shape of the project's history without 
 - **iPhone: Island → OFF.** Android's countdown setting had OFF and the iPhone's did not. OFF
   hands every alarm to AlarmKit alert-only, the shape later alarms in a sequence already use.
   The test alarm still shows its card, so Alarm timing can measure it.
-
+- **iOS: tests for everything that decides whether a meeting rings.** The audit of
+  2026-12-10 found AlarmKit scheduling, the schedule edits, sync failures, sign-in, Stop and
+  Snooze and the widget untested, and `scripts/test-logic.sh` running only 3 of 28 test files.
+  Now 323 tests in 33 files, all of them run by `test-logic.sh` on macOS with no Simulator.
+  How: `AlarmEngine` (pulled out of `AlarmScheduler`, which is now a thin AlarmKit adapter)
+  makes every scheduling decision against `AlarmControlling`, which tests fake; the Stop and
+  Snooze intents call `AlarmEngine.stop`/`snooze`; `EventAlarmEditor` (pulled out of
+  `ScheduleStore`) owns toggle, add/remove alarm times, bulk on/off and default changes;
+  `GoogleCalendarService`, `OutlookCalendarService` and `MicrosoftAuthManager` take their auth,
+  network and token store as parameters (the UIKit sign-in sheet moved to
+  `OutlookWebSignIn.swift`, Google's `connect(presenting:)` to `GoogleAuthManager.swift`);
+  the widget's words moved to `LiveActivityPresentation`, `FlapLayout` to its own file.
+  New `AlarmEngineTests`, `EventAlarmEditorTests`, `CalendarSyncFailureTests`, `SignInTests`,
+  `LiveActivityPresentationTests`. `test-logic.sh` now picks sources by import and runs every
+  test file. No behaviour change intended.
 - **README and website show Android and the App Store listing.** The README links the live
   App Store page, adds a Google Play "coming soon" badge and an *On Android* section with the
   Play screenshots; the site's home page adds an *On Android too* section, a "coming soon to

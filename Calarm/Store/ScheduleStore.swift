@@ -39,6 +39,7 @@ final class ScheduleStore: ObservableObject {
     let googleCalendarService = GoogleCalendarService()
     let outlookCalendarService = OutlookCalendarService()
     private let preferences = EventAlarmPreferences()
+    private var editor: EventAlarmEditor { EventAlarmEditor(preferences: preferences) }
     private let alarmScheduler = AlarmScheduler()
     private let rescheduleCoordinator = RescheduleCoordinator()
     private let alarmUpdatesObserver = AlarmUpdatesObserver()
@@ -124,7 +125,7 @@ final class ScheduleStore: ObservableObject {
 
         // The restored Google session lands after launch's first sync, and nothing else
         // re-syncs then, so Google events stayed missing until the next calendar change.
-        googleCalendarService.authManager.$isSignedIn
+        googleCalendarService.authManager.isSignedInPublisher
             .removeDuplicates()
             .filter { $0 }
             .receive(on: DispatchQueue.main)
@@ -434,47 +435,17 @@ final class ScheduleStore: ObservableObject {
             return
         }
 
-        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
-
-        if events[index].alarmEnabled {
-            if events[index].alarmOffsets.count > 1 {
-                preferences.pauseAlarms(for: eventID)
-            } else {
-                preferences.setAlarmOffsets([], for: eventID)
-            }
-            events[index].alarmOffsets = []
-        } else {
-            if preferences.hasPausedAlarms(for: eventID) {
-                preferences.resumeAlarms(for: eventID, defaultOffset: defaultAlarmOffset)
-            } else {
-                preferences.addAlarmOffset(defaultAlarmOffset.enablingFallback, for: eventID)
-            }
-            if events[index].isDeclined {
-                preferences.markArmedByHandWhileDeclined(eventID)
-            }
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
-        }
-
+        guard editor.toggle(eventID, in: &events, defaultOffset: defaultAlarmOffset) else { return }
         requestReschedule()
     }
 
     func addAlarmOffset(_ offset: AlarmOffsetOption, for eventID: String) {
-        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
-        guard !events[index].alarmOffsets.contains(offset) else { return }
-
-        preferences.addAlarmOffset(offset, for: eventID)
-        if events[index].isDeclined {
-            preferences.markArmedByHandWhileDeclined(eventID)
-        }
-        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        guard editor.addOffset(offset, for: eventID, in: &events) else { return }
         requestReschedule()
     }
 
     func removeAlarmOffset(_ offset: AlarmOffsetOption, for eventID: String) {
-        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
-
-        preferences.removeAlarmOffset(offset, for: eventID)
-        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        guard editor.removeOffset(offset, for: eventID, in: &events) else { return }
         requestReschedule()
     }
 
@@ -487,9 +458,7 @@ final class ScheduleStore: ObservableObject {
     func updateDefaultAlarmOffset(_ offset: AlarmOffsetOption) {
         defaultAlarmOffset = offset
         preferences.defaultAlarmOffset = offset
-        for index in events.indices {
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
-        }
+        editor.refreshAll(&events)
         requestReschedule()
         let count = DefaultAlarmChange.eventIDsToAlign(events, to: offset).count
         pendingDefaultAlignment = count > 0 ? DefaultAlarmChange.Offer(offset: offset, eventCount: count) : nil
@@ -500,11 +469,7 @@ final class ScheduleStore: ObservableObject {
         guard let offer = pendingDefaultAlignment else { return }
         pendingDefaultAlignment = nil
         let ids = DefaultAlarmChange.eventIDsToAlign(events, to: offer.offset)
-        guard !ids.isEmpty else { return }
-        for index in events.indices where ids.contains(events[index].id) {
-            preferences.setAlarmOffsets([offer.offset], for: events[index].id)
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
-        }
+        guard editor.align(ids, to: offer.offset, in: &events) else { return }
         requestReschedule()
     }
 
@@ -521,9 +486,7 @@ final class ScheduleStore: ObservableObject {
     func updateRingDeclinedEvents(_ enabled: Bool) {
         ringDeclinedEvents = enabled
         preferences.ringDeclinedEvents = enabled
-        for index in events.indices where events[index].isDeclined {
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: true)
-        }
+        editor.refreshDeclined(&events)
         requestReschedule()
     }
 
@@ -699,24 +662,7 @@ final class ScheduleStore: ObservableObject {
     }
 
     private func applySetAllAlarmsEnabled(_ enabled: Bool, offset: AlarmOffsetOption) {
-        var changed = false
-
-        if enabled {
-            for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty
-                && (!events[index].isDeclined || ringDeclinedEvents) {
-                preferences.addAlarmOffset(offset, for: events[index].id)
-                events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
-                changed = true
-            }
-        } else {
-            for index in events.indices where events[index].alarmEnabled {
-                preferences.setAlarmOffsets([], for: events[index].id)
-                events[index].alarmOffsets = []
-                changed = true
-            }
-        }
-
-        guard changed else { return }
+        guard editor.setAll(enabled, offset: offset, ringDeclined: ringDeclinedEvents, in: &events) else { return }
         requestReschedule()
     }
 
