@@ -12,6 +12,11 @@ the loudest alarm the platform allows. First build, not on Play yet.
 | `rescheduleIfNeeded` on launch, EventKit change notifications | `SyncWorker`: on app resume, on calendar-provider changes (WorkManager content-URI trigger), hourly, and after reboot, clock or timezone change (`RescheduleReceiver`) |
 | Live Activity countdown (`LiveActivityWindow`) | Silent ongoing notification with a system chronometer counting down, posted by an exact alarm `CountdownLead` minutes before the ring (`CountdownWindow`) |
 | `UserDefaults` + `EventAlarmPreferences` | `SharedPreferences` behind `KeyValueStore`, same override shape and raw values |
+| Focus filter (vibrate during a Focus) | Alarms → Do Not Disturb: read at ring time from `NotificationManager.currentInterruptionFilter`. Android gives other apps no per-mode filter |
+| Live Activity tap (`calarm://` deep link) | Countdown notification and `AlarmClockInfo` show intent open `MainActivity` with the occurrence ID |
+| Google / Outlook sign-in | None needed: accounts added to the phone (Calendars → *Add a calendar account*) sync into the provider |
+| Siri App Shortcut | Static launcher shortcut, `res/xml/shortcuts.xml` |
+| `AlarmJournal` + `ActivityLog` | Same names in `core/`; ring, stop, snooze and an unanswered timeout are recorded by the receiver and ring service |
 
 Ported rules live in `core/` as pure Kotlin with JVM unit tests: alarm offsets, occurrence IDs,
 per-event overrides with pause/resume, the declined-meeting rule (silent unless the setting is
@@ -52,7 +57,8 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
   see RESEARCH.md § Android alarms.
 - A Play Console listing (`USE_EXACT_ALARM` and full-screen intent need
   the alarm-app declaration there).
-- Themes and accents, tips, activity log.
+- Parity work (moved-meeting continuity, missed alarms, activity log, Do Not Disturb vibrate,
+  calendar-colour tint, tips) is built and unit-tested but not yet checked on a phone.
 
 ## Releasing to Google Play
 

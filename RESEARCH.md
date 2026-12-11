@@ -372,6 +372,33 @@ alarm|notification|audio|window` during real rings.
   time (`mCurrentFocus` was `AlarmActivity` with `isKeyguardShowing=true`). *Verified on device.*
 - Not yet checked: Do Not Disturb, after a reboot, Android 14+ full-screen-intent permission.
 
+## Android vs iPhone parity (audited 2026-12-11)
+
+Every user-facing iPhone feature was compared with the Android app. These differ on purpose,
+because the platform differs (evidence: Android API reference reading, not device-tested):
+
+- **Google / Outlook sign-in.** Android apps read every account the phone syncs through
+  `CalendarContract`, so CALarm needs no OAuth client there. Outlook appears once the Outlook
+  app's *Sync calendars* is on. The iPhone needs its own Google and Microsoft clients because
+  EventKit sees neither unless the account is added to iOS.
+- **Focus filter.** iOS lets an app offer a filter per Focus (`SetFocusFilterIntent`). Android
+  gives other apps no per-mode hook; an app can only read the current interruption filter
+  (`NotificationManager.getCurrentInterruptionFilter`, no permission). So Android's setting
+  follows Do Not Disturb and every Mode at once, read when the alarm rings.
+- **Live Activity / Dynamic Island.** Android has no Island. The countdown is an ongoing
+  notification with a system chronometer; Pause/Resume from the card is AlarmKit-only.
+- **Alarm timing probe** (Status → Alarm timing) measures an AlarmKit quirk
+  (`.fixed` + pre-alert). `setAlarmClock` has no such quirk, so Android has nothing to measure.
+- **Stale sound** (Status shows an alarm armed with the old ring/vibrate choice) cannot happen
+  on Android: the ring service reads the sound when it rings.
+- **Siri phrases.** Android gets a static launcher shortcut instead.
+- **Silent switch.** iOS hides it from apps; Android alarms play on the alarm stream, which
+  silent mode does not mute.
+- **Unanswered rings.** Android's ring service stops after 10 minutes and records the ring as
+  missed; on iOS AlarmKit decides how long it rings.
+
+[NotificationManager reference](https://developer.android.com/reference/android/app/NotificationManager)
+
 ## App Store Connect API (observed 2026-09-26)
 
 - **Build numbers come back with leading zeros stripped per dotted part**: `20260926.0204`
