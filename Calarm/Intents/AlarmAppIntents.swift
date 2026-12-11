@@ -13,12 +13,6 @@ private enum AlarmIntentSupport {
     nonisolated static func uuid(from alarmID: String) -> UUID? {
         UUID(uuidString: alarmID)
     }
-
-    /// Earlier builds armed a ringing fallback behind each vibrating alarm. Kept for one release
-    /// so a fallback armed before the update cannot ring after a dismiss or snooze.
-    nonisolated static func cancelFallback(for id: UUID) {
-        try? AlarmManager.shared.cancel(id: AlarmSchedulingHelpers.fallbackAlarmID(for: id))
-    }
 }
 
 // MARK: - Open App Intent
@@ -65,17 +59,8 @@ public struct SnoozeAlarmIntent: LiveActivityIntent {
     public func perform() async throws -> some IntentResult {
         // AlarmKit handles .countdown secondary behavior; intent satisfies configuration contract.
         guard let id = AlarmIntentSupport.uuid(from: alarmID) else { return .result() }
-        AlarmJournalStore.record(.snoozed, alarmID: id.uuidString)
-        AlarmIntentSupport.cancelFallback(for: id)
-        // Before `countdown(id:)`: the state change wakes the app's reconciler, which must
-        // already see how long this snooze runs.
-        let title = await MainActor.run {
-            AlarmScheduler.recordRang(id: id)
-            AlarmScheduler.recordSnooze(id: id)
-            return AlarmScheduler.displayTitle(for: id)
-        }
-        try? AlarmManager.shared.countdown(id: id)
-        await MainActor.run { ActivityLog.record(.snoozed, title) }
+        // The steps and their order live in `AlarmEngine.snooze`, where they are tested.
+        await MainActor.run { _ = AlarmScheduler.snooze(id: id) }
         return .result()
     }
 }
@@ -100,15 +85,8 @@ public struct StopAlarmIntent: LiveActivityIntent {
 
     public func perform() async throws -> some IntentResult {
         guard let id = AlarmIntentSupport.uuid(from: alarmID) else { return .result() }
-        AlarmJournalStore.record(.stopped, alarmID: id.uuidString)
-        AlarmIntentSupport.cancelFallback(for: id)
-        let title = await MainActor.run {
-            AlarmScheduler.recordRang(id: id)
-            AlarmScheduler.clearSnooze(id: id)
-            return AlarmScheduler.displayTitle(for: id)
-        }
-        try? AlarmManager.shared.stop(id: id)
-        await MainActor.run { ActivityLog.record(.dismissed, title) }
+        // The steps and their order live in `AlarmEngine.stop`, where they are tested.
+        await MainActor.run { _ = AlarmScheduler.stop(id: id) }
         return .result()
     }
 }

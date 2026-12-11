@@ -33,7 +33,10 @@ final class AlarmSoundPolicyTests: XCTestCase {
         XCTAssertNotEqual(AlarmSchedulingHelpers.fallbackAlarmID(for: id), id)
     }
 
-    func testSilentSoundShipsInTheAppBundle() {
+    func testSilentSoundShipsInTheAppBundle() throws {
+        #if os(macOS)
+        throw XCTSkip("Checks the iOS app bundle; scripts/test-logic.sh runs without one.")
+        #endif
         XCTAssertNotNil(Bundle.main.url(forResource: AlarmSoundPolicy.silentSoundName, withExtension: nil))
     }
 
@@ -57,8 +60,8 @@ final class AlarmSoundPolicyTests: XCTestCase {
         let start = now.addingTimeInterval(3600)
         let events = [event(id: "standup", start: start, offsets: [.oneMinute])]
 
-        let vibrating = AlarmScheduler.desiredInstances(events: events, vibrates: true, lead: .five, rangFireDates: [:], now: now)
-        let ringing = AlarmScheduler.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [:], now: now)
+        let vibrating = AlarmEngine.desiredInstances(events: events, vibrates: true, lead: .five, rangFireDates: [:], now: now)
+        let ringing = AlarmEngine.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [:], now: now)
 
         XCTAssertEqual(vibrating.count, 1)
         XCTAssertEqual(vibrating.map(\.fireDate), [start.addingTimeInterval(-60)])
@@ -71,7 +74,7 @@ final class AlarmSoundPolicyTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let events = [event(id: "standup", start: now.addingTimeInterval(50), offsets: [.oneMinute])]
 
-        XCTAssertTrue(AlarmScheduler.desiredInstances(events: events, vibrates: true, lead: .five, rangFireDates: [:], now: now).isEmpty)
+        XCTAssertTrue(AlarmEngine.desiredInstances(events: events, vibrates: true, lead: .five, rangFireDates: [:], now: now).isEmpty)
     }
 
     @MainActor
@@ -81,8 +84,8 @@ final class AlarmSoundPolicyTests: XCTestCase {
         let events = [event(id: "standup", start: start, offsets: [.atEventTime])]
         let id = AlarmSchedulingHelpers.stableAlarmID(occurrenceID: "standup", offsetRawValue: AlarmOffsetOption.atEventTime.rawValue)
 
-        let rang = AlarmScheduler.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [id: start], now: now)
-        let moved = AlarmScheduler.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [id: start.addingTimeInterval(-600)], now: now)
+        let rang = AlarmEngine.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [id: start], now: now)
+        let moved = AlarmEngine.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [id: start.addingTimeInterval(-600)], now: now)
 
         XCTAssertTrue(rang.isEmpty)
         XCTAssertEqual(moved.count, 1)

@@ -1,0 +1,113 @@
+//
+//  EventAlarmEditor.swift
+//  Calarm
+//
+//  What arming, disarming and re-timing an event's alarms does to the schedule and to the
+//  saved per-event choices. `ScheduleStore` owns the permission prompts and the reschedule;
+//  this owns the rules, so they are tested without AlarmKit.
+//
+
+import Foundation
+
+@MainActor
+struct EventAlarmEditor {
+    let preferences: EventAlarmPreferences
+
+    /// The bell button. Off pauses a multi-alarm event (so turning it back on restores the
+    /// same alarms) and clears a single one. On restores paused alarms, else arms the default
+    /// (ten minutes when the default is "No alarm"). Returns false for an unknown event.
+    @discardableResult
+    func toggle(_ eventID: String, in events: inout [ScheduleEvent], defaultOffset: AlarmOffsetOption) -> Bool {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+
+        if events[index].alarmEnabled {
+            if events[index].alarmOffsets.count > 1 {
+                preferences.pauseAlarms(for: eventID)
+            } else {
+                preferences.setAlarmOffsets([], for: eventID)
+            }
+            events[index].alarmOffsets = []
+        } else {
+            if preferences.hasPausedAlarms(for: eventID) {
+                preferences.resumeAlarms(for: eventID, defaultOffset: defaultOffset)
+            } else {
+                preferences.addAlarmOffset(defaultOffset.enablingFallback, for: eventID)
+            }
+            if events[index].isDeclined {
+                preferences.markArmedByHandWhileDeclined(eventID)
+            }
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        }
+        return true
+    }
+
+    @discardableResult
+    func addOffset(_ offset: AlarmOffsetOption, for eventID: String, in events: inout [ScheduleEvent]) -> Bool {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        guard !events[index].alarmOffsets.contains(offset) else { return false }
+
+        preferences.addAlarmOffset(offset, for: eventID)
+        if events[index].isDeclined {
+            preferences.markArmedByHandWhileDeclined(eventID)
+        }
+        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        return true
+    }
+
+    @discardableResult
+    func removeOffset(_ offset: AlarmOffsetOption, for eventID: String, in events: inout [ScheduleEvent]) -> Bool {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        preferences.removeAlarmOffset(offset, for: eventID)
+        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        return true
+    }
+
+    /// Re-reads every event's alarms after a setting that feeds `effectiveAlarmOffsets`
+    /// changed, such as the default alarm.
+    func refreshAll(_ events: inout [ScheduleEvent]) {
+        for index in events.indices {
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+        }
+    }
+
+    /// After "Ring declined meetings" changes.
+    func refreshDeclined(_ events: inout [ScheduleEvent]) {
+        for index in events.indices where events[index].isDeclined {
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: true)
+        }
+    }
+
+    /// Gives `ids` exactly `offset`, for "apply the new default to armed events".
+    @discardableResult
+    func align(_ ids: Set<String>, to offset: AlarmOffsetOption, in events: inout [ScheduleEvent]) -> Bool {
+        guard !ids.isEmpty else { return false }
+        for index in events.indices where ids.contains(events[index].id) {
+            preferences.setAlarmOffsets([offset], for: events[index].id)
+            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+        }
+        return true
+    }
+
+    /// "All alarms" on or off. On arms every upcoming unarmed event with `offset`, skipping
+    /// declined meetings unless they ring; off disarms everything. Returns whether anything
+    /// changed.
+    @discardableResult
+    func setAll(_ enabled: Bool, offset: AlarmOffsetOption, ringDeclined: Bool, in events: inout [ScheduleEvent]) -> Bool {
+        var changed = false
+        if enabled {
+            for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty
+                && (!events[index].isDeclined || ringDeclined) {
+                preferences.addAlarmOffset(offset, for: events[index].id)
+                events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+                changed = true
+            }
+        } else {
+            for index in events.indices where events[index].alarmEnabled {
+                preferences.setAlarmOffsets([], for: events[index].id)
+                events[index].alarmOffsets = []
+                changed = true
+            }
+        }
+        return changed
+    }
+}

@@ -19,9 +19,10 @@ final class OutlookCalendarService: ObservableObject {
     @Published private(set) var availableCalendars: [OutlookCalendarListEntry] = []
     @Published private(set) var lastSyncError: String?
 
-    let authManager = MicrosoftAuthManager()
-    private let api = OutlookCalendarAPIClient()
-    private let preferences = OutlookCalendarPreferences()
+    let authManager: MicrosoftAuthManager
+    private let api: OutlookCalendarAPIClient
+    private let preferences: OutlookCalendarPreferences
+    private let clock: () -> Date
     private var inFlightFetch: Task<[OutlookCalendarFetchedEvent], Never>?
     private var selectionGeneration = 0
 
@@ -30,7 +31,17 @@ final class OutlookCalendarService: ObservableObject {
     var isWanted: Bool { preferences.isConnected }
     var connectedAccount: String? { authManager.accountName ?? preferences.connectedAccount }
 
-    init() {
+    /// The app uses `init()` (in `OutlookWebSignIn.swift`); tests inject a stubbed network.
+    init(
+        authManager: MicrosoftAuthManager,
+        api: OutlookCalendarAPIClient = OutlookCalendarAPIClient(),
+        preferences: OutlookCalendarPreferences = OutlookCalendarPreferences(),
+        now: @escaping () -> Date = Date.init
+    ) {
+        self.authManager = authManager
+        self.api = api
+        self.preferences = preferences
+        self.clock = now
         authManager.configure()
         if authManager.isSignedIn, !preferences.isConnected {
             // A token survived a disconnect that failed half way; the preference is the
@@ -113,7 +124,7 @@ final class OutlookCalendarService: ObservableObject {
     ) async -> [OutlookCalendarFetchedEvent] {
         isLoading = true
         defer { isLoading = false }
-        let now = Date()
+        let now = clock()
         let end = Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
 
         do {
