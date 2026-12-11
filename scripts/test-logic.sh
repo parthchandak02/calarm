@@ -1,48 +1,53 @@
 #!/usr/bin/env bash
-# Run CALarm's pure-logic unit tests on macOS, without a Simulator.
+# Run CALarm's unit tests on macOS, without a Simulator.
 #
-# The Mac mini cannot spare a Simulator, and `xcodebuild test` needs one. Pure policy and
-# mapping code does not, so this builds a throwaway Swift package from those sources and
-# their tests (named Calarm / CalarmTests, so `@testable import Calarm` works unchanged)
-# and runs `swift test`. UIKit, AlarmKit and EventKit code stays out; test it with
-# `xcodebuild build-for-testing` (compile only) and on device.
+# The Mac mini cannot spare a Simulator, and `xcodebuild test` needs one. Most of the app's
+# logic does not: the scheduling engine, sync, sign-in and widget labels all sit behind
+# seams (`AlarmControlling`, an injected `URLSession`, a token store), so this builds a
+# throwaway Swift package from every source file that compiles on macOS plus every test
+# file (named Calarm / CalarmTests, so `@testable import Calarm` works unchanged) and runs
+# `swift test`.
 #
-#   ./scripts/test-logic.sh
+# Sources are picked by their imports: a file importing an iOS-only framework stays out
+# (AlarmKit, ActivityKit, UIKit, ...). Every test file is included; one that needs an
+# excluded file has to be listed in IOS_ONLY_TESTS with a reason.
 #
-# Add a file to SOURCES or TESTS when a new pure type or test file can run here.
+#   ./scripts/test-logic.sh            # all tests
+#   ./scripts/test-logic.sh AlarmEngine  # only tests whose name matches (swift test --filter)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/calarm-logic.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-SOURCES=(
-  Calarm/Config/MicrosoftOAuthConfig.swift
-  Calarm/Models/AlarmOffsetOption.swift
-  Calarm/Models/CalendarSource.swift
-  Calarm/Models/DepartureBoard.swift
-  Calarm/Models/ScheduleEvent.swift
-  Calarm/Models/ScheduleEventSourcePolicy.swift
-  Calarm/Models/SettingsSummary.swift
-  Calarm/Services/OutlookCalendarAPIClient.swift
-  Calarm/Services/OutlookCalendarModels.swift
-  CalarmShared/EventOccurrenceID.swift
-  CalarmShared/LiveActivityWindow.swift
+IOS_ONLY='^import (UIKit|AlarmKit|ActivityKit|BackgroundTasks|GoogleSignIn|AuthenticationServices|AppIntents|WidgetKit)$'
+# App files that compile on macOS but need an excluded type; tested through their seams.
+EXCLUDED_SOURCES=(
+  Calarm/Store/ThemeStore.swift          # CalarmTheme lives in Views/
 )
-TESTS=(
-  CalarmTests/OutlookCalendarTests.swift
-  CalarmTests/ScheduleEventSourcePolicyTests.swift
-  CalarmTests/SettingsSummaryTests.swift
-)
+# Test files that need the Simulator. Keep this empty if you can.
+IOS_ONLY_TESTS=()
 
 mkdir -p "$WORK/Sources/Calarm" "$WORK/Tests/CalarmTests"
-for f in "${SOURCES[@]}"; do ln -s "$ROOT/$f" "$WORK/Sources/Calarm/"; done
-for f in "${TESTS[@]}"; do ln -s "$ROOT/$f" "$WORK/Tests/CalarmTests/"; done
+for f in "$ROOT"/Calarm/Config/*.swift "$ROOT"/Calarm/Models/*.swift "$ROOT"/Calarm/Services/*.swift \
+         "$ROOT"/Calarm/Store/*.swift "$ROOT"/CalarmShared/*.swift; do
+  rel="${f#"$ROOT"/}"
+  grep -qE "$IOS_ONLY" "$f" && continue
+  [[ " ${EXCLUDED_SOURCES[*]} " == *" $rel "* ]] && continue
+  ln -s "$f" "$WORK/Sources/Calarm/"
+done
 
-# MicrosoftAuthManager imports UIKit; its one pure helper is mirrored here for the tests.
-sed -n '/nonisolated static func formEncoded/,/^    }$/p' "$ROOT/Calarm/Services/MicrosoftAuthManager.swift" \
-  | { echo 'import Foundation'; echo 'enum MicrosoftAuthManager {'; cat; echo '}'; } \
-  > "$WORK/Sources/Calarm/MicrosoftAuthManagerStub.swift"
+# In Xcode, CalarmShared is compiled into the test target too, so some tests use its types
+# without importing Calarm. Here everything is in Calarm, so those get the import added.
+for f in "$ROOT"/CalarmTests/*.swift; do
+  rel="${f#"$ROOT"/}"
+  [[ " ${IOS_ONLY_TESTS[*]:-} " == *" $rel "* ]] && continue
+  if grep -q '^@testable import Calarm' "$f"; then
+    ln -s "$f" "$WORK/Tests/CalarmTests/"
+  else
+    { echo '@testable import Calarm'; cat "$f"; } > "$WORK/Tests/CalarmTests/$(basename "$f")"
+  fi
+done
 
 cat > "$WORK/Package.swift" <<'SWIFT'
 // swift-tools-version:6.2
@@ -60,5 +65,5 @@ let package = Package(
 SWIFT
 
 cd "$WORK"
-swift test 2>&1 | grep -E "error:|failed|Executed .* tests" | tail -20
+swift test ${1:+--filter "$1"} 2>&1 | grep -E "error:|failed|Executed .* tests" | awk '!seen[$0]++' | tail -40
 exit "${PIPESTATUS[0]}"

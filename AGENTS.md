@@ -64,7 +64,7 @@ xcrun simctl delete "$UDID"
 ./scripts/ship.sh version 1.0.1   # start the next App Store version (ASC + MARKETING_VERSION)
 ./scripts/ship.sh release [build] # metadata, attach, validate, typed confirm, submit, record
 ./deploy.sh 1                     # simulator      ./deploy.sh 2   # device
-./scripts/test-logic.sh           # pure-logic tests via swift test on macOS, no Simulator
+./scripts/test-logic.sh           # every unit test via swift test on macOS, no Simulator (arg: --filter)
 ./scripts/check-site.sh           # website + App Store text vs the app (--live: fetch the site)
 ```
 

@@ -123,35 +123,16 @@ struct CalarmWidgetExtensionLiveActivity: Widget {
     }
 
     private func title(for context: ActivityViewContext<AlarmAttributes<AlarmAppMetadata>>) -> String {
-        context.attributes.metadata?.title ?? "Alarm"
+        LiveActivityPresentation.title(context.attributes.metadata?.title)
     }
 
-    /// The meeting's start. Without it a countdown that outlived its meeting reads as a
-    /// phantom event; with it, it explains itself.
     private func startLabel(for context: ActivityViewContext<AlarmAttributes<AlarmAppMetadata>>) -> String? {
-        guard let startTimestamp = context.attributes.metadata?.eventStartTimestamp else { return nil }
-        return Date(timeIntervalSince1970: startTimestamp).formatted(date: .omitted, time: .shortened).uppercased()
+        LiveActivityPresentation.startLabel(eventStartTimestamp: context.attributes.metadata?.eventStartTimestamp)
     }
 
-    /// "RINGS 8:50 AM", "SNOOZED", "PAUSED", or "RINGING".
     private func stateLabel(for context: ActivityViewContext<AlarmAttributes<AlarmAppMetadata>>) -> String {
-        switch context.state.mode {
-        case .countdown(let countdown):
-            if let startTimestamp = context.attributes.metadata?.eventStartTimestamp,
-               AlarmSchedulingHelpers.isSnoozeCountdown(
-                   countdownFireDate: countdown.fireDate,
-                   eventStart: Date(timeIntervalSince1970: startTimestamp)
-               ) {
-                return "SNOOZED"
-            }
-            return "RINGS \(countdown.fireDate.formatted(date: .omitted, time: .shortened))".uppercased()
-        case .paused:
-            return "PAUSED"
-        case .alert:
-            return "RINGING"
-        @unknown default:
-            return ""
-        }
+        guard let mode = presentationMode(context.state.mode) else { return "" }
+        return LiveActivityPresentation.stateLabel(mode, eventStartTimestamp: context.attributes.metadata?.eventStartTimestamp)
     }
 
     /// AlarmKit exposes the app-chosen accent on `AlarmAttributes.tintColor` (ActivityKit).
@@ -160,8 +141,18 @@ struct CalarmWidgetExtensionLiveActivity: Widget {
     }
 
     private func deepLinkURL(for context: ActivityViewContext<AlarmAttributes<AlarmAppMetadata>>) -> URL? {
-        guard let eventID = context.attributes.metadata?.eventID else { return nil }
-        return CalarmDeepLink.eventURL(occurrenceID: eventID)
+        LiveActivityPresentation.deepLinkURL(eventID: context.attributes.metadata?.eventID)
+    }
+}
+
+/// AlarmKit's mode as plain values for `LiveActivityPresentation`; nil for a mode this build
+/// does not know.
+private func presentationMode(_ mode: AlarmPresentationState.Mode) -> LiveActivityPresentation.Mode? {
+    switch mode {
+    case .countdown(let countdown): .countdown(fireDate: countdown.fireDate)
+    case .paused(let paused): .paused(total: paused.totalCountdownDuration, elapsed: paused.previouslyElapsedDuration)
+    case .alert: .alert
+    @unknown default: nil
     }
 }
 
@@ -222,7 +213,10 @@ private struct MinimalRing: View {
                 )
                 .progressViewStyle(.circular)
             case .paused(let paused) where paused.totalCountdownDuration > 0:
-                ProgressView(value: max(0, 1 - paused.previouslyElapsedDuration / paused.totalCountdownDuration))
+                ProgressView(value: LiveActivityPresentation.pausedProgress(
+                    total: paused.totalCountdownDuration,
+                    elapsed: paused.previouslyElapsedDuration
+                ) ?? 0)
                     .progressViewStyle(.circular)
                     .opacity(0.6)
             default:
@@ -281,8 +275,8 @@ private struct BoardCountdown: View {
     var body: some View {
         switch context.state.mode {
         case .countdown(let countdown):
-            if countdown.fireDate.timeIntervalSinceNow <= 0 {
-                label("NOW")
+            if let word = LiveActivityPresentation.countdownWord(.countdown(fireDate: countdown.fireDate), now: Date(), compact: style == .compact) {
+                label(word)
             } else {
                 // Sized from the time left at render; AlarmKit re-renders only on a state
                 // change, so this can only be too wide, never clipped. No `.numericText()`
@@ -296,7 +290,10 @@ private struct BoardCountdown: View {
                 )
             }
         case .paused(let paused):
-            let left = max(0, paused.totalCountdownDuration - paused.previouslyElapsedDuration)
+            let left = LiveActivityPresentation.pausedRemaining(
+                total: paused.totalCountdownDuration,
+                elapsed: paused.previouslyElapsedDuration
+            )
             FlapTimer(
                 text: Duration.seconds(left).formatted(.time(pattern: left >= 3_600 ? .hourMinuteSecond : .minuteSecond)),
                 remaining: left,
@@ -306,7 +303,7 @@ private struct BoardCountdown: View {
                 showsTiles: style != .compact
             )
         case .alert:
-            label(style == .compact ? "NOW" : "RINGING")
+            label(LiveActivityPresentation.countdownWord(.alert, now: Date(), compact: style == .compact) ?? "RINGING")
         @unknown default:
             label("-")
         }

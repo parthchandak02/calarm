@@ -9,11 +9,13 @@ import GoogleSignIn
 import UIKit
 
 @MainActor
-final class GoogleAuthManager: ObservableObject {
+final class GoogleAuthManager: ObservableObject, GoogleAuthProviding {
     @Published private(set) var isConfigured = false
     @Published private(set) var isSignedIn = false
     @Published private(set) var userEmail: String?
     @Published private(set) var lastError: String?
+
+    var isSignedInPublisher: AnyPublisher<Bool, Never> { $isSignedIn.eraseToAnyPublisher() }
 
     func configure() {
         guard let clientID = GoogleOAuthConfig.clientID else {
@@ -62,7 +64,7 @@ final class GoogleAuthManager: ObservableObject {
         GIDSignIn.sharedInstance.handle(url)
     }
 
-    func accessToken(forceRefresh: Bool = false) async throws -> String {
+    func accessToken() async throws -> String {
         guard let user = GIDSignIn.sharedInstance.currentUser else {
             throw GoogleCalendarAPIError.notSignedIn
         }
@@ -78,5 +80,18 @@ final class GoogleAuthManager: ObservableObject {
         isSignedIn = true
         userEmail = user.profile?.email
         lastError = nil
+    }
+}
+
+extension GoogleCalendarService {
+    /// The app's Google service: GoogleSignIn, network.
+    convenience init() {
+        self.init(authManager: GoogleAuthManager())
+    }
+
+    func connect(presenting viewController: UIViewController) async throws {
+        guard let google = authManager as? GoogleAuthManager else { throw GoogleCalendarAPIError.notConfigured }
+        try await google.signIn(presenting: viewController)
+        try await completeConnect()
     }
 }

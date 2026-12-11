@@ -19,6 +19,22 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **iOS: tests for everything that decides whether a meeting rings.** The audit of
+  2026-12-10 found AlarmKit scheduling, the schedule edits, sync failures, sign-in, Stop and
+  Snooze and the widget untested, and `scripts/test-logic.sh` running only 3 of 28 test files.
+  Now 323 tests in 33 files, all of them run by `test-logic.sh` on macOS with no Simulator.
+  How: `AlarmEngine` (pulled out of `AlarmScheduler`, which is now a thin AlarmKit adapter)
+  makes every scheduling decision against `AlarmControlling`, which tests fake; the Stop and
+  Snooze intents call `AlarmEngine.stop`/`snooze`; `EventAlarmEditor` (pulled out of
+  `ScheduleStore`) owns toggle, add/remove alarm times, bulk on/off and default changes;
+  `GoogleCalendarService`, `OutlookCalendarService` and `MicrosoftAuthManager` take their auth,
+  network and token store as parameters (the UIKit sign-in sheet moved to
+  `OutlookWebSignIn.swift`, Google's `connect(presenting:)` to `GoogleAuthManager.swift`);
+  the widget's words moved to `LiveActivityPresentation`, `FlapLayout` to its own file.
+  New `AlarmEngineTests`, `EventAlarmEditorTests`, `CalendarSyncFailureTests`, `SignInTests`,
+  `LiveActivityPresentationTests`. `test-logic.sh` now picks sources by import and runs every
+  test file. No behaviour change intended.
+
 - **Android: tests for the alarm path that was untested.** `RingPlan` (pulled out of
   `AlarmScheduler.replaceAll`) decides which rings and countdown cards to set, which card shows
   now, and which old keys to cancel, so a deleted or moved meeting can no longer keep a ring
