@@ -24,7 +24,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
-| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.1 / Android 0.1.0 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
+| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.1 / Android 1.0.0 (`calarm-site-reviewed` marker). Home page and README show Android as "coming soon to Google Play" (2026-12-11): replace with the Play link when the listing goes live. `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint

@@ -53,3 +53,14 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
 - A Play Console listing (`USE_EXACT_ALARM` and full-screen intent need
   the alarm-app declaration there).
 - Themes and accents, tips, activity log.
+
+## Releasing to Google Play
+
+- The upload key and its passwords live outside the repo in `~/.config/calarm-android/` on the
+  Mac mini (`calarm-upload.jks`, `keystore.properties`). `android/keystore.properties` is a
+  gitignored symlink to that file. Play App Signing holds the app signing key.
+- `./gradlew testDebugUnitTest lintRelease bundleRelease` builds
+  `app/build/outputs/bundle/release/app-release.aab`. Raise `versionCode` for every upload.
+- `./gradlew assembleStaging` builds the same shrunk code as `com.calarmapp.calarm.staging`,
+  signed with the debug key, so it installs next to the Play build on a test phone.
+- Store listing text and graphics: `android/play/listing/en-US/`.

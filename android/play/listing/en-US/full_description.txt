@@ -1,0 +1,12 @@
+CALarm turns your calendar events into real alarms. Tap an event and CALarm rings before it starts, with a countdown notification as it gets close, so you never miss a meeting.
+
+FEATURES
+• Your upcoming week as a departure board, grouped by day
+• One or more alarms per event, from right at the start to 1 day before
+• A default alarm, snooze length and countdown lead you choose
+• Rings on the alarm volume, even with the phone on silent, and shows over the lock screen
+• A countdown notification before each alarm
+• Works with the calendars already on your phone: Google, Samsung, Outlook, Exchange
+• Declined meetings stay quiet unless you arm them
+• Light, dark or system appearance, with eight accent colors
+• Private by design: your calendar stays on your phone. No account, no servers, no tracking, no internet access
