@@ -30,6 +30,7 @@ SOURCES=(
   CalarmShared/LiveActivityWindow.swift
 )
 TESTS=(
+  CalarmTests/LiveActivityWindowTests.swift
   CalarmTests/OutlookCalendarTests.swift
   CalarmTests/ScheduleEventSourcePolicyTests.swift
   CalarmTests/SettingsSummaryTests.swift
@@ -38,6 +39,9 @@ TESTS=(
 mkdir -p "$WORK/Sources/Calarm" "$WORK/Tests/CalarmTests"
 for f in "${SOURCES[@]}"; do ln -s "$ROOT/$f" "$WORK/Sources/Calarm/"; done
 for f in "${TESTS[@]}"; do ln -s "$ROOT/$f" "$WORK/Tests/CalarmTests/"; done
+# The Xcode test target compiles CalarmShared directly (LiveActivityWindowTests has no
+# @testable import), so link the shared file into the test target here too.
+ln -s "$ROOT/CalarmShared/LiveActivityWindow.swift" "$WORK/Tests/CalarmTests/"
 
 # MicrosoftAuthManager imports UIKit; its one pure helper is mirrored here for the tests.
 sed -n '/nonisolated static func formEncoded/,/^    }$/p' "$ROOT/Calarm/Services/MicrosoftAuthManager.swift" \
