@@ -28,7 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +57,8 @@ import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.SnoozeDuration
+import com.calarmapp.calarm.core.SoundPolicy
+import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.BoardLine
@@ -89,6 +94,32 @@ fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, 
         contentWindowInsets = { WindowInsets(0) },
     ) {
         BackHandler(enabled = page != Page.ROOT) { page = Page.ROOT }
+        state.testAlarmMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = viewModel::dismissTestAlarmMessage,
+                containerColor = c.surfaceOpaque,
+                title = { Text("Test alarm", style = CalarmType.boardTitle, color = c.textPrimary) },
+                text = { Text(message, style = CalarmType.boardDetail, color = c.textSecondary) },
+                confirmButton = { TextButton(onClick = viewModel::dismissTestAlarmMessage) { Text("OK", color = c.accent) } },
+            )
+        }
+        state.pendingAlignment?.let { offer ->
+            val n = offer.eventCount
+            AlertDialog(
+                onDismissRequest = viewModel::dismissDefaultAlignment,
+                containerColor = c.surfaceOpaque,
+                title = { Text("Use ${offer.offset.title} everywhere?", style = CalarmType.boardTitle, color = c.textPrimary) },
+                text = {
+                    Text(
+                        "$n armed event${if (n == 1) " has" else "s have"} a different alarm. Set ${if (n == 1) "it" else "all"} to ${offer.offset.title}?",
+                        style = CalarmType.boardDetail,
+                        color = c.textSecondary,
+                    )
+                },
+                confirmButton = { TextButton(onClick = viewModel::applyDefaultToArmedEvents) { Text("Change $n event${if (n == 1) "" else "s"}", color = c.accent) } },
+                dismissButton = { TextButton(onClick = viewModel::dismissDefaultAlignment) { Text("Only new events", color = c.textSecondary) } },
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -115,7 +146,7 @@ fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, 
             ) { target ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (target) {
-                        Page.ROOT -> RootPage(state, setup, now, viewModel) { page = it }
+                        Page.ROOT -> RootPage(state, setup, now, viewModel, onClose) { page = it }
                         Page.ALARMS -> AlarmsPage(state, viewModel)
                         Page.CALENDARS -> CalendarsPage(state, viewModel)
                         Page.LOOK -> LookPage(state, viewModel)
@@ -132,7 +163,7 @@ private fun alarmsSummary(s: ScheduleUiState) =
     "${if (s.defaultOffset == AlarmOffset.NO_ALARM) "off" else s.defaultOffset.shortLabel} · ${s.snooze.minutes}m · ${if (s.vibrate) "vibrate" else "ring"}"
 
 @Composable
-private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, open: (Page) -> Unit) {
+private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
     val c = LocalCalarm.current
     BoardSectionLabel("System")
     BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
@@ -149,11 +180,12 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
         }
     }
     BoardLine("Status", onClick = { open(Page.STATUS) }) {
+        val issues = setup.size + state.failures.size
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusLight(setup.isEmpty())
+            StatusLight(issues == 0)
             BoardValue(
-                when (setup.size) { 0 -> "all good"; 1 -> "1 issue"; else -> "${setup.size} issues" },
-                if (setup.isEmpty()) null else c.destructive,
+                when (issues) { 0 -> "all good"; 1 -> "1 issue"; else -> "$issues issues" },
+                if (issues == 0) null else c.destructive,
                 chevron = true,
             )
         }
@@ -173,9 +205,14 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
     }
     Spacer(Modifier.height(16.dp))
     BoardButton("Test alarm · ${AlarmScheduler.TEST_RING_SECONDS}s", viewModel::testAlarm, icon = R.drawable.ic_play)
+    Spacer(Modifier.height(8.dp))
+    BoardButton("Show tips again", {
+        viewModel.replayTips()
+        onClose()
+    }, icon = R.drawable.ic_lightbulb)
     Spacer(Modifier.height(32.dp))
     Text(
-        "CALarm ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+        "CALarm ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}\nParth Chandak · © ${java.time.Year.now()}",
         style = CalarmType.boardDetail,
         color = c.textSecondary.copy(alpha = c.textSecondary.alpha * 0.7f),
         modifier = Modifier.fillMaxWidth(),
@@ -248,6 +285,12 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Sound")
     FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrate) 1 else 0, { viewModel.setVibrate(it == 1) })
     Footnote("Alarms ring on the alarm volume, even with the phone on silent.")
+    BoardSectionLabel("Do Not Disturb")
+    FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrateDuringDnd) 1 else 0, { viewModel.setVibrateDuringDnd(it == 1) })
+    if (!state.vibrate && state.vibrateDuringDnd && AlarmRingService.isDoNotDisturbOn(LocalContext.current)) {
+        Footnote("Vibrating now because Do Not Disturb is on.", color = c.accent)
+    }
+    Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
 }
 
 @Composable
@@ -281,6 +324,12 @@ private fun CalendarsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) 
     // Android has no Outlook client of its own: Outlook reaches CALarm through the system
     // calendar, which the Outlook app only fills once its calendar sync is switched on.
     Footnote("Outlook calendars missing? In the Outlook app, open Settings, tap your account and turn on Sync calendars. They then appear here.")
+    val context = LocalContext.current
+    Spacer(Modifier.height(16.dp))
+    // The iPhone's "Connect Google / Outlook" buttons: on Android an account added to the phone syncs its calendars here.
+    BoardButton("Add a calendar account", {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ADD_ACCOUNT).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }, icon = R.drawable.ic_add_circle)
 }
 
 @Composable
@@ -297,6 +346,15 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
             Text("Standup", style = CalarmType.boardTitle, color = c.accent, modifier = Modifier.weight(1f))
             Text("−10m", style = CalarmType.boardDetail, color = c.accent)
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { com.calarmapp.calarm.ui.components.ArmSquare(true) }
+        }
+        // The countdown notification, tinted the way the setting below chooses (iOS: the compact Island).
+        val tint = if (state.useCalendarColor) Color(0xFF4F8CFF) else c.accent
+        Row(
+            Modifier.align(Alignment.CenterHorizontally).width(200.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("STANDUP", style = CalarmType.boardLabel, color = tint, modifier = Modifier.weight(1f))
+            Text("42:10", style = CalarmType.boardLabel, color = tint)
         }
     }
     BoardSectionLabel("Accent")
@@ -324,42 +382,96 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Appearance")
     val modes = CalarmAppearance.entries
     FlapPicker(modes.map { it.title.uppercase() }, modes.indexOf(state.appearance), { viewModel.setAppearance(modes[it]) })
+    BoardSectionLabel("Countdown")
+    BoardLine("Use each calendar’s colour", detail = "Instead of the accent, on the countdown and alarm notifications") {
+        ArmSquareToggle(state.useCalendarColor, "Use each calendar’s colour", { viewModel.setUseCalendarColor(!state.useCalendarColor) })
+    }
 }
 
 @Composable
 private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit) {
     val c = LocalCalarm.current
-    if (setup.isNotEmpty()) {
+    val context = LocalContext.current
+    val now = Instant.now()
+    val zone = java.time.ZoneId.systemDefault()
+    val dndOn = AlarmRingService.isDoNotDisturbOn(context)
+    val soundNow = SoundPolicy.label(state.vibrate, state.vibrateDuringDnd, dndOn)
+    val vibratesNow = SoundPolicy.vibrates(state.vibrate, state.vibrateDuringDnd, dndOn)
+    if (setup.isNotEmpty() || state.failures.isNotEmpty()) {
         BoardSectionLabel("Now")
         setup.forEach { step ->
             LogLine("NOW", "FAIL", c.destructive, step.title) {
                 Text(step.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFix(step) })
             }
         }
+        state.failures.forEach { failure ->
+            LogLine("NOW", "FAIL", c.destructive, failure) {
+                Text("Retry", style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { viewModel.refresh() })
+            }
+        }
     }
     BoardSectionLabel("Armed")
-    val now = Instant.now()
     val armed = state.events.flatMap { e -> e.scheduledAlarms(now).map { e to it } }.sortedBy { it.second.fireTime }
     if (armed.isEmpty()) {
         Text("No alarms armed.", style = CalarmType.boardDetail, color = c.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
     } else {
-        armed.forEach { (event, alarm) -> LogLine(alarm.fireTime.shortTimeText(), if (state.vibrate) "VIB" else "RING", c.accent, event.title) }
+        armed.forEach { (event, alarm) -> LogLine(alarm.fireTime.shortTimeText(), if (vibratesNow) "VIB" else "RING", c.accent, event.title) }
     }
-    Footnote("Sound now: ${if (state.vibrate) "vibrate" else "ring"}.", Modifier.padding(top = 0.dp))
+    Footnote("Sound now: $soundNow. Each alarm decides when it rings.", Modifier.padding(top = 0.dp))
+    if (state.missed.isNotEmpty()) {
+        BoardSectionLabel("Missed · 24h")
+        state.missed.forEach { LogLine(it.fireTime.shortTimeText(), "MISSED", c.destructive, it.title) }
+    }
+    val days = com.calarmapp.calarm.core.ActivityLog.days(state.log, now, zone)
+    if (days.isEmpty()) {
+        BoardSectionLabel("Today")
+        Text("Nothing logged yet. Entries appear as CALarm syncs, schedules and rings.", style = CalarmType.boardDetail, color = c.textSecondary)
+    } else {
+        days.forEach { day ->
+            BoardSectionLabel(day.title)
+            day.entries.forEach { entry ->
+                val color = when (entry.kind) {
+                    com.calarmapp.calarm.core.ActivityLog.Kind.FAIL -> c.destructive
+                    com.calarmapp.calarm.core.ActivityLog.Kind.SYNC, com.calarmapp.calarm.core.ActivityLog.Kind.FOCUS -> c.textSecondary
+                    else -> c.accent
+                }
+                LogLine(entry.time.shortTimeText(), entry.kind.label, color, entry.text)
+            }
+        }
+    }
     Spacer(Modifier.height(20.dp))
     BoardButton("Test alarm · ${AlarmScheduler.TEST_RING_SECONDS}s", viewModel::testAlarm, icon = R.drawable.ic_play)
+    val checks = listOf(
+        "calendar access" to if (SetupStep.CALENDAR in setup) "Off" else "Allowed",
+        "alarm access" to if (SetupStep.EXACT_ALARMS in setup) "Off" else "Allowed",
+        "notifications" to if (SetupStep.NOTIFICATIONS in setup) "Off" else "Allowed",
+        "full screen" to if (SetupStep.FULL_SCREEN in setup) "Off" else "Allowed",
+        "do not disturb" to if (dndOn) "On" else "Off",
+        "missed alarms" to if (state.missed.isEmpty()) "None · 24h" else "${state.missed.size} · 24h",
+        "armed" to "${state.scheduledCount}",
+        "last sync" to (state.lastSync?.shortTimeText() ?: "—"),
+        "events loaded" to "${state.events.size} · ${state.calendars.count { it.id !in state.disabledCalendars }}/${state.calendars.size} cals",
+    )
+    Spacer(Modifier.height(12.dp))
+    BoardButton("Share log", {
+        val header = listOf(
+            "CALarm ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE} · Android ${android.os.Build.VERSION.RELEASE}",
+            "Exported ${Instant.now()}",
+            "Sound now: $soundNow",
+        ) + checks.map { (k, v) -> "${k.replaceFirstChar(Char::uppercase)}: $v" } + "Armed:" +
+            armed.map { (event, alarm) -> "  ${alarm.fireTime}  ${if (vibratesNow) "VIB" else "RING"}  ${event.title}" }
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, "CALarm log")
+            .putExtra(android.content.Intent.EXTRA_TEXT, viewModel.shareLogText(header))
+        context.startActivity(android.content.Intent.createChooser(send, "Share log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    })
+    Footnote("Log stays on this phone and is cleared after 7 days.")
     Text(
-        listOf(
-            "calendar access ${if (SetupStep.CALENDAR in setup) "Off" else "Allowed"}",
-            "alarm access ${if (SetupStep.EXACT_ALARMS in setup) "Off" else "Allowed"}",
-            "notifications ${if (SetupStep.NOTIFICATIONS in setup) "Off" else "Allowed"}",
-            "armed ${state.scheduledCount}",
-            "last sync ${state.lastSync?.shortTimeText() ?: "—"}",
-            "events loaded ${state.events.size}",
-        ).joinToString(" · "),
+        checks.joinToString(" · ") { (k, v) -> "$k $v" },
         style = CalarmType.boardDetail,
         color = c.textSecondary.copy(alpha = c.textSecondary.alpha * 0.7f),
-        modifier = Modifier.padding(top = 16.dp),
+        modifier = Modifier.padding(top = 6.dp),
     )
 }
 

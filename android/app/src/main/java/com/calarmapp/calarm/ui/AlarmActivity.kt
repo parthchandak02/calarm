@@ -17,8 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.AlarmReceiver
+import com.calarmapp.calarm.alarm.RingInfo
 import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.DateTile
@@ -35,8 +35,9 @@ class AlarmActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        val title = intent.getStringExtra(AlarmReceiver.EXTRA_TITLE).orEmpty()
-        val start = intent.getLongExtra(AlarmReceiver.EXTRA_EVENT_START, 0L)
+        val ring = RingInfo.from(intent)
+        val title = ring.title
+        val start = ring.eventStart.toEpochMilli()
         val prefs = SharedPrefsStore.preferences(this)
         setContent {
             CalarmTheme(CalarmAccent.from(prefs.accent), CalarmAppearance.from(prefs.appearance)) {
@@ -58,11 +59,11 @@ class AlarmActivity : ComponentActivity() {
                     Spacer(Modifier.height(48.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BoardButton("Snooze", {
-                            AlarmReceiver.snooze(this@AlarmActivity, title, start)
+                            AlarmReceiver.snooze(this@AlarmActivity, ring)
                             finish()
                         }, Modifier.weight(1f))
                         BoardButton("Stop", {
-                            AlarmNotifications.dismiss(this@AlarmActivity)
+                            AlarmReceiver.stop(this@AlarmActivity, ring)
                             finish()
                         }, Modifier.weight(1f), prominent = true)
                     }

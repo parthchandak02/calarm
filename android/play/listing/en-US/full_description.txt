@@ -8,5 +8,7 @@ FEATURES
 • A countdown notification before each alarm
 • Works with the calendars already on your phone: Google, Samsung, Outlook, Exchange
 • Declined meetings stay quiet unless you arm them
+• A moved meeting keeps its alarm, and a missed alarm is named in Status with a log you can share
+• Optional: vibrate instead of ringing while Do Not Disturb is on
 • Light, dark or system appearance, with eight accent colors
 • Private by design: your calendar stays on your phone. No account, no servers, no tracking, no internet access

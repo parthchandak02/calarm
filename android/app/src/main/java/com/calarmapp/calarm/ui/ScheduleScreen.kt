@@ -50,6 +50,7 @@ import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.DateTile
@@ -86,7 +87,18 @@ fun ScheduleScreen(
 
     Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.statusBars)) {
         HeaderBar(state, viewModel, onOpenSettings)
-        setup.forEach { Banner(it) { onFix(it) } }
+        setup.forEach { Banner(it.title, it.detail, it.action) { onFix(it) } }
+        state.failures.firstOrNull()?.let { first ->
+            Banner(
+                if (state.failures.size > 1) "Couldn’t schedule ${state.failures.size} alarms" else "Couldn’t schedule an alarm",
+                first,
+                "Dismiss",
+                viewModel::dismissFailures,
+            )
+        }
+        Tip.current(state.tipsDone, SetupStep.CALENDAR !in setup, state.events.any { it.isUpcoming(now) })?.let { tip ->
+            TipCard(tip) { viewModel.markTipDone(tip) }
+        }
         if (SetupStep.CALENDAR !in setup) {
             NextAlarmBoard(nextRingEventId, now) { nextRingEventId?.let { onOpenEvent(it.eventId) } }
         }
@@ -96,13 +108,16 @@ fun ScheduleScreen(
                     title = "See your week at a glance",
                     message = "CALarm reads your calendars to ring before each meeting.",
                     action = "Allow calendar access",
-                ) { onFix(SetupStep.CALENDAR) }
+                    onAction = { onFix(SetupStep.CALENDAR) },
+                )
                 !state.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent) }
                 state.events.isEmpty() -> EmptyState(
                     title = "No upcoming events",
                     message = "Nothing scheduled in the next ${AlarmOffset.recommendedFetchDays} days.",
                     action = "Refresh",
                     onAction = viewModel::refresh,
+                    secondary = "Choose calendars in Settings",
+                    onSecondary = onOpenSettings,
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     state.events.groupBy { it.start.atZone(zone).toLocalDate() }.forEach { (day, dayEvents) ->
@@ -113,6 +128,7 @@ fun ScheduleScreen(
                                 now = now,
                                 isNext = nextRingEventId?.eventId == event.id,
                                 tooSoon = event.id in state.tooSoon,
+                                missed = event.id in state.missedIds,
                                 onToggle = { viewModel.toggleArmed(event) },
                                 onOpen = { onOpenEvent(event.id) },
                             )
@@ -138,7 +154,10 @@ private fun HeaderBar(state: ScheduleUiState, viewModel: ScheduleViewModel, onOp
     ) {
         Text("CALarm", style = CalarmType.headline, color = c.textSecondary, modifier = Modifier.weight(1f).semantics { heading() })
         Box {
-            GlassIconButton(R.drawable.ic_bell, "Turn alarms on or off", { menu = true }, enabled = upcoming.isNotEmpty())
+            GlassIconButton(R.drawable.ic_bell, "Turn alarms on or off", {
+                menu = true
+                viewModel.markTipDone(Tip.BULK_ALARMS)
+            }, enabled = upcoming.isNotEmpty())
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surfaceOpaque) {
                 DropdownMenuItem(
                     text = { Text("Turn all alarms on", style = CalarmType.boardTitle, color = c.textPrimary) },
@@ -177,16 +196,52 @@ private fun HeaderBar(state: ScheduleUiState, viewModel: ScheduleViewModel, onOp
 }
 
 @Composable
-private fun Banner(step: SetupStep, onClick: () -> Unit) {
+private fun Banner(title: String, detail: String, action: String, onClick: () -> Unit) {
     val c = LocalCalarm.current
     Column(
         Modifier.fillMaxWidth().background(c.surfaceStroke.copy(alpha = c.surfaceStroke.alpha * 0.35f)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(step.title, style = CalarmType.caption, color = c.textPrimary)
-        Text(step.detail, style = CalarmType.caption, color = c.textSecondary)
-        Text(step.action, style = CalarmType.caption, color = c.accent)
+        Text(title, style = CalarmType.caption, color = c.textPrimary)
+        Text(detail, style = CalarmType.caption, color = c.textSecondary)
+        Text(action, style = CalarmType.caption, color = c.accent)
     }
+}
+
+/** One first-run tip at a time (iOS TipKit's tips), closed with its X or by doing what it says. */
+@Composable
+fun TipCard(tip: Tip, onClose: () -> Unit) {
+    val c = LocalCalarm.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(shape)
+            .background(c.surfaceStroke.copy(alpha = c.surfaceStroke.alpha * 0.35f))
+            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_lightbulb), null, Modifier.padding(top = 2.dp).size(18.dp), tint = c.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tip.title, style = CalarmType.boardTitle, color = c.textPrimary)
+            Text(tip.message, style = CalarmType.boardDetail, color = c.textSecondary)
+        }
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClose).semantics { contentDescription = "Close tip" },
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), null, Modifier.size(14.dp), tint = c.textSecondary) }
+    }
+}
+
+@Composable
+fun EventUnavailableDialog(onDismiss: () -> Unit) {
+    val c = LocalCalarm.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surfaceOpaque,
+        title = { Text("Event unavailable", style = CalarmType.boardTitle, color = c.textPrimary) },
+        text = { Text("That event is no longer on your calendar, or its calendar is turned off.", style = CalarmType.boardDetail, color = c.textSecondary) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK", color = c.accent) } },
+    )
 }
 
 @Composable
@@ -226,11 +281,12 @@ private fun DayHeader(date: Instant, now: Instant, zone: ZoneId) {
 }
 
 @Composable
-private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoon: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoon: Boolean, missed: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
     val c = LocalCalarm.current
     val started = !event.isUpcoming(now)
-    val label = DepartureBoard.rowLabel(event, now, tooSoon)
+    val label = DepartureBoard.rowLabel(event, now, tooSoon, missed)
     val labelColor = when {
+        missed -> c.destructive
         tooSoon || event.isReminderPassed(now) -> c.warning
         event.alarmEnabled && event.nextAlarm(now) != null -> c.accent
         else -> c.textSecondary
@@ -244,7 +300,7 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
                     .heightIn(min = 44.dp)
                     .clickable(onClick = onOpen)
                     .padding(vertical = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, $label" },
+                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -259,7 +315,7 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
 }
 
 @Composable
-private fun EmptyState(title: String, message: String, action: String, onAction: () -> Unit) {
+private fun EmptyState(title: String, message: String, action: String, onAction: () -> Unit, secondary: String? = null, onSecondary: () -> Unit = {}) {
     val c = LocalCalarm.current
     Column(
         Modifier.fillMaxSize().padding(32.dp),
@@ -270,6 +326,9 @@ private fun EmptyState(title: String, message: String, action: String, onAction:
         Text(message, style = CalarmType.subheadline, color = c.textSecondary)
         Spacer(Modifier.height(8.dp))
         BoardButton(action, onAction, prominent = true)
+        if (secondary != null) {
+            Text(secondary, style = CalarmType.subheadline, color = c.accent, modifier = Modifier.clickable(onClick = onSecondary).padding(vertical = 10.dp))
+        }
     }
 }
 

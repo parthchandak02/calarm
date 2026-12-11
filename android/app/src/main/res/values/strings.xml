@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">CALarm</string>
+    <string name="shortcut_schedule_short">Schedule</string>
+    <string name="shortcut_schedule_long">Today\'s schedule</string>
 </resources>

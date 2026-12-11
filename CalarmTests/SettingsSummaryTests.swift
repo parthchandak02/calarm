@@ -21,6 +21,7 @@ final class SettingsSummaryTests: XCTestCase {
 
     func testLeadTiles() {
         XCTAssertEqual(SettingsSummary.leadTile(.always), "ALL")
+        XCTAssertEqual(SettingsSummary.leadTile(.off), "OFF")
         XCTAssertEqual(SettingsSummary.leadTile(.ten), "10")
         XCTAssertEqual(SettingsSummary.leadTile(.two), "2")
     }

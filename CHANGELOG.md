@@ -19,6 +19,23 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Android reaches feature parity with the iPhone (for the version after 1.0.0).** Audited
+  every iPhone feature on 2026-12-11 and ported the missing ones: a moved or re-created meeting
+  keeps its alarm (`EventContinuity`, with the last sync's occurrences stored); a ring that never
+  fired or rang out unanswered reads `missed` on its row and in Status (`AlarmJournal`); Settings →
+  Status shows an activity log by day with *Share log*, missed alarms and scheduling failures, and
+  a failure banner shows on the schedule; changing the default alarm offers *Change N events* /
+  *Only new events*; Alarms → Do Not Disturb → VIBRATE (Android has no Focus filter for other
+  apps, so this follows Do Not Disturb and Modes as a whole); Look → *Use each calendar's
+  colour* tints the countdown and alarm notifications, with a preview; tapping the countdown
+  notification or the status bar's next alarm opens the event, with *Event unavailable* when it
+  is gone; first-run tips and *Show tips again* (skipped for returning users); a "Today's
+  schedule" launcher shortcut; Calendars → *Add a calendar account*; the empty list links to
+  calendar choice; the test alarm says whether it was set. New tests: `EventContinuityTest`,
+  `AlarmJournalTest`, `ActivityLogTest`, `DefaultAlarmChangeTest`, `TipsAndSoundTest`.
+- **iPhone: Island → OFF.** Android's countdown setting had OFF and the iPhone's did not. OFF
+  hands every alarm to AlarmKit alert-only, the shape later alarms in a sequence already use.
+  The test alarm still shows its card, so Alarm timing can measure it.
 - **iOS: tests for everything that decides whether a meeting rings.** The audit of
   2026-12-10 found AlarmKit scheduling, the schedule edits, sync failures, sign-in, Stop and
   Snooze and the widget untested, and `scripts/test-logic.sh` running only 3 of 28 test files.

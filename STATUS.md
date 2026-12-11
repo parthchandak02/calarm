@@ -32,7 +32,13 @@ clean of errors. Reads every calendar the phone syncs through `CalendarContract`
 `AlarmManager.setAlarmClock`, rings with a full-screen insistent notification. **On device (Galaxy S10e,
 Android 12, 2026-12-06):** rang on time over the lock screen, with sound in silent mode, Stop
 worked, countdown card showed. Not yet checked: Snooze, unlocked, Do Not Disturb, after reboot.
-No Play listing. See [android/README.md](android/README.md).
+Play 1.0.0 in review (2026-12-11). **Parity with the iPhone (2026-12-11, branch
+`claude/project-thread-j9ceg7`, for the version after 1.0.0):** every iPhone feature now has an
+Android counterpart or a recorded platform reason (RESEARCH.md § Android vs iPhone parity).
+Built and unit-tested on the Mac mini; **not yet checked on a phone**: moved meeting keeps its
+alarm, a missed ring reads `missed`, Status log and Share log, DND → VIBRATE, calendar-colour
+tint, tapping the countdown opens the event, first-run tips on a fresh install.
+See [android/README.md](android/README.md).
 
 The app is installable from TestFlight and works off EventKit alone. Everything in
 [The plan](#the-plan) below is about making it *trustworthy*, not about making it work.

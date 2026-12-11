@@ -6,8 +6,10 @@
 import Foundation
 
 /// How long before an alarm rings its Live Activity appears. `always` is the original
-/// behaviour: the next alarm counts down from the moment it is scheduled.
+/// behaviour: the next alarm counts down from the moment it is scheduled. `off` rings with no
+/// countdown card at all, the same choice Android's countdown setting offers.
 nonisolated enum LiveActivityLead: Int, CaseIterable, Codable {
+    case off = -1
     case always = 0
     case ten = 10
     case five = 5
@@ -16,11 +18,18 @@ nonisolated enum LiveActivityLead: Int, CaseIterable, Codable {
     static let defaultLead: LiveActivityLead = .five
 
     var seconds: TimeInterval? {
-        self == .always ? nil : TimeInterval(rawValue * 60)
+        switch self {
+        case .off, .always: nil
+        default: TimeInterval(rawValue * 60)
+        }
     }
 
     var title: String {
-        self == .always ? "Always" : "\(rawValue) minutes before"
+        switch self {
+        case .off: "Off"
+        case .always: "Always"
+        default: "\(rawValue) minutes before"
+        }
     }
 }
 
@@ -52,6 +61,9 @@ nonisolated enum LiveActivityWindow {
         now: Date,
         margin: TimeInterval = margin
     ) -> [LiveActivityPlan] {
+        if lead == .off {
+            return fireDates.map { _ in .alertOnly }
+        }
         guard let leadSeconds = lead.seconds else {
             return fireDates.enumerated().map { index, fireDate in
                 index == 0 ? .countdownNow(preAlert: fireDate.timeIntervalSince(now)) : .alertOnly
