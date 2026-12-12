@@ -419,6 +419,10 @@ because the platform differs (evidence: Android API reference reading, not devic
   is **gated** (accept the Gemma licence, signed in), so an app cannot fetch it anonymously; the
   file has to be re-hosted. *Verified (model card).*
   [Model card](https://huggingface.co/litert-community/Gemma3-1B-IT)
+  **What the app ships instead (2026-12-12):** CALarm's own fine-tune, converted from the
+  ungated `unsloth/gemma-3-1b-it` copy (same byte size and tokenizer as Google's), int4, 576 MB,
+  re-hosted with the Gemma terms on the repo's prerelease `model-gemma3-1b-calarm-v1`. GitHub
+  release downloads support HTTP range requests, which the resumable download relies on.
 
 ## App Store Connect API (observed 2026-09-26)
 
