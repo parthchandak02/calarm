@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
@@ -77,6 +78,8 @@ fun ScheduleScreen(
     onOpenEvent: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onFix: (SetupStep) -> Unit,
+    health: List<RingHealth.Warning> = emptyList(),
+    onFixHealth: (RingHealth.Fix) -> Unit = {},
 ) {
     val c = LocalCalarm.current
     val zone = ZoneId.systemDefault()
@@ -88,6 +91,10 @@ fun ScheduleScreen(
     Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.statusBars)) {
         HeaderBar(state, viewModel, onOpenSettings)
         setup.forEach { Banner(it.title, it.detail, it.action) { onFix(it) } }
+        health.filter { it.severity == RingHealth.Severity.CRITICAL }.forEach { warning ->
+            val fix = warning.fix
+            Banner(warning.title, warning.detail, fix?.action ?: "") { fix?.let(onFixHealth) }
+        }
         state.failures.firstOrNull()?.let { first ->
             Banner(
                 if (state.failures.size > 1) "Couldn’t schedule ${state.failures.size} alarms" else "Couldn’t schedule an alarm",

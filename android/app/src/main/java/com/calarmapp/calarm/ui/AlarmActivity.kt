@@ -38,7 +38,7 @@ class AlarmActivity : ComponentActivity() {
         val ring = RingInfo.from(intent)
         val title = ring.title
         val start = ring.eventStart.toEpochMilli()
-        val prefs = SharedPrefsStore.preferences(this)
+        val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         setContent {
             CalarmTheme(CalarmAccent.from(prefs.accent), CalarmAppearance.from(prefs.appearance)) {
                 val c = LocalCalarm.current
