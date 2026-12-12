@@ -696,6 +696,16 @@ iOS 26, because the mechanism did not. **CONFIRMED** via App Store metadata.
 | **Fantastical** | — | 4.1.11, 2026-03 | "Urgent Alarms" on AlarmKit. The most important datapoint here |
 | **OnTimer** | 18.0 | 2025 | OAuth + server-held APNs tokens. Already shipping our architecture |
 | **CalendarWake** | — | — | Asks users to add a **widget** so timeline refreshes act as a background-execution proxy (INFERRED) |
+| **Go Time** | — | 2026 | Pause for 1 hr / until tomorrow / until Monday; rules for accepted meetings, set hours, keyword mute; Watch complication |
+| **Muster** | — | 2026 | Each morning flags events that look like they need alarms; arm one or all |
+| **Auto Alarm: Accepted Meetings** | — | 2026 | RSVP rules, back-to-back warning, wrap-up alert before the end; fixed "an hour off around DST" |
+
+**2026-12-12 scout (CONFIRMED from listings and version histories):** 7 of 13 iOS apps arm by
+rules (keyword, RSVP, calendar); Beacon notifies when sync changes an alarm (1.0.4, 1.1.4);
+Calendar Alarms (UK) 2.7 fixed ringing at the old time after a time-zone change. Android
+equivalents (Business Calendar 2, Alarmy, Google Clock) all document battery optimisation as
+the main cause of missed alarms, and Google Clock warns on volume, DND and Battery Saver. Most
+iOS apps have under 35 ratings, so version histories are better evidence than reviews.
 
 **There is already an App Store app called `Calarm`** — squishLogic LLC, id509840570,
 shipping since ~2012, minOS 18.0. Pre-AlarmKit; a review states its limitation plainly:

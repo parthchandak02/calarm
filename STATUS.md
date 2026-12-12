@@ -196,12 +196,23 @@ features or redesign until Gate 1 has data.
 - **Done (unreleased):** four missed-meeting bugs, see CHANGELOG *Unreleased — 2026-09-27*.
 - **Next:** ship, then collapse *Waiting on the owner* into one 15-minute checklist that
   doubles as the Gate 1 overnight run; pull the journal. Then a "synced N min ago" line on home.
-- **Rejected, with reasons:** Foundation Models for scheduling (a wrong "skip" is a missed
-  meeting; rules beat it; see RESEARCH § Apple Intelligence), a database (no bug traced to
+- **Rejected, with reasons:** Foundation Models deciding to *skip* an alarm (a wrong "skip" is a
+  missed meeting; see RESEARCH § Apple Intelligence; the add-only use below is allowed), a database (no bug traced to
   UserDefaults), a global auto-arm default (work busy blocks would all ring; alarm fatigue),
   more screens, travel-time alarms, Control Center control, join-meeting button.
-- **Later, if Gate 1 passes:** per-calendar opt-in arm rules (excluding busy-only), Siri
-  `ClockIntent` wiring, board-style pass on event detail and Settings de-duplication.
+- **Feature scout (2026-12-12):** 25 apps and repos; ranked shortlist at
+  https://claude.ai/artifact/VZZfVt8JWXRsdqXuyRW62J, re-checked weekly by a scheduled scout.
+  Built from it (branch `claude/project-thread-c8p08v`): pause until a date, alarm-moved notice,
+  Android ring hardening and Direct Boot re-arm, dead-code cuts. **Not yet checked on a phone.**
+- **Next (owner said yes, 2026-12-12): smart arming.** Opt-in, **add-only**: rules (keyword,
+  accepted only, per calendar) plus the on-device model (iOS Foundation Models; Android Gemini
+  Nano via ML Kit GenAI where supported, rules elsewhere) may *arm* events; nothing they do can
+  disarm one, so a wrong answer can only cost an extra ring, never a missed meeting. Each
+  auto-armed row says why.
+- **Later:** re-ring an unanswered alarm, arm a whole series, next-alarm widget, custom sounds
+  (see the scout page), Siri `ClockIntent` wiring, board-style pass on event detail and Settings
+  de-duplication. Owner decisions pending: delete `apps-script/` + `backend/`, pre-1.0 storage
+  migrations, the vibrate-fallback cleanup.
 
 ---
 

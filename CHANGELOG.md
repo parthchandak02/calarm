@@ -19,6 +19,42 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Pause all alarms until a date (iOS and Android).** Settings → Alarms → *Resume on* a date,
+  then *Pause alarms*. Rings before that day are held back; rings from that day on stay
+  scheduled, so the pause ends by itself even if CALarm is never opened. Per-event arming is
+  untouched. The home board reads ALARMS PAUSED with the resume date. Key
+  `calarm.alarm.pausedUntil` on both (`AlarmPause`). From the 2026-12-12 feature scout (Go
+  Time, Calerto, Today Planned have it).
+- **A quiet notice when a calendar change moves or removes an armed alarm (iOS and Android).**
+  Each sync compares its rings with the last sync's (`AlarmChangeSummary`); a move of a minute
+  or more, or a ring that will no longer happen, posts one silent notification and always goes
+  to Settings → Status. Changes the user made in the app are not reported. Settings → Alarms →
+  *Tell me when an alarm moves* (default ON, key `calarm.alarm.notifyAlarmChanges`). iOS asks for
+  provisional notification permission only when there is a first change to report, so there
+  is no new launch prompt. From Beacon 1.0.4/1.1.4.
+- **Android: a ring can no longer fail silently.** If the alarm sound will not load, CALarm
+  tries the default alarm and ringtone, then plays a generated beep (`AlarmTone`), and logs it.
+  It takes transient audio focus while ringing, and rings quietly (with vibration) when the
+  phone is already on a call. Pattern from AOSP DeskClock's `AsyncRingtonePlayer`.
+- **Android: Status warns what could keep an alarm from being heard** (`RingHealth`): alarm
+  volume off or low, vibrate-instead on, and battery optimisation, with a button for the
+  system request and steps for Samsung and Xiaomi. Red warnings also show on the schedule.
+- **Android: alarms re-arm after a reboot before the phone is unlocked** (Direct Boot,
+  `LockedBootReceiver` + `BootPlan` in device-protected storage). Before, an overnight reboot
+  meant no ring until the phone was unlocked (Fossify Clock #17). Before unlock the ring uses
+  safe defaults: sound on, 5-minute snooze, no journal writes.
+
+### Removed
+
+- About 650 lines of dead code and stale release docs: unused App Intents (`OpenAlarmApp`,
+  `PauseAlarmIntent`, `ResumeAlarmIntent`), `AlarmScheduler` forwarders and unused members,
+  unused Android helpers (`InMemoryStore` moved to tests), the fastlane lanes that bypassed
+  `ship.sh` (`build_release`, `release`, `precheck_metadata`, `bump_build`),
+  `APP_STORE_CHECKLIST.md`, `scripts/capture-screenshots.sh`, unused `deploy-lib.sh` functions,
+  `docs/app-store/PRIVACY_POLICY_OUTLINE.md`. The `herdr-remote-build` skill now teaches `hc`.
+
+### Added (Android parity)
+
 - **Android reaches feature parity with the iPhone (for the version after 1.0.0).** Audited
   every iPhone feature on 2026-12-11 and ported the missing ones: a moved or re-created meeting
   keeps its alarm (`EventContinuity`, with the last sync's occurrences stored); a ring that never

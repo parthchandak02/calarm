@@ -4,6 +4,8 @@ FEATURES
 • Your upcoming week, grouped by day
 • One or more alarms per event, from 1 minute to 1 day before
 • A default alarm time and snooze length you choose
+• Pause all alarms until a date, for a holiday; they come back by themselves
+• A quiet notice when a calendar change moves or removes an alarm you armed
 • Live countdowns on the Lock Screen and in the Dynamic Island
 • Works with the calendars already on your iPhone
 • Optional: connect Google Calendar or Outlook directly
