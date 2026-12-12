@@ -49,6 +49,7 @@ struct SettingsAlarmsPage: View {
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
 
+                smartArmingSection
                 pauseSection
                 BoardSectionLabel(title: "Tell me when an alarm moves")
                 FlapPicker(
@@ -145,6 +146,32 @@ struct SettingsAlarmsPage: View {
         } message: { offer in
             Text("\(offer.eventCount) armed event\(offer.eventCount == 1 ? " has" : "s have") a different alarm. Set \(offer.eventCount == 1 ? "it" : "all") to \(offer.offset.title)?")
         }
+    }
+
+    /// Offered only where Apple Intelligence can run; elsewhere it says why not.
+    @ViewBuilder
+    private var smartArmingSection: some View {
+        BoardSectionLabel(title: "Smart arming · experimental")
+        if store.smartArmingAvailability.isAvailable {
+            FlapPicker(
+                options: [false, true],
+                selection: store.smartArmingEnabled,
+                columns: 2,
+                tileLabel: { $0 ? "ON" : "OFF" },
+                accessibilityLabel: { $0 ? "Smart arming on" : "Smart arming off" },
+                onSelect: store.setSmartArmingEnabled
+            )
+            .accessibilityIdentifier("settings.alarms.smartArming")
+        }
+
+        Text(store.smartArmingAvailability.isAvailable
+            ? "The on-device model arms upcoming meetings it thinks you shouldn’t miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. \(store.smartArmingAvailability.note)"
+            : store.smartArmingAvailability.note)
+            .font(CalarmFont.boardDetail)
+            .foregroundStyle(theme.textSecondary)
+            .padding(.top, 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .onAppear { store.refreshSmartArmingAvailability() }
     }
 
     /// The day alarms resume: the pause ends at local midnight starting it.

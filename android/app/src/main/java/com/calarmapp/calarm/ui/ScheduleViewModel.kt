@@ -13,12 +13,23 @@ import com.calarmapp.calarm.core.DefaultAlarmChange
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArming
+import com.calarmapp.calarm.core.SmartArmingCandidate
+import com.calarmapp.calarm.core.SmartArmingInput
+import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.ModelDownloadSnapshot
+import com.calarmapp.calarm.core.SmartArmingModelSource
+import com.calarmapp.calarm.core.SmartArmingModelState
+import com.calarmapp.calarm.data.GemmaModel
+import com.calarmapp.calarm.data.ModelDownloadWorker
+import com.calarmapp.calarm.data.SmartArmingModelFiles
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.data.ScheduleRepository
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +66,10 @@ data class ScheduleUiState(
     val lastSync: Instant? = null,
     val loading: Boolean = false,
     val loaded: Boolean = false,
+    val smartArming: Boolean = false,
+    /** Settings offers smart arming only on phones with the RAM to run the model. */
+    val smartArmingOffered: Boolean = false,
+    val smartArmingModel: SmartArmingModelState = SmartArmingModelState.Absent,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
@@ -125,21 +140,165 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 lastSync = now,
                 loading = false,
                 loaded = true,
+                smartArming = prefs.smartArmingEnabled,
+                smartArmingOffered = previous.smartArmingOffered,
+                smartArmingModel = previous.smartArmingModel,
             )
+            runSmartArming()
         }
+    }
+
+    private val modelFiles = SmartArmingModelFiles(app)
+    private var smartArmingJob: Job? = null
+    private var lastDownload: ModelDownloadSnapshot? = null
+
+    init {
+        _state.value = _state.value.copy(
+            smartArmingOffered = ModelDownload.offered(SmartArmingModelFiles.totalRam(app)),
+            smartArmingModel = modelState(null),
+        )
+        viewModelScope.launch {
+            ModelDownloadWorker.observe(app).collect { snapshot ->
+                val finishedNow = snapshot?.state == "SUCCEEDED" && lastDownload?.state != "SUCCEEDED"
+                lastDownload = snapshot
+                val state = withContext(Dispatchers.IO) { modelState(snapshot) }
+                _state.value = _state.value.copy(smartArmingModel = state)
+                if (finishedNow && state == SmartArmingModelState.Ready) runSmartArming()
+            }
+        }
+    }
+
+    /** Reads the disk: whether the file is there, and how much of a paused download is. */
+    private fun modelState(snapshot: ModelDownloadSnapshot?): SmartArmingModelState {
+        val withPartial = snapshot?.let { if (it.state == "RUNNING") it else it.copy(bytes = modelFiles.partial.length()) }
+        return ModelDownload.state(modelFiles.isReady(), ModelDownload.isValidSha256(SmartArmingModelSource.SHA256), withPartial)
+    }
+
+    /** Called when Settings opens, in case the file changed while the app was away. */
+    fun checkSmartArming() {
+        viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) { modelState(lastDownload) }
+            _state.value = _state.value.copy(smartArmingModel = state)
+        }
+    }
+
+    /** On starts the one-time model download if it is not on the phone; off removes every alarm the model added. */
+    fun setSmartArming(on: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                prefs.smartArmingEnabled = on
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, if (on) "on" else "off")
+            }
+            _state.value = _state.value.copy(smartArming = on)
+            if (!on) {
+                smartArmingJob?.cancel()
+                smartArmingJob = null
+            } else if (!modelFiles.isReady()) {
+                downloadSmartArmingModel()
+            }
+            reload(reportAlarmChanges = false)
+        }
+    }
+
+    fun downloadSmartArmingModel() {
+        if (ModelDownload.isValidSha256(SmartArmingModelSource.SHA256)) ModelDownloadWorker.start(getApplication())
+    }
+
+    /** Frees the space. Alarms the model already added stay until smart arming is turned off. */
+    fun deleteSmartArmingModel() {
+        smartArmingJob?.cancel()
+        ModelDownloadWorker.cancel(getApplication())
+        viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) {
+                modelFiles.delete()
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "model deleted")
+                modelState(null)
+            }
+            _state.value = _state.value.copy(smartArmingModel = state)
+        }
+    }
+
+    /**
+     * Asks Gemma about each untouched, unarmed upcoming event, from the view model only, so it
+     * runs while CALarm is on screen and never from a background sync. The engine is loaded for
+     * the run and closed after it, freeing about 1 GB. One run at a time; what it does not
+     * reach, the next refresh does. The model can only add alarms (see [SmartArming]).
+     */
+    private fun runSmartArming() {
+        if (!prefs.smartArmingEnabled || !_state.value.smartArmingOffered || smartArmingJob?.isActive == true) return
+        smartArmingJob = viewModelScope.launch {
+            if (!modelFiles.isReady()) return@launch
+            val now = Instant.now()
+            val events = _state.value.events
+            val (pending, examples) = withContext(Dispatchers.IO) {
+                val stored = prefs.smartArmingDecisions
+                val candidates = events.map { event ->
+                    SmartArmingCandidate(
+                        input = SmartArmingInput(
+                            occurrenceId = event.id,
+                            title = event.title,
+                            calendarTitle = event.calendarTitle,
+                            start = event.start,
+                            durationMinutes = java.time.Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
+                            facts = event.facts,
+                            isBusyOnly = event.isBusyOnly,
+                        ),
+                        hasUserChoice = prefs.hasOverride(event.id),
+                        isDeclined = event.isDeclined,
+                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined),
+                    )
+                }
+                SmartArming.eligible(candidates, now).filter {
+                    SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it))
+                } to prefs.smartArmingExamples
+            }
+            if (pending.isEmpty()) return@launch
+            // All ten examples, as on iOS: with them a prompt is a few hundred tokens of Gemma's 2,048,
+            // and exampleCount's 1,500-token reserve was sized for a 4,000-token window.
+            val usable = examples.takeLast(SmartArming.EXAMPLE_LIMIT)
+            val gemma = GemmaModel.open(modelFiles.model, modelFiles.cacheDir) ?: return@launch
+            val fresh = gemma.use { SmartArming.run(pending, usable, it) }
+            val armed = withContext(Dispatchers.IO) {
+                if (!prefs.smartArmingEnabled) return@withContext 0
+                val keep = _state.value.events.map { it.id }.toSet()
+                val before = _state.value.events.filter { it.alarmEnabled }.map { it.id }.toSet()
+                val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh, keep)
+                prefs.smartArmingDecisions = decisions
+                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined).isNotEmpty() }
+                added.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "armed ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
+                added.size
+            }
+            if (armed > 0) reload(reportAlarmChanges = false)
+        }
+    }
+
+    private fun recordSmartArmingChoice(event: ScheduleEvent, armed: Boolean) {
+        if (!event.isBusyOnly) prefs.recordSmartArmingChoice(event.title, armed)
+    }
+
+    override fun onCleared() {
+        smartArmingJob?.cancel()
     }
 
     fun toggleArmed(event: ScheduleEvent) {
         if (!event.alarmEnabled) markTipDone(Tip.ARM_ALARM)
-        change { prefs.toggleArmed(event.id, event.isDeclined) }
+        change {
+            prefs.toggleArmed(event.id, event.isDeclined)
+            recordSmartArmingChoice(event, !event.alarmEnabled)
+        }
     }
 
     fun addOffset(event: ScheduleEvent, offset: AlarmOffset) = change {
         prefs.setAlarmOffsets(event.alarmOffsets + offset, event.id)
         if (event.isDeclined) prefs.markArmedByHandWhileDeclined(event.id)
+        recordSmartArmingChoice(event, true)
     }
 
-    fun removeOffset(event: ScheduleEvent, offset: AlarmOffset) = change { prefs.setAlarmOffsets(event.alarmOffsets - offset, event.id) }
+    fun removeOffset(event: ScheduleEvent, offset: AlarmOffset) = change {
+        prefs.setAlarmOffsets(event.alarmOffsets - offset, event.id)
+        recordSmartArmingChoice(event, (event.alarmOffsets - offset).isNotEmpty())
+    }
 
     /** The bell menu. Turning all on with "No alarm" as default uses 10 minutes, as iOS asks. */
     fun setAllArmed(on: Boolean) = change {

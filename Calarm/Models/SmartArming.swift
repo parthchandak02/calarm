@@ -1,0 +1,321 @@
+//
+//  SmartArming.swift
+//  Calarm
+//
+//  Settings → Alarms → Smart arming: the on-device language model picks upcoming meetings
+//  worth an alarm. It can only add one. An event the user armed or disarmed by hand keeps
+//  that choice, declined meetings stay silent, and a model that is missing, refuses, fails
+//  or times out changes nothing. A wrong answer costs at most an extra ring, never a
+//  missed meeting (STATUS.md, Direction: a model deciding to skip an alarm was rejected).
+//
+//  Everything here is pure; the model sits behind `SmartArmingClassifier`.
+//
+
+import Foundation
+
+/// What the calendar says about the user's part in an event, beyond its title and time.
+/// Every field is optional: a source that cannot say leaves it out of the prompt.
+nonisolated struct MeetingFacts: Equatable, Sendable {
+    var attendeeCount: Int?
+    var isOrganizer: Bool?
+    /// The user's own answer, in words: `accepted`, `maybe` or `not answered`.
+    var response: String?
+    var isRecurring: Bool?
+    var showsAsFree: Bool?
+}
+
+/// The only event data the model sees.
+nonisolated struct SmartArmingInput: Equatable, Sendable {
+    let occurrenceID: String
+    let title: String
+    let calendarTitle: String
+    let startDate: Date
+    let durationMinutes: Int
+    let facts: MeetingFacts
+    let isBusyOnly: Bool
+}
+
+/// One event the store could hand to the model, with what decides whether it may.
+nonisolated struct SmartArmingCandidate: Equatable, Sendable {
+    let input: SmartArmingInput
+    /// The user armed, disarmed, paused or re-timed it by hand.
+    let hasUserChoice: Bool
+    let isDeclined: Bool
+    /// It already rings without the model (the default alarm, say).
+    let isArmedWithoutModel: Bool
+}
+
+nonisolated struct SmartArmingDecision: Codable, Equatable, Sendable {
+    let arm: Bool
+    let reason: String
+    /// `SmartArming.inputKey` of the event the model saw. A skip is asked again once it changes.
+    let inputKey: String
+}
+
+/// A choice the user made by hand, shown to the model so it follows their habits.
+nonisolated struct SmartArmingExample: Codable, Equatable, Sendable {
+    let title: String
+    let armed: Bool
+}
+
+nonisolated struct SmartArmingVerdict: Equatable, Sendable {
+    let arm: Bool
+    let reason: String
+}
+
+/// The on-device model. Tests use a stub.
+nonisolated protocol SmartArmingClassifier: Sendable {
+    func classify(prompt: String) async throws -> SmartArmingVerdict
+}
+
+/// Whether the device's model can be used, in the words Settings shows.
+nonisolated enum SmartArmingAvailability: Equatable, Sendable {
+    case available
+    case deviceNotEligible
+    case intelligenceOff
+    case modelNotReady
+    case unavailable
+
+    var isAvailable: Bool { self == .available }
+
+    var note: String {
+        switch self {
+        case .available: "Uses Apple Intelligence on this iPhone. Nothing leaves the phone."
+        case .deviceNotEligible: "Needs an iPhone that supports Apple Intelligence."
+        case .intelligenceOff: "Turn on Apple Intelligence in iOS Settings to use this."
+        case .modelNotReady: "Apple Intelligence is still getting ready. Try again later."
+        case .unavailable: "Apple Intelligence isn’t available right now."
+        }
+    }
+}
+
+nonisolated enum SmartArming {
+    /// Only events this close are classified; a later one is picked up by a later sync.
+    static let horizon: TimeInterval = 7 * 86_400
+    /// Requests per sync, nearest event first, so a long calendar never keeps the model busy.
+    static let perRunLimit = 12
+    static let exampleLimit = 10
+    static let requestTimeout: Duration = .seconds(20)
+    static let reasonLimit = 48
+    static let titleLimit = 80
+
+    static let instructions = """
+        You decide whether a calendar event deserves a loud alarm so the person does not miss it. \
+        Arm meetings with other people, interviews, appointments, travel, deadlines and anything \
+        that would cost something to miss. Skip personal reminders, holds, focus blocks, events \
+        shown as free and entries that are only for information. When the person's past choices \
+        include a similar event, follow them. Give the reason in under 8 words.
+        """
+
+    // MARK: Applying decisions
+
+    /// Whether a stored decision arms this event. Only an event nothing else rings, that the
+    /// user never touched and did not decline, can be armed by the model.
+    static func applies(
+        baseOffsetsEmpty: Bool,
+        hasUserChoice: Bool,
+        isDeclined: Bool,
+        enabled: Bool,
+        decision: SmartArmingDecision?
+    ) -> Bool {
+        enabled && baseOffsetsEmpty && !hasUserChoice && !isDeclined && decision?.arm == true
+    }
+
+    static func offsets<Offset>(
+        _ base: [Offset],
+        hasUserChoice: Bool,
+        isDeclined: Bool,
+        enabled: Bool,
+        decision: SmartArmingDecision?,
+        autoOffset: Offset
+    ) -> [Offset] {
+        applies(
+            baseOffsetsEmpty: base.isEmpty,
+            hasUserChoice: hasUserChoice,
+            isDeclined: isDeclined,
+            enabled: enabled,
+            decision: decision
+        ) ? [autoOffset] : base
+    }
+
+    // MARK: Choosing what to ask
+
+    /// Upcoming, in the horizon, untouched by the user, not declined and not already ringing.
+    /// Nearest first.
+    static func eligible(_ candidates: [SmartArmingCandidate], now: Date, horizon: TimeInterval = SmartArming.horizon) -> [SmartArmingInput] {
+        candidates
+            .filter { candidate in
+                let start = candidate.input.startDate
+                return start > now.addingTimeInterval(60)
+                    && start <= now.addingTimeInterval(horizon)
+                    && !candidate.hasUserChoice
+                    && !candidate.isDeclined
+                    && !candidate.isArmedWithoutModel
+            }
+            .map(\.input)
+            .sorted { $0.startDate < $1.startDate }
+    }
+
+    /// An arm is final until the user overrides it, so the model can never take one back.
+    /// A skip is asked again once the event changes.
+    static func needsClassification(_ decision: SmartArmingDecision?, inputKey: String) -> Bool {
+        guard let decision else { return true }
+        if decision.arm { return false }
+        return decision.inputKey != inputKey
+    }
+
+    /// New answers over stored ones, except that a stored arm is never replaced.
+    static func merged(
+        _ stored: [String: SmartArmingDecision],
+        with fresh: [String: SmartArmingDecision],
+        keeping ids: Set<String>
+    ) -> [String: SmartArmingDecision] {
+        var result = stored.filter { ids.contains($0.key) }
+        for (id, decision) in fresh where ids.contains(id) {
+            if result[id]?.arm == true { continue }
+            result[id] = decision
+        }
+        return result
+    }
+
+    /// FNV-1a over every field the prompt uses, stable across launches (`Hasher` is not).
+    static func inputKey(_ input: SmartArmingInput) -> String {
+        let facts = input.facts
+        let canonical = [
+            input.title,
+            input.calendarTitle,
+            String(Int(input.startDate.timeIntervalSince1970)),
+            String(input.durationMinutes),
+            facts.attendeeCount.map(String.init) ?? "-",
+            facts.isOrganizer.map { $0 ? "1" : "0" } ?? "-",
+            facts.response ?? "-",
+            facts.isRecurring.map { $0 ? "1" : "0" } ?? "-",
+            facts.showsAsFree.map { $0 ? "1" : "0" } ?? "-",
+            input.isBusyOnly ? "1" : "0",
+        ].joined(separator: "\u{1F}")
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in canonical.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        return String(hash, radix: 16)
+    }
+
+    // MARK: Prompt
+
+    /// Fewer examples on a small context window. The 3B model's is 4096 tokens on iOS 26.0–26.3.
+    static func exampleCount(contextSize: Int) -> Int {
+        max(0, min(exampleLimit, (contextSize - 1_500) / 150))
+    }
+
+    static func prompt(
+        for input: SmartArmingInput,
+        examples: [SmartArmingExample],
+        timeZone: TimeZone = .current
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "EEEE HH:mm"
+
+        var lines = [
+            "Event: \"\(clipped(input.title, to: titleLimit))\"",
+            "Calendar: \(clipped(input.calendarTitle, to: titleLimit))",
+            "When: \(formatter.string(from: input.startDate)), \(input.durationMinutes) min",
+        ]
+        let facts = input.facts
+        if input.isBusyOnly {
+            lines.append("Only shared as busy; the real title is hidden.")
+        }
+        if let count = facts.attendeeCount {
+            lines.append("People invited: \(count)")
+        }
+        if let organizer = facts.isOrganizer {
+            lines.append(organizer ? "The person organised it." : "Someone else organised it.")
+        }
+        if let response = facts.response {
+            lines.append("Their answer: \(response)")
+        }
+        if facts.isRecurring == true {
+            lines.append("It repeats.")
+        }
+        if facts.showsAsFree == true {
+            lines.append("Shown as free time.")
+        }
+        if !examples.isEmpty {
+            lines.append("Their past choices:")
+            lines.append(contentsOf: examples.map {
+                "- \($0.armed ? "armed" : "no alarm"): \"\(clipped($0.title, to: titleLimit))\""
+            })
+        }
+        lines.append("Should this event get an alarm?")
+        return lines.joined(separator: "\n")
+    }
+
+    /// One short line, or a plain label when the model gave nothing usable.
+    static func cleanReason(_ raw: String) -> String {
+        let oneLine = raw
+            .components(separatedBy: .newlines)
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".\"")))
+        guard !oneLine.isEmpty else { return "picked by the on-device model" }
+        return clipped(oneLine, to: reasonLimit)
+    }
+
+    // MARK: Learning from the user's choices
+
+    /// The newest choice per title, oldest first, at most `limit`.
+    static func recording(_ example: SmartArmingExample, into examples: [SmartArmingExample], limit: Int = exampleLimit) -> [SmartArmingExample] {
+        let title = example.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return examples }
+        var result = examples.filter { $0.title.caseInsensitiveCompare(title) != .orderedSame }
+        result.append(SmartArmingExample(title: title, armed: example.armed))
+        if result.count > limit {
+            result.removeFirst(result.count - limit)
+        }
+        return result
+    }
+
+    // MARK: Running
+
+    /// Asks the model about each input in turn, nearest first, up to `limit`. Any error,
+    /// refusal or timeout leaves that event without a decision, so nothing changes for it.
+    static func run(
+        _ inputs: [SmartArmingInput],
+        examples: [SmartArmingExample],
+        classifier: some SmartArmingClassifier,
+        limit: Int = perRunLimit,
+        timeout: Duration = requestTimeout
+    ) async -> [String: SmartArmingDecision] {
+        var decisions: [String: SmartArmingDecision] = [:]
+        for input in inputs.prefix(limit) {
+            if Task.isCancelled { break }
+            let text = Self.prompt(for: input, examples: examples)
+            guard let answer = await Self.answer(to: text, classifier: classifier, timeout: timeout) else { continue }
+            decisions[input.occurrenceID] = SmartArmingDecision(
+                arm: answer.arm,
+                reason: cleanReason(answer.reason),
+                inputKey: inputKey(input)
+            )
+        }
+        return decisions
+    }
+
+    private static func answer(
+        to prompt: String,
+        classifier: some SmartArmingClassifier,
+        timeout: Duration
+    ) async -> SmartArmingVerdict? {
+        let request = Task { try await classifier.classify(prompt: prompt) }
+        let timer = Task {
+            try? await Task.sleep(for: timeout)
+            request.cancel()
+        }
+        defer { timer.cancel() }
+        return try? await request.value
+    }
+
+    private static func clipped(_ text: String, to limit: Int) -> String {
+        text.count <= limit ? text : String(text.prefix(limit - 1)) + "…"
+    }
+}

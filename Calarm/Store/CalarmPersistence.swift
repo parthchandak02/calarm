@@ -57,6 +57,13 @@ enum CalarmPersistence {
         /// The rings last scheduled, as `AlarmChangeSummary.Ring`s, for the next sync to
         /// compare against.
         static let alarmChangeBaseline = "calarm.alarm.changeBaseline"
+        /// Settings → Alarms → Smart arming. The same key on Android.
+        static let smartArmingEnabled = "calarm.smartArming.enabled"
+        /// `[occurrenceID: SmartArmingDecision]`, the model's answers, apart from the user's
+        /// own choices in `eventOverrides`.
+        static let smartArmingDecisions = "calarm.smartArming.decisions"
+        /// `[SmartArmingExample]`, the user's latest hand-made choices.
+        static let smartArmingExamples = "calarm.smartArming.examples"
     }
 
     /// Standard app preferences — persisted across updates for the same bundle ID.

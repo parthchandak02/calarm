@@ -19,6 +19,14 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Android smart arming runs Gemma 3 1B instead of Gemini Nano**, so it is offered on any
+  phone with 4 GB of RAM (the Galaxy S10e included), not only AICore phones. LiteRT-LM
+  (`litertlm-android` 0.18.1) on the CPU, greedy, with the shared instructions as Gemma's
+  system turn like iOS's session instructions, a new conversation per event, and the engine
+  closed after each foreground run. The 529 MB model is not in the APK: turning the setting on
+  downloads it once on Wi-Fi with a resumable WorkManager job into app-private, unbacked-up
+  storage, checked against a SHA-256, with progress and a Delete model button in Settings.
+  Adds the app's first INTERNET permission. Download location pending (see STATUS).
 - **Pause all alarms until a date (iOS and Android).** Settings → Alarms → *Resume on* a date,
   then *Pause alarms*. Rings before that day are held back; rings from that day on stay
   scheduled, so the pause ends by itself even if CALarm is never opened. Per-event arming is

@@ -82,6 +82,9 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                     )
                 }
                 if (event.isDeclined) Text("You declined this meeting.", style = CalarmType.subheadline, color = c.textSecondary)
+                event.smartReason?.let {
+                    Text("Armed by smart arming: $it. Turn it off and it stays off.", style = CalarmType.subheadline, color = c.textSecondary)
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("ALARMS", style = CalarmType.sectionHeader, color = c.textSecondary)

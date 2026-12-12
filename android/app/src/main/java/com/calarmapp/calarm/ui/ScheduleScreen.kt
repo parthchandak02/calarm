@@ -323,12 +323,17 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
                     .heightIn(min = 44.dp)
                     .clickable(onClick = onOpen)
                     .padding(vertical = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}" },
+                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}${event.smartReason?.let { ", armed by smart arming: $it" }.orEmpty()}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(event.start.shortTimeText(), style = CalarmType.time, color = ink, maxLines = 1, modifier = Modifier.width(78.dp))
-                Text(event.title, style = CalarmType.boardTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(event.title, style = CalarmType.boardTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    event.smartReason?.let {
+                        Text("AI · $it", style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 Text(label, style = CalarmType.boardDetail, color = labelColor, maxLines = 1)
             }
             ArmSquareToggle(on = event.alarmEnabled, label = "Alarm for ${event.title}", onToggle = onToggle)

@@ -20,6 +20,7 @@ enum ActivityLog {
         case focus
         case test
         case pause
+        case smart
         case fail
 
         var label: String { rawValue.uppercased() }

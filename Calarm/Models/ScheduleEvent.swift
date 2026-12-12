@@ -21,6 +21,8 @@ struct ScheduleEvent: Identifiable, Equatable {
     var isBusyOnly: Bool = false
     /// The user declined this meeting in their calendar.
     var isDeclined: Bool = false
+    /// Attendees, organiser, RSVP and repetition, for smart arming only.
+    var facts = MeetingFacts()
 
     var alarmEnabled: Bool {
         !alarmOffsets.isEmpty

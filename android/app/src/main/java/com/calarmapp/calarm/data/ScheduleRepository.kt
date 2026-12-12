@@ -48,6 +48,8 @@ class ScheduleRepository(context: Context) {
                 calendarColor = it.calendarColor,
                 alarmOffsets = preferences.effectiveAlarmOffsets(it.occurrenceId, it.isDeclined),
                 isDeclined = it.isDeclined,
+                facts = it.facts,
+                smartReason = preferences.smartArmReason(it.occurrenceId, it.isDeclined),
             )
         }
         return SourcePolicy.hidingBusyTwins(SourcePolicy.dedupe(events))
@@ -84,6 +86,8 @@ class ScheduleRepository(context: Context) {
 
         val keep = events.map { it.id }.toSet()
         preferences.pruneOverrides { id -> id.rawValue in keep || id.start.isAfter(now) }
+        val decisions = preferences.smartArmingDecisions
+        if (decisions.keys.any { it !in keep }) preferences.smartArmingDecisions = decisions.filterKeys { it in keep }
         return Snapshot(events, plan, result.scheduled, result.failures, AlarmJournal.missed(AlarmJournal.load(store), now))
     }
 

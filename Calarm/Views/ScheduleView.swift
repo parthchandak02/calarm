@@ -284,6 +284,7 @@ struct ScheduleView: View {
                                 isNextAlarm: store.nextUpcomingAlarm?.id == event.id,
                                 hasTooSoonWarning: store.tooSoonWarnings.contains(event.id),
                                 hasMissedAlarm: missedIDs.contains(event.id),
+                                smartReason: store.smartArmReason(for: event.id),
                                 armTip: event.id == anchorID ? scheduleTips.currentTip as? ArmAlarmTip : nil,
                                 openTip: event.id == anchorID ? scheduleTips.currentTip as? OpenEventTip : nil,
                                 onOpen: { navigationPath.append(EventRoute(id: event.id)) },
@@ -407,6 +408,7 @@ private struct EventRow: View {
     let isNextAlarm: Bool
     let hasTooSoonWarning: Bool
     let hasMissedAlarm: Bool
+    var smartReason: String?
     var armTip: ArmAlarmTip?
     var openTip: OpenEventTip?
     let onOpen: () -> Void
@@ -438,11 +440,19 @@ private struct EventRow: View {
                         .minimumScaleFactor(0.8)
                         .frame(width: CalarmTheme.timeColumnWidth, alignment: .leading)
 
-                    Text(event.title)
-                        .font(CalarmFont.boardTitle)
-                        .foregroundStyle(rowColor)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.title)
+                            .font(CalarmFont.boardTitle)
+                            .foregroundStyle(rowColor)
+                            .lineLimit(1)
+                        if let smartReason {
+                            Text("AI · \(smartReason)")
+                                .font(CalarmFont.boardDetail)
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                     Text(label)
                         .font(CalarmFont.boardDetail)
@@ -453,7 +463,7 @@ private struct EventRow: View {
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : event.alarmSummary)")
+                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : event.alarmSummary)\(smartReason.map { ", armed by smart arming: \($0)" } ?? "")")
             }
             .buttonStyle(.plain)
             .popoverTip(openTip, arrowEdge: .top)
