@@ -19,20 +19,27 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
-- **Android smart arming runs Gemma 3 1B instead of Gemini Nano**, so it is offered on any
-  phone with 4 GB of RAM (the Galaxy S10e included), not only AICore phones. LiteRT-LM
-  (`litertlm-android` 0.18.1) on the CPU, greedy, with the shared instructions as Gemma's
-  system turn like iOS's session instructions, a new conversation per event, and the engine
-  closed after each foreground run. The 529 MB model is not in the APK: turning the setting on
-  downloads it once on Wi-Fi with a resumable WorkManager job into app-private, unbacked-up
-  storage, checked against a SHA-256, with progress and a Delete model button in Settings.
-  Adds the app's first INTERNET permission. Download location pending (see STATUS).
-- **Smart-arming model eval kit** (`scripts/smart-arming-eval/`). 126 synthetic events with
-  expected labels run through Apple Foundation Models (`run_apple.swift`), Gemma 3 1B via
-  Ollama (`run_gemma.py`) and the open Laya decision model (`run_laya.py`), each with the
-  apps' exact instructions and prompt; `compare.py` reports accuracy, arm recall, errors,
-  latency, pairwise agreement and kappa, and every Apple/Gemma disagreement. Runs offline on
-  the Mac mini; not run yet.
+- **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
+  default. An on-device language model reads each upcoming event you have not touched (title,
+  calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand
+  choices) and may **arm** it with the default alarm; it can never disarm anything, your own
+  choices always win, declined meetings stay silent, and any error, refusal or 20 s timeout
+  changes nothing. Auto-armed rows read "AI · reason". Runs in the foreground after a sync, at
+  most 12 events per run. Both platforms use word-for-word the same rules (a test fails if
+  they drift). iPhone: Apple Foundation Models, offered when Apple Intelligence is available.
+  Android: CALarm's fine-tune of Gemma 3 1B (int4, 576 MB) on LiteRT-LM (`litertlm-android`
+  0.18.1, CPU, greedy), offered on phones with 4 GB RAM, downloaded once on Wi-Fi from the
+  repo's `model-gemma3-1b-calarm-v1` release and checked against its SHA-256; this is the
+  Android app's first INTERNET permission, used for that download only. The owner chose an
+  LLM over keyword rules and Gemma on every Android phone over Gemini Nano (2026-12-12).
+- **Smart-arming eval kit** (`scripts/smart-arming-eval/`): 126 synthetic events with expected
+  answers, harnesses for Apple Foundation Models, Gemma (Ollama, MLX, LiteRT-LM) and the open
+  Laya decision model, and `compare.py` (accuracy, arm recall, agreement, kappa). Holdout
+  (even ids, never tuned or trained on): Apple 88% / caught 97%; stock Gemma 3 1B 70%, 71%
+  agreement with Apple (kappa 0.18); **fine-tuned Gemma 89% / caught 100%, 84% agreement
+  (kappa 0.56)**, measured on the shipped .litertlm. Fine-tune: LoRA with MLX on 3,000
+  generated events labelled by Gemma 3 4B (never by Apple's model), converted with litert-torch
+  (`finetune.sh`). Laya was ruled out for phones: int8 ONNX fell from 70% to 56%.
 
 - **Pause all alarms until a date (iOS and Android).** Settings → Alarms → *Resume on* a date,
   then *Pause alarms*. Rings before that day are held back; rings from that day on stay

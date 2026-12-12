@@ -971,6 +971,17 @@ smarter" idea returns.
   `similarityMatch` semantic-retrieval flag and `SearchReply.Content` cases `.count` and
   `.statistic`, so the *index* does arithmetic the model would get wrong.
 
+**Measured for smart arming (2026-12-12, Mac mini, `scripts/smart-arming-eval/`).** On 63
+holdout events: Apple Foundation Models 88% with the concrete shared rules (68% with vague ones:
+it skipped dentists and weddings as "personal"); stock Gemma 3 1B 70% and rings for almost
+everything; Gemma 3 270M and Qwen3 0.6B unusable (empty answers / ring everything). Fine-tuning
+Gemma 3 1B with LoRA on 3,000 synthetic events labelled by Gemma 3 4B lifted it to 89% and 84%
+agreement with Apple (kappa 0.56), surviving int4 `.litertlm` conversion. Laya (open "System
+1" decision model, ModernBERT-large, Apache 2.0) scored 70% as multiple choice but 37% as
+yes/no, and int8 ONNX dropped it to 56%: wording-sensitive and not phone-sized. TypeSafe's
+Jev is closed and cloud-only. Apple's model on macOS refused everything with error 1013 for
+~20 min under concurrent load, then recovered. INFERRED: don't run it alongside heavy jobs.
+
 **`NLEmbedding` is measurably unfit for this app.** Run against the live framework —
 English sentence embeddings, distance 0–2, lower is more similar:
 

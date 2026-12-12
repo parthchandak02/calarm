@@ -204,15 +204,15 @@ features or redesign until Gate 1 has data.
   https://claude.ai/artifact/VZZfVt8JWXRsdqXuyRW62J, re-checked weekly by a scheduled scout.
   Built from it (branch `claude/project-thread-c8p08v`): pause until a date, alarm-moved notice,
   Android ring hardening and Direct Boot re-arm, dead-code cuts. **Not yet checked on a phone.**
-- **Next (owner said yes, 2026-12-12): smart arming.** Opt-in, **add-only**: rules (keyword,
-  accepted only, per calendar) plus the on-device model (iOS Foundation Models; Android Gemma 3
-  1B on LiteRT-LM, on any phone with 4 GB RAM, model downloaded on opt-in) may *arm* events; nothing they do can
-  disarm one, so a wrong answer can only cost an extra ring, never a missed meeting. Each
-  auto-armed row says why.
-  **Android blocked on hosting (branch `wip/smart`):** the Gemma file's only copy is gated on
-  Hugging Face, so `SmartArmingModelSource` has no SHA-256 and no download starts until the
-  owner picks a public host and the file is hashed. The privacy page needs a line for the
-  app's first network use (INTERNET, for that download only).
+- **Smart arming (built 2026-12-12, experimental, off by default; not yet tried on a phone).**
+  Add-only: an on-device LLM may *arm* untouched events, never disarm; so a wrong answer costs
+  at most an extra ring. iPhone: Apple Foundation Models. Android: CALarm's fine-tuned Gemma 3 1B
+  from the repo release `model-gemma3-1b-calarm-v1` (576 MB, SHA-256 in
+  `SmartArmingModelSource`). Owner's rules: LLM only, no keyword rules; same answers on both
+  platforms (holdout agreement 84%, kappa 0.56; see `scripts/smart-arming-eval/results/report.md`).
+  To check on device: turn it on, confirm the download on Android, AI rows read "AI · …", a
+  hand disarm sticks, S10e speed (1.6 s/event on the Mac CPU). Retrain with
+  `scripts/smart-arming-eval/finetune.sh` when the shared rules change.
 - **Later:** re-ring an unanswered alarm, arm a whole series, next-alarm widget, custom sounds
   (see the scout page), Siri `ClockIntent` wiring, board-style pass on event detail and Settings
   de-duplication. Owner decisions pending: delete `apps-script/` + `backend/`, pre-1.0 storage
