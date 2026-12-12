@@ -48,6 +48,12 @@ enum CalarmPersistence {
         /// The fire date each alarm UUID last rang for, so a ring that came early is not
         /// re-armed to ring again at the same fire date.
         static let rangFireDates = "calarm.alarm.rangFireDates"
+        /// Settings → Alarms → Tell me when an alarm moves. Absent means on. Android uses
+        /// the same key.
+        static let notifyAlarmChanges = "calarm.alarm.notifyAlarmChanges"
+        /// The rings last scheduled, as `AlarmChangeSummary.Ring`s, for the next sync to
+        /// compare against.
+        static let alarmChangeBaseline = "calarm.alarm.changeBaseline"
     }
 
     /// Standard app preferences — persisted across updates for the same bundle ID.

@@ -48,6 +48,23 @@ struct SettingsAlarmsPage: View {
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
 
+                BoardSectionLabel(title: "Tell me when an alarm moves")
+                FlapPicker(
+                    options: [false, true],
+                    selection: store.notifyAlarmChanges,
+                    columns: 2,
+                    tileLabel: { $0 ? "ON" : "OFF" },
+                    accessibilityLabel: { $0 ? "Notify when a calendar change moves an alarm" : "No notification when an alarm moves" },
+                    onSelect: store.setNotifyAlarmChanges
+                )
+                .accessibilityIdentifier("settings.alarms.notifyAlarmChanges")
+
+                Text("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
+                    .font(CalarmFont.boardDetail)
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 BoardSectionLabel(title: "Snooze · min")
                 FlapPicker(
                     options: SnoozeDurationOption.allCases,

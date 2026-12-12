@@ -81,7 +81,7 @@ struct SettingsCalendarsPage: View {
                         isOn: isOn
                     ) {
                         google.setCalendarEnabled(calendar.id, enabled: !isOn)
-                        Task { await store.reload() }
+                        Task { await store.reload(reportingAlarmChanges: false) }
                     }
                 }
             }
@@ -148,7 +148,7 @@ struct SettingsCalendarsPage: View {
                         isOn: isOn
                     ) {
                         outlook.setCalendarEnabled(calendar.id, enabled: !isOn)
-                        Task { await store.reload() }
+                        Task { await store.reload(reportingAlarmChanges: false) }
                     }
                 }
             }
@@ -200,7 +200,7 @@ struct SettingsCalendarsPage: View {
                     isOn: calendar.isEnabled
                 ) {
                     store.calendarService.setCalendarEnabled(calendar.id, enabled: !calendar.isEnabled)
-                    Task { await store.reload() }
+                    Task { await store.reload(reportingAlarmChanges: false) }
                 }
             }
             if let action = eventKitBulkAction {
@@ -260,7 +260,7 @@ struct SettingsCalendarsPage: View {
     ) -> some View {
         Button(action.title) {
             apply()
-            Task { await store.reload() }
+            Task { await store.reload(reportingAlarmChanges: false) }
         }
         .foregroundStyle(theme.accent)
         .accessibilityIdentifier(identifier)
