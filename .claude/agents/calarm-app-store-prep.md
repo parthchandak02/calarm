@@ -23,7 +23,7 @@ Your job is to get the repo as close to submission-ready as possible **without**
 
 ### Phase 1: Audit (read-only)
 
-1. Read `APP_STORE_CHECKLIST.md` and mark what is already done.
+1. Read `STATUS.md` and `docs/app-store/PUBLISH_PLAYBOOK.md` to see what is already done.
 2. Inspect:
    - `Calarm/Info.plist` — usage strings, background modes, BG task IDs, Live Activity keys
    - `Calarm/PrivacyInfo.xcprivacy` — UserDefaults + collected data types
@@ -42,9 +42,9 @@ Apply minimal, accurate fixes:
 - **Info.plist**: User-facing permission strings must match actual behavior (calendar read for schedule + per-event alarms; AlarmKit for countdown alarms + Live Activities). Remove `UIBackgroundModes` and `BGTaskSchedulerPermittedIdentifiers` if no BGTask code exists.
 - **PrivacyInfo.xcprivacy**: Declare `NSPrivacyAccessedAPICategoryUserDefaults` with `CA92.1`. Declare calendar data collection if EventKit is used. Set `NSPrivacyTracking` false unless tracking exists.
 - **Release tooling**: Ensure `archive_and_upload` (in `scripts/lib/pipeline.sh`) archives with **Release** config and uploads straight to ASC (`destination: upload`, no local IPA). TestFlight ships go through `./scripts/ship.sh beta` on the signing Mac.
-- **fastlane**: Maintain lanes for `build_release`, `upload_metadata`, `precheck_metadata`. The `upload_beta` lane was removed (see `calarm-testflight-fastlane`); use App Store Connect API key env vars — never commit `.p8` keys.
+- **fastlane**: The Fastfile keeps only `bootstrap_asc`, `upload_metadata` and `screenshots`; archiving, upload and submission go through `scripts/ship.sh` (see `calarm-release-pipeline`). Use App Store Connect API key env vars — never commit `.p8` keys.
 - **Metadata drafts**: Keep `fastlane/metadata/en-US/*.txt` accurate and conservative; no unverifiable claims.
-- **Docs**: Update `APP_STORE_CHECKLIST.md` — separate **Agent-done** vs **Human-only**.
+- **Docs**: Record where things stand in `STATUS.md`; do not add a checklist file.
 
 ### Phase 3: Validate build (if Xcode available)
 
@@ -79,10 +79,9 @@ Always end with:
 
 ```bash
 bundle install
-bundle exec fastlane ios build_release   # archive + export IPA
-# TestFlight: ./scripts/ship.sh beta on the signing Mac
-bundle exec fastlane ios upload_metadata # descriptions, keywords (no binary)
-bundle exec fastlane ios precheck_metadata # catch common review issues
+./scripts/ship.sh beta                   # TestFlight, on the signing Mac
+./scripts/ship.sh metadata               # descriptions, keywords (no binary)
+./scripts/ship.sh release                # submit for review (owner types the version)
 ```
 
 Auth via env: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` or `ASC_KEY_CONTENT`.
