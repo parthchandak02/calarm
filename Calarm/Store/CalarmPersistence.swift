@@ -51,6 +51,12 @@ enum CalarmPersistence {
         /// Settings → Alarms → Pause all alarms: when the pause ends, as seconds since 1970.
         /// Android stores epoch milliseconds under the same key.
         static let pausedUntil = "calarm.alarm.pausedUntil"
+        /// Settings → Alarms → Tell me when an alarm moves. Absent means on. Android uses
+        /// the same key.
+        static let notifyAlarmChanges = "calarm.alarm.notifyAlarmChanges"
+        /// The rings last scheduled, as `AlarmChangeSummary.Ring`s, for the next sync to
+        /// compare against.
+        static let alarmChangeBaseline = "calarm.alarm.changeBaseline"
     }
 
     /// Standard app preferences — persisted across updates for the same bundle ID.

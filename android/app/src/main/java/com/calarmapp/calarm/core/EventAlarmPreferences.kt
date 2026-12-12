@@ -90,6 +90,20 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             ?: emptyList()
         set(value) = store.putString(KEY_LAST_SYNCED, json.encodeToString(ListSerializer(EventContinuity.Occurrence.serializer()), value))
 
+    /** Settings → Alarms → Tell me when an alarm moves. On unless turned off; iOS uses the same key. */
+    var notifyAlarmChanges: Boolean
+        get() = store.getBoolean(KEY_NOTIFY_ALARM_CHANGES, true)
+        set(value) = store.putBoolean(KEY_NOTIFY_ALARM_CHANGES, value)
+
+    /** The rings last scheduled, for the next sync to compare against. Null until the first sync. */
+    var alarmChangeBaseline: List<AlarmChangeSummary.Ring>?
+        get() = store.getString(KEY_ALARM_CHANGE_BASELINE)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(AlarmChangeSummary.Ring.serializer()), it) }.getOrNull() }
+        set(value) = store.putString(
+            KEY_ALARM_CHANGE_BASELINE,
+            value?.let { json.encodeToString(ListSerializer(AlarmChangeSummary.Ring.serializer()), it) },
+        )
+
     /** Deny list: a calendar added later shows up and rings. Fail open. */
     var disabledCalendarIds: Set<String>
         get() = stringSet(KEY_DISABLED_CALENDARS)
@@ -208,5 +222,7 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_LAST_SYNCED = "lastSyncedOccurrences"
         /** Same key as iOS; epoch milliseconds here, seconds there. */
         const val KEY_PAUSED_UNTIL = "calarm.alarm.pausedUntil"
+        const val KEY_NOTIFY_ALARM_CHANGES = "calarm.alarm.notifyAlarmChanges"
+        const val KEY_ALARM_CHANGE_BASELINE = "alarmChangeBaseline"
     }
 }
