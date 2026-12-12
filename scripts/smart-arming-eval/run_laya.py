@@ -77,6 +77,7 @@ def main():
     parser.add_argument("--repo", default="convaiinnovations/laya")
     parser.add_argument("--subfolder", help="e.g. multilingual or typed-decisions")
     parser.add_argument("--events", default=sa.EVENTS)
+    parser.add_argument("--results", default=sa.RESULTS)
     args = parser.parse_args()
 
     try:
@@ -122,7 +123,7 @@ def main():
               f"ab={rows['laya-ab'][-1]['reason']} {latency:5d} ms  {event['title']}", flush=True)
 
     for name in names:
-        sa.write_jsonl(os.path.join(sa.RESULTS, f"{name}.jsonl"), rows[name])
+        sa.write_jsonl(os.path.join(args.results, f"{name}.jsonl"), rows[name])
     print(f"Wrote results/laya.jsonl, laya-choice.jsonl and laya-ab.jsonl, median {statistics.median(latencies)} ms per event (three questions)")
 
 

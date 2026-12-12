@@ -92,7 +92,13 @@ when yes/no answers look stuck.
 ```bash
 python3 compare.py          # prints and writes results/report.md
 python3 compare.py --b gemma3-270m   # another headline pair
+python3 compare.py --split holdout   # even ids only: results/report-holdout.md
 ```
+
+Tune prompts on odd ids only (`--split tune`) and judge them on even ids (`--split holdout`),
+which no prompt change was ever chosen against. `python3 test_eval.py` fails when the rules in
+`Calarm/Models/SmartArming.swift`, `android/.../core/SmartArming.kt`, `run_apple.swift` and
+`smart_arming.py` drift apart.
 
 Read **App recall** first: it is the share of must-ring events that actually got an alarm,
 counting errors and refusals as misses, since the app leaves such an event silent. Then the

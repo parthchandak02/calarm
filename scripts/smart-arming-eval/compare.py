@@ -39,7 +39,7 @@ def ratio(n, d):
 
 
 def metrics(events, rows):
-    answered = labelled = correct = tp = fp = fn = errors = refusals = 0
+    answered = labelled = correct = tp = fp = fn = errors = refusals = armed = 0
     app_tp = app_fn = 0
     latencies = []
     for event in events:
@@ -53,6 +53,7 @@ def metrics(events, rows):
             refusals += bool(row.get("refusal"))
         else:
             answered += 1
+            armed += arm is True
         expected = event["expected"]
         if expected == "either":
             continue
@@ -81,6 +82,7 @@ def metrics(events, rows):
         "latency": statistics.median(latencies) if latencies else None,
         "labelled": labelled,
         "missed": fn,
+        "armed": armed,
     }
 
 
@@ -116,8 +118,11 @@ def fmt(value, kind="pct"):
     return f"{value:.0f}"
 
 
-def report(events, models, a_name, b_name):
-    lines = ["# Smart arming: on-device model comparison", ""]
+def report(events, models, a_name, b_name, split="all"):
+    title = "# Smart arming: on-device model comparison"
+    if split != "all":
+        title += f" ({split} split: {'odd' if split == 'tune' else 'even'} ids)"
+    lines = [title, ""]
     counts = {k: sum(e["expected"] == k for e in events) for k in ("arm", "skip", "either")}
     lines.append(f"{len(events)} events: {counts['arm']} arm, {counts['skip']} skip, "
                  f"{counts['either']} either (not scored). "
@@ -133,13 +138,13 @@ def report(events, models, a_name, b_name):
         "Accuracy, precision and recall are over answered, labelled events. App recall counts an "
         "error as a miss, because the app leaves such an event silent.",
         "",
-        "| Model | Events | Accuracy | Arm precision | Arm recall | App recall | Missed arms | Errors | Refusals | Median latency |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Events | Armed | Accuracy | Arm precision | Arm recall | App recall | Missed arms | Errors | Refusals | Median latency |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, rows in models.items():
         m = metrics(events, rows)
         lines.append(
-            f"| {name} | {m['total']} | {fmt(m['accuracy'])} | {fmt(m['precision'])} | "
+            f"| {name} | {m['total']} | {m['armed']} | {fmt(m['accuracy'])} | {fmt(m['precision'])} | "
             f"{fmt(m['recall'])} | {fmt(m['app_recall'])} | {m['missed']} | {fmt(m['errors'])} | "
             f"{m['refusals']} | {fmt(m['latency'], 'ms')} ms |"
         )
@@ -201,12 +206,15 @@ def main():
     parser.add_argument("--b", default="gemma3-1b")
     parser.add_argument("--events", default=sa.EVENTS)
     parser.add_argument("--results", default=sa.RESULTS)
+    parser.add_argument("--split", choices=sa.SPLITS, default="all",
+                        help="tune: odd ids, the events prompts were tuned on; holdout: even ids, never tuned on")
     args = parser.parse_args()
-    events = sa.load_events(args.events)
+    events = [e for e in sa.load_events(args.events) if sa.in_split(e, args.split)]
     models = load_results(args.results)
-    text = report(events, models, args.a, args.b)
+    text = report(events, models, args.a, args.b, args.split)
     os.makedirs(args.results, exist_ok=True)
-    with open(os.path.join(args.results, "report.md"), "w", encoding="utf-8") as f:
+    name = "report.md" if args.split == "all" else f"report-{args.split}.md"
+    with open(os.path.join(args.results, name), "w", encoding="utf-8") as f:
         f.write(text)
     print(text)
 

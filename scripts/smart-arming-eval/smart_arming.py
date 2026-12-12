@@ -19,30 +19,54 @@ REASON_LIMIT = 48
 FALLBACK_REASON = "picked by the on-device model"
 TIMEOUT_SECONDS = 20
 
-IOS_INSTRUCTIONS = (
-    "You decide whether a calendar event deserves a loud alarm so the person does not miss it. "
-    "Arm meetings with other people, interviews, appointments, travel, deadlines and anything "
-    "that would cost something to miss. Skip personal reminders, holds, focus blocks, events "
-    "shown as free and entries that are only for information. When the person's past choices "
-    "include a similar event, follow them. Give the reason in under 8 words."
+# The rules every model gets, word for word on both platforms. Only the answer-shape sentence
+# differs: iOS answers through @Generable, Android in one ARM|reason or SKIP|reason line.
+CRITERIA = (
+    "You decide whether a calendar event deserves a loud alarm so the person does not miss it.\n"
+    "Arm:\n"
+    "- live meetings with other people: 1:1s, reviews, interviews, client calls, standups, team meetings\n"
+    "- appointments with a person or business: doctor, dentist, therapy, vet, haircut, school pickup, car service\n"
+    "- travel departures\n"
+    "- ceremonies and events the person attends: weddings, recitals, booked classes\n"
+    "- hard deadlines\n"
+    "Skip:\n"
+    "- all-day or very long blocks: vacation, out of office, holidays\n"
+    "- personal reminders and to-dos: water plants, birthdays, errands\n"
+    "- commute or travel-time blocks\n"
+    "- focus or heads-down time\n"
+    "- holds and tentative placeholders\n"
+    "- events shown as free\n"
+    "- optional or recorded broadcasts, and webinars with hundreds of invitees\n"
+    "Personal appointments get an alarm too. An event that repeats is not a reason to skip. "
+    "When the person's past choices include a similar event, follow them."
 )
 
-ANDROID_INSTRUCTIONS = (
-    "You decide whether a calendar event deserves a loud alarm so the person does not miss it. "
-    "Arm meetings with other people, interviews, appointments, travel, deadlines and anything "
-    "that would cost something to miss. Skip personal reminders, holds, focus blocks, events "
-    "shown as free and entries that are only for information. When the person's past choices "
-    "include a similar event, follow them. Answer with exactly one line: ARM|reason or SKIP|reason, "
-    "with the reason in under 8 words."
-)
+# A kind|ARM answer did better on the tune split but echoed the instructions and missed more
+# on the holdout, so the verdict comes first; the parser still reads either.
+ANSWER_FORMAT = "Answer with ARM or SKIP, a | and a reason of under 8 words, e.g. SKIP|personal reminder."
+
+IOS_INSTRUCTIONS = CRITERIA + " Give the reason in under 8 words."
+
+ANDROID_INSTRUCTIONS = CRITERIA + " " + ANSWER_FORMAT
 
 IOS_QUESTION = "Should this event get an alarm?"
-ANDROID_QUESTION = "Should this event get an alarm? Answer ARM|reason or SKIP|reason."
+ANDROID_QUESTION = "Should this event get an alarm? " + ANSWER_FORMAT
 
 
 def load_events(path=EVENTS):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
+
+
+SPLITS = ("all", "tune", "holdout")
+
+
+def in_split(event, split):
+    """Odd numeric ids are the tune set, even ones the holdout: prompts are tuned on one, judged on the other."""
+    if split == "all":
+        return True
+    odd = int(re.sub(r"\D", "", event["id"])) % 2 == 1
+    return odd if split == "tune" else not odd
 
 
 def clipped(text, limit):
@@ -116,20 +140,19 @@ def clean_reason(raw):
 
 
 def parse(text):
-    """`SmartArming.parse` on Android: (arm, reason) from ARM|reason or SKIP|reason, else None."""
+    """`SmartArming.parse` on Android: (arm, reason) from the first line with an ARM or SKIP
+    field between bars, as in kind|ARM or ARM|reason; the other fields are the reason."""
     for raw_line in _kotlin_lines(text):
         line = raw_line.strip().strip("`*\"' ").strip()
-        bar = line.find("|")
-        if bar < 0:
+        if "|" not in line:
             continue
-        verdict = line[:bar].strip().strip("*` ").upper()
-        if verdict == "ARM":
-            arm = True
-        elif verdict == "SKIP":
-            arm = False
-        else:
-            continue
-        return arm, clean_reason(line[bar + 1:])
+        fields = line.split("|")
+        for index, field in enumerate(fields):
+            verdict = field.strip().strip("*`\"'. ").upper()
+            if verdict not in ("ARM", "SKIP"):
+                continue
+            rest = " ".join(f.strip() for i, f in enumerate(fields) if i != index and f.strip())
+            return verdict == "ARM", clean_reason(rest)
     return None
 
 

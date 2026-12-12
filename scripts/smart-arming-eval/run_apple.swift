@@ -11,13 +11,7 @@
 import Foundation
 import FoundationModels
 
-let instructions = """
-    You decide whether a calendar event deserves a loud alarm so the person does not miss it. \
-    Arm meetings with other people, interviews, appointments, travel, deadlines and anything \
-    that would cost something to miss. Skip personal reminders, holds, focus blocks, events \
-    shown as free and entries that are only for information. When the person's past choices \
-    include a similar event, follow them. Give the reason in under 8 words.
-    """
+let instructions = "You decide whether a calendar event deserves a loud alarm so the person does not miss it.\nArm:\n- live meetings with other people: 1:1s, reviews, interviews, client calls, standups, team meetings\n- appointments with a person or business: doctor, dentist, therapy, vet, haircut, school pickup, car service\n- travel departures\n- ceremonies and events the person attends: weddings, recitals, booked classes\n- hard deadlines\nSkip:\n- all-day or very long blocks: vacation, out of office, holidays\n- personal reminders and to-dos: water plants, birthdays, errands\n- commute or travel-time blocks\n- focus or heads-down time\n- holds and tentative placeholders\n- events shown as free\n- optional or recorded broadcasts, and webinars with hundreds of invitees\nPersonal appointments get an alarm too. An event that repeats is not a reason to skip. When the person's past choices include a similar event, follow them. Give the reason in under 8 words."
 
 let titleLimit = 80
 let reasonLimit = 48
