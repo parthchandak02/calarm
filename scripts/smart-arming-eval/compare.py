@@ -213,6 +213,10 @@ def main():
     models = load_results(args.results)
     text = report(events, models, args.a, args.b, args.split)
     os.makedirs(args.results, exist_ok=True)
+    notes = os.path.join(args.results, "finetune.md")
+    if args.split == "all" and os.path.exists(notes):
+        with open(notes, encoding="utf-8") as f:
+            text += "\n\n" + f.read()
     name = "report.md" if args.split == "all" else f"report-{args.split}.md"
     with open(os.path.join(args.results, name), "w", encoding="utf-8") as f:
         f.write(text)

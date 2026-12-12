@@ -119,3 +119,12 @@ Every runner writes one JSON line per event:
 (Apple), `raw` (Ollama models) and `probability` (Laya). `arm` is null when the model failed,
 refused, timed out (20 s, as in the apps) or answered in a shape the parser cannot read.
 `compare.py` scores every `results/*.jsonl` it finds.
+
+## Fine-tuning Gemma 3 1B for Android
+
+`finetune.sh` runs the whole pipeline: `gen_train.py` (3,000 synthetic events, none like an
+eval title), Gemma 3 4B as teacher, `make_sft.py`, an mlx-lm LoRA fine-tune of Gemma 3 1B IT,
+the eval through `run_gemma.py --backend mlx`, and the int4 `.litertlm` export with
+litert-torch, scored again with `--backend litertlm`. Results and settings are in
+`results/finetune.md`, which `compare.py` appends to `results/report.md`. Apple's answers
+only score models; they are never training labels.
