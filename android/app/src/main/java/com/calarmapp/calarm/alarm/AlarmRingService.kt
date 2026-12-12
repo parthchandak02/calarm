@@ -5,7 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.MediaPlayer
+import android.net.Uri
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
@@ -19,6 +24,7 @@ import android.app.NotificationManager
 import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
+import com.calarmapp.calarm.core.AlarmTone
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.data.SharedPrefsStore
 import java.time.Instant
@@ -30,6 +36,12 @@ import java.time.Instant
  */
 class AlarmRingService : Service() {
     private var player: MediaPlayer? = null
+    private var tone: AudioTrack? = null
+    private var focus: AudioFocusRequest? = null
+    private val alarmAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
     private val handler = Handler(Looper.getMainLooper())
     private var ring: RingInfo? = null
     private val timeout = Runnable {
@@ -73,25 +85,95 @@ class AlarmRingService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * The chosen sound, then the system's default alarm and ringtone, then a beep made in the
+     * app. A sound that will not play must not mean a silent alarm: the chosen file may have
+     * been deleted, or live on storage that is still locked after a reboot.
+     */
     private fun startSound() {
-        if (player != null) return
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        if (player != null || tone != null) return
+        requestFocus()
+        val chosen = runCatching { RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM) }.getOrNull()
+        val defaults = listOfNotNull(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+        )
+        val candidates = (listOfNotNull(chosen) + defaults).distinct()
+        for ((index, uri) in candidates.withIndex()) {
+            player = play(uri)
+            if (player != null) {
+                when {
+                    chosen == null -> logSoundFallback("no alarm sound set, played the default")
+                    index > 0 -> logSoundFallback("alarm sound failed, played the default")
+                }
+                return
+            }
+        }
+        tone = beep()
+        logSoundFallback(if (tone != null) "alarm sound failed, played a beep" else "no sound would play, vibrating only")
+    }
+
+    private fun play(uri: Uri): MediaPlayer? {
+        val media = MediaPlayer()
+        return runCatching {
+            media.setAudioAttributes(alarmAttributes)
+            media.setDataSource(this, uri)
+            media.isLooping = true
+            media.prepare()
+            media.start()
+            media
+        }.onFailure { media.runCatching { release() } }.getOrNull()
+    }
+
+    private fun beep(): AudioTrack? {
+        val samples = AlarmTone.loop()
+        val track = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(alarmAttributes)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(AlarmTone.SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
                 )
-                setDataSource(this@AlarmRingService, uri)
-                isLooping = true
-                prepare()
-                start()
-            }
-        }.getOrNull()
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(samples.size * 2)
+                .build()
+        }.getOrNull() ?: return null
+        return runCatching {
+            check(track.state == AudioTrack.STATE_INITIALIZED)
+            check(track.write(samples, 0, samples.size) == samples.size)
+            track.setLoopPoints(0, samples.size, -1)
+            track.play()
+            track
+        }.onFailure { track.runCatching { release() } }.getOrNull()
+    }
+
+    private fun logSoundFallback(text: String) {
+        val title = ring?.title ?: "Alarm"
+        runCatching { ActivityLog.record(SharedPrefsStore(this), ActivityLog.Kind.FAIL, "$title: $text") }
+    }
+
+    private fun requestFocus() {
+        val audio = getSystemService(AudioManager::class.java) ?: return
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(alarmAttributes)
+            .build()
+        if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = request
+    }
+
+    private fun abandonFocus() {
+        focus?.let { getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(it) }
+        focus = null
+    }
+
+    private fun stopSound() {
+        player?.runCatching { stop(); release() }
+        player = null
+        tone?.runCatching { stop(); release() }
+        tone = null
+        abandonFocus()
     }
 
     private fun startVibration() {
@@ -112,16 +194,14 @@ class AlarmRingService : Service() {
     private fun stopRinging() {
         handler.removeCallbacks(timeout)
         ring = null
-        player?.runCatching { stop(); release() }
-        player = null
+        stopSound()
         vibrator()?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        player?.runCatching { release() }
-        player = null
+        stopSound()
         super.onDestroy()
     }
 
