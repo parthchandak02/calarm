@@ -80,9 +80,11 @@ fun ScheduleScreen(
 ) {
     val c = LocalCalarm.current
     val zone = ZoneId.systemDefault()
-    val nextRingEventId = remember(state.events, now.epochSecond) {
-        val rings = state.events.flatMap { e -> e.scheduledAlarms(now).map { DepartureBoard.Ring(e.id, e.title, it.fireTime) } }
-        DepartureBoard.nextRing(rings, now)
+    val nextRingEventId = remember(state.events, state.pausedUntil, now.epochSecond) {
+        DepartureBoard.nextRing(state.upcomingRings(now), now)
+    }
+    val board = remember(state.events, state.pausedUntil, now.epochSecond) {
+        DepartureBoard.board(state.upcomingRings(now), state.pausedUntil, now)
     }
 
     Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.statusBars)) {
@@ -100,7 +102,7 @@ fun ScheduleScreen(
             TipCard(tip) { viewModel.markTipDone(tip) }
         }
         if (SetupStep.CALENDAR !in setup) {
-            NextAlarmBoard(nextRingEventId, now) { nextRingEventId?.let { onOpenEvent(it.eventId) } }
+            NextAlarmBoard(board, now, zone) { (board as? DepartureBoard.Board.Next)?.let { onOpenEvent(it.ring.eventId) } }
         }
         PullToRefreshBox(isRefreshing = state.loading && state.loaded, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
             when {
@@ -245,8 +247,9 @@ fun EventUnavailableDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NextAlarmBoard(next: DepartureBoard.Ring?, now: Instant, onOpen: () -> Unit) {
+private fun NextAlarmBoard(board: DepartureBoard.Board, now: Instant, zone: ZoneId, onOpen: () -> Unit) {
     val c = LocalCalarm.current
+    val next = (board as? DepartureBoard.Board.Next)?.ring
     val groups = next?.let { DepartureBoard.countdownGroups(it.fireTime, now) } ?: List(4) { "--" }
     Column(
         Modifier
@@ -254,13 +257,26 @@ private fun NextAlarmBoard(next: DepartureBoard.Ring?, now: Instant, onOpen: () 
             .clickable(enabled = next != null, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = next?.let { "Next alarm: ${it.title}, rings at ${it.fireTime.shortTimeText()}" } ?: "No alarm set"
+                contentDescription = when (board) {
+                    is DepartureBoard.Board.Next -> "Next alarm: ${board.ring.title}, rings at ${board.ring.fireTime.shortTimeText()}"
+                    is DepartureBoard.Board.Paused -> "Alarms paused. ${DepartureBoard.pausedDetail(board.until, zone)}"
+                    DepartureBoard.Board.Idle -> "No alarm set"
+                }
             },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(if (next != null) "NEXT ALARM" else "NO ALARM SET", style = CalarmType.boardLabel, color = if (next != null) c.accent else c.textSecondary)
+        val title = when (board) {
+            is DepartureBoard.Board.Next -> "NEXT ALARM"
+            is DepartureBoard.Board.Paused -> DepartureBoard.PAUSED_TITLE
+            DepartureBoard.Board.Idle -> "NO ALARM SET"
+        }
+        Text(title, style = CalarmType.boardLabel, color = if (next != null) c.accent else c.textSecondary)
         FlapCountdown(groups, DepartureBoard.countdownUnits, lit = next != null)
-        if (next == null) Text("Tap a square to arm an event.", style = CalarmType.boardDetail, color = c.textSecondary)
+        when (board) {
+            is DepartureBoard.Board.Paused -> Text(DepartureBoard.pausedDetail(board.until, zone), style = CalarmType.boardDetail, color = c.textSecondary)
+            DepartureBoard.Board.Idle -> Text("Tap a square to arm an event.", style = CalarmType.boardDetail, color = c.textSecondary)
+            is DepartureBoard.Board.Next -> Unit
+        }
     }
 }
 

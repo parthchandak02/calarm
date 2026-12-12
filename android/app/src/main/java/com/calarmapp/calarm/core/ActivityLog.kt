@@ -12,10 +12,10 @@ import java.util.Locale
 
 /**
  * What CALarm did, in words, for Settings → Status (iOS `ActivityLog`): synced, rescheduled,
- * rang, snoozed, dismissed, Do Not Disturb, failures. On this phone only, kept for seven days.
+ * rang, snoozed, dismissed, Do Not Disturb, pauses, failures. On this phone only, kept for seven days.
  */
 object ActivityLog {
-    enum class Kind { RESCHED, SYNC, RANG, SNOOZED, DISMISSED, FOCUS, TEST, FAIL;
+    enum class Kind { RESCHED, SYNC, RANG, SNOOZED, DISMISSED, FOCUS, TEST, PAUSE, FAIL;
         val label: String get() = name
     }
 

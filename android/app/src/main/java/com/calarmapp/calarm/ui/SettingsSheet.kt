@@ -190,8 +190,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
             )
         }
     }
-    val rings = state.events.flatMap { e -> e.scheduledAlarms(now).map { DepartureBoard.Ring(e.id, e.title, it.fireTime) } }
-    val next = DepartureBoard.nextRing(rings, now)
+    val next = DepartureBoard.nextRing(state.upcomingRings(now), now)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoardSectionLabel("Next ring")
         if (next == null) {
@@ -275,6 +274,7 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Declined meetings")
     FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
     Footnote("Meetings you declined get no alarm unless you arm one yourself.")
+    PauseSection(state, viewModel)
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
@@ -291,6 +291,46 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
         Footnote("Vibrating now because Do Not Disturb is on.", color = c.accent)
     }
     Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
+}
+
+/** Settings → Alarms → Pause all alarms: the day alarms resume, at local midnight starting it. */
+@Composable
+private fun PauseSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    val context = LocalContext.current
+    val zone = java.time.ZoneId.systemDefault()
+    val now = java.time.Instant.now()
+    val activeUntil = com.calarmapp.calarm.core.AlarmPause.activeUntil(state.pausedUntil, now)
+    val earliest = com.calarmapp.calarm.core.AlarmPause.earliestResumeDay(now, zone)
+    var draft by remember { mutableStateOf(earliest) }
+    val shown = activeUntil?.atZone(zone)?.toLocalDate() ?: draft
+    val pick = {
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val chosen = java.time.LocalDate.of(year, month + 1, day)
+                if (activeUntil == null) draft = chosen else viewModel.pauseAlarms(chosen)
+            },
+            shown.year,
+            shown.monthValue - 1,
+            shown.dayOfMonth,
+        ).apply { datePicker.minDate = earliest.atStartOfDay(zone).toInstant().toEpochMilli() }.show()
+    }
+    BoardSectionLabel("Pause all alarms")
+    BoardLine(if (activeUntil == null) "Resume on" else "Paused · resume on", onClick = pick) {
+        BoardValue(com.calarmapp.calarm.core.AlarmPause.dayText(shown.atStartOfDay(zone).toInstant(), zone), c.accent, chevron = true)
+    }
+    Spacer(Modifier.height(10.dp))
+    if (activeUntil == null) {
+        BoardButton("Pause alarms", { viewModel.pauseAlarms(draft) }, icon = R.drawable.ic_pause)
+    } else {
+        BoardButton("Resume now", viewModel::resumeAlarms, icon = R.drawable.ic_play, prominent = true)
+    }
+    Footnote(
+        activeUntil?.let { "No calendar alarm rings before ${com.calarmapp.calarm.core.AlarmPause.dayText(it, zone)}. Your alarms stay set and come back by themselves." }
+            ?: "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.",
+        color = if (activeUntil == null) null else c.accent,
+    )
 }
 
 @Composable
@@ -432,7 +472,7 @@ private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel
             day.entries.forEach { entry ->
                 val color = when (entry.kind) {
                     com.calarmapp.calarm.core.ActivityLog.Kind.FAIL -> c.destructive
-                    com.calarmapp.calarm.core.ActivityLog.Kind.SYNC, com.calarmapp.calarm.core.ActivityLog.Kind.FOCUS -> c.textSecondary
+                    com.calarmapp.calarm.core.ActivityLog.Kind.SYNC, com.calarmapp.calarm.core.ActivityLog.Kind.FOCUS, com.calarmapp.calarm.core.ActivityLog.Kind.PAUSE -> c.textSecondary
                     else -> c.accent
                 }
                 LogLine(entry.time.shortTimeText(), entry.kind.label, color, entry.text)
