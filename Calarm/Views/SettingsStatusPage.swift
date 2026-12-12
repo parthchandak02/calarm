@@ -189,7 +189,7 @@ struct SettingsStatusPage: View {
         switch kind {
         case .fail: theme.destructive
         case .resched, .rang, .snoozed, .dismissed, .test: theme.accent
-        case .sync, .focus: theme.textSecondary
+        case .sync, .focus, .pause: theme.textSecondary
         }
     }
 

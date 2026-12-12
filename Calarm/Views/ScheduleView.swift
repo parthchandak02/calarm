@@ -62,7 +62,7 @@ struct ScheduleView: View {
                 statusBanners
 
                 if !showsCalendarAccessPrompt {
-                    NextAlarmBoard(rings: store.upcomingRings) { eventID in
+                    NextAlarmBoard(rings: store.upcomingRings, pausedUntil: store.pausedUntil) { eventID in
                         navigationPath.append(EventRoute(id: eventID))
                     }
                 }

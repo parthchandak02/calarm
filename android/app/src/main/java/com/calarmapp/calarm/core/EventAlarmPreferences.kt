@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.time.Instant
 
 @Serializable
 data class EventOverride(
@@ -31,6 +32,11 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
     var ringDeclinedEvents: Boolean
         get() = store.getBoolean(KEY_RING_DECLINED, false)
         set(value) = store.putBoolean(KEY_RING_DECLINED, value)
+
+    /** Settings → Alarms → Pause all alarms: when the pause ends. Withholds rings only. */
+    var pausedUntil: Instant?
+        get() = store.getString(KEY_PAUSED_UNTIL)?.toLongOrNull()?.let(Instant::ofEpochMilli)
+        set(value) = store.putString(KEY_PAUSED_UNTIL, value?.toEpochMilli()?.toString())
 
     var snooze: SnoozeDuration
         get() = store.getString(KEY_SNOOZE)?.toIntOrNull()?.let(SnoozeDuration::fromMinutes) ?: SnoozeDuration.FIVE
@@ -200,5 +206,7 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_TIPS_DONE = "tipsDone"
         const val KEY_TIPS_SEEDED = "tipsSeeded"
         const val KEY_LAST_SYNCED = "lastSyncedOccurrences"
+        /** Same key as iOS; epoch milliseconds here, seconds there. */
+        const val KEY_PAUSED_UNTIL = "calarm.alarm.pausedUntil"
     }
 }

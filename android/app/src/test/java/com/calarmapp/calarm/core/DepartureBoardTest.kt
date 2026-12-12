@@ -25,6 +25,22 @@ class DepartureBoardTest {
         assertNull(DepartureBoard.nextRing(rings.take(1), NOW))
     }
 
+    @Test fun boardSaysPausedInsteadOfCountingToAWithheldRing() {
+        val ring = DepartureBoard.Ring("meet", "Meet", NOW.plusSeconds(3_600))
+        val until = NOW.plusSeconds(86_400)
+        assertEquals(DepartureBoard.Board.Paused(until), DepartureBoard.board(listOf(ring), until, NOW))
+        assertEquals(DepartureBoard.Board.Paused(until), DepartureBoard.board(emptyList(), until, NOW))
+        assertEquals(DepartureBoard.Board.Next(ring), DepartureBoard.board(listOf(ring), null, NOW))
+        assertEquals("a pause that ended counts down again", DepartureBoard.Board.Next(ring), DepartureBoard.board(listOf(ring), NOW, NOW))
+        assertEquals(DepartureBoard.Board.Idle, DepartureBoard.board(emptyList(), null, NOW))
+    }
+
+    @Test fun pausedDetailNamesTheResumeDay() =
+        assertEquals(
+            "Alarms ring again from Mon 14 Dec.",
+            DepartureBoard.pausedDetail(java.time.Instant.parse("2026-12-14T00:00:00Z"), java.time.ZoneOffset.UTC, Locale.US),
+        )
+
     @Test fun rowLabels() {
         assertEquals("−10m", DepartureBoard.rowLabel(event(), NOW))
         assertEquals("off", DepartureBoard.rowLabel(event(offsets = emptyList()), NOW))

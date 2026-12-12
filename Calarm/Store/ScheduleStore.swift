@@ -31,6 +31,7 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var vibrateInsteadOfRinging = CalarmPersistence.bool(forKey: CalarmPersistence.Key.vibrateInsteadOfRinging)
     @Published private(set) var focusVibrate = CalarmPersistence.bool(forKey: CalarmPersistence.Key.focusVibrate)
     @Published private(set) var liveActivityLead = LiveActivityLead.persisted
+    @Published private(set) var pausedUntil = AlarmPause.persistedUntil
 
     /// The live store, for intents that run in this process without a view to reach it.
     private(set) static weak var active: ScheduleStore?
@@ -71,14 +72,21 @@ final class ScheduleStore: ObservableObject {
     }
 
     var nextUpcomingAlarm: ScheduleEvent? {
-        let next = DepartureBoard.nextRing(upcomingRings, now: Date())
-        return next.flatMap { ring in listedEvents.first { $0.id == ring.eventID } }
+        nextRing.flatMap { ring in listedEvents.first { $0.id == ring.eventID } }
     }
 
-    /// Every alarm still to ring in the listed schedule.
+    var nextRing: DepartureBoard.Ring? {
+        DepartureBoard.nextRing(upcomingRings, now: Date())
+    }
+
+    /// Every alarm still to ring in the listed schedule. A ring withheld by a pause is left
+    /// out; once the pause ends those are in the past anyway, so this never goes stale.
     var upcomingRings: [DepartureBoard.Ring] {
-        listedEvents.flatMap { event in
-            event.scheduledAlarms.map { DepartureBoard.Ring(eventID: event.id, title: event.title, fireDate: $0.fireDate) }
+        let now = Date()
+        return listedEvents.flatMap { event in
+            event.scheduledAlarms
+                .filter { !AlarmPause.withholds(fireDate: $0.fireDate, pausedUntil: pausedUntil, now: now) }
+                .map { DepartureBoard.Ring(eventID: event.id, title: event.title, fireDate: $0.fireDate) }
         }
     }
 
@@ -602,6 +610,29 @@ final class ScheduleStore: ObservableObject {
         requestReschedule(force: true)
     }
 
+    /// Settings → Alarms → Pause all alarms, until local midnight starting `day`.
+    func pauseAlarms(resumingOn day: Date) {
+        let until = AlarmPause.end(resumingOn: day)
+        guard AlarmPause.isPaused(until, now: Date()) else {
+            resumeAllAlarms()
+            return
+        }
+        preferences.pausedUntil = until
+        pausedUntil = until
+        ActivityLog.record(.pause, AlarmPause.pausedLogText(until: until))
+        lastScheduledFingerprint = nil
+        requestReschedule(force: true)
+    }
+
+    func resumeAllAlarms() {
+        let wasPaused = AlarmPause.isPaused(pausedUntil, now: Date())
+        preferences.pausedUntil = nil
+        pausedUntil = nil
+        if wasPaused { ActivityLog.record(.pause, AlarmPause.resumedLogText) }
+        lastScheduledFingerprint = nil
+        requestReschedule(force: true)
+    }
+
     func setLiveActivityLead(_ lead: LiveActivityLead) {
         CalarmPersistence.setInteger(lead.rawValue, forKey: CalarmPersistence.Key.liveActivityLeadMinutes)
         liveActivityLead = lead
@@ -724,7 +755,7 @@ final class ScheduleStore: ObservableObject {
         )
         lastRescheduleSummary = summary
         if !result.skippedDuringAlerting {
-            let next = nextUpcomingAlarm?.nextAlarmDate.map { " · next \(CalarmTheme.eventTimeString($0))" } ?? ""
+            let next = nextRing.map { " · next \(CalarmTheme.eventTimeString($0.fireDate))" } ?? ""
             ActivityLog.record(.resched, "\(result.scheduledCount) alarms · \(AlarmSoundPolicy.labelNow)\(next)")
         }
         for failure in result.failures {

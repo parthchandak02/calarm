@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsAlarmsPage: View {
     @EnvironmentObject private var store: ScheduleStore
     @Environment(\.calarmTheme) private var theme
+    @State private var draftResumeDay = AlarmPause.earliestResumeDay(now: .now)
 
     var body: some View {
         ScrollView {
@@ -47,6 +48,8 @@ struct SettingsAlarmsPage: View {
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
+
+                pauseSection
 
                 BoardSectionLabel(title: "Snooze · min")
                 FlapPicker(
@@ -126,6 +129,54 @@ struct SettingsAlarmsPage: View {
         } message: { offer in
             Text("\(offer.eventCount) armed event\(offer.eventCount == 1 ? " has" : "s have") a different alarm. Set \(offer.eventCount == 1 ? "it" : "all") to \(offer.offset.title)?")
         }
+    }
+
+    /// The day alarms resume: the pause ends at local midnight starting it.
+    @ViewBuilder
+    private var pauseSection: some View {
+        let activeUntil = AlarmPause.activeUntil(store.pausedUntil, now: .now)
+        BoardSectionLabel(title: "Pause all alarms")
+        BoardLine(title: activeUntil == nil ? "Resume on" : "Paused · resume on") {
+            DatePicker(
+                "Resume on",
+                selection: Binding(
+                    get: { activeUntil ?? draftResumeDay },
+                    set: { day in
+                        if activeUntil == nil {
+                            draftResumeDay = day
+                        } else {
+                            store.pauseAlarms(resumingOn: day)
+                        }
+                    }
+                ),
+                in: AlarmPause.earliestResumeDay(now: .now)...,
+                displayedComponents: .date
+            )
+            .labelsHidden()
+            .tint(theme.accent)
+        }
+        .accessibilityIdentifier("settings.alarms.pauseUntil")
+
+        Group {
+            if activeUntil == nil {
+                BoardButton(title: "Pause alarms", systemImage: "pause.fill") {
+                    store.pauseAlarms(resumingOn: draftResumeDay)
+                }
+            } else {
+                BoardButton(title: "Resume now", systemImage: "play.fill", isProminent: true) {
+                    store.resumeAllAlarms()
+                }
+            }
+        }
+        .padding(.top, 10)
+        .accessibilityIdentifier("settings.alarms.pauseAction")
+
+        Text(activeUntil.map { "No calendar alarm rings before \(AlarmPause.dayText($0)). Your alarms stay set and come back by themselves." }
+            ?? "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.")
+            .font(CalarmFont.boardDetail)
+            .foregroundStyle(activeUntil == nil ? theme.textSecondary : theme.accent)
+            .padding(.top, 10)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var alignmentTitle: String {

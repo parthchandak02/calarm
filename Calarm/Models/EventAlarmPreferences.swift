@@ -61,6 +61,12 @@ final class EventAlarmPreferences {
         set { CalarmPersistence.setBool(newValue, forKey: CalarmPersistence.Key.ringDeclinedEvents) }
     }
 
+    /// Settings → Alarms → Pause all alarms. Withholds rings only; per-event settings stay.
+    var pausedUntil: Date? {
+        get { AlarmPause.persistedUntil }
+        set { AlarmPause.persistedUntil = newValue }
+    }
+
     /// What actually rings for an event: its stored or default offsets after the
     /// declined-meeting rule. `alarmOffsets(for:)` stays the raw stored value.
     func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {

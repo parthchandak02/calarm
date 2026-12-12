@@ -7,8 +7,10 @@ import com.calarmapp.calarm.alarm.AlarmScheduler
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.AlarmPause
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DefaultAlarmChange
+import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SnoozeDuration
@@ -23,6 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class ScheduleUiState(
     val events: List<ScheduleEvent> = emptyList(),
@@ -34,6 +38,7 @@ data class ScheduleUiState(
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
     val ringDeclined: Boolean = false,
     val countdownLead: CountdownLead = CountdownLead.DEFAULT,
+    val pausedUntil: Instant? = null,
     val vibrate: Boolean = false,
     val vibrateDuringDnd: Boolean = false,
     val useCalendarColor: Boolean = false,
@@ -51,6 +56,13 @@ data class ScheduleUiState(
     val loaded: Boolean = false,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
+
+    /** Every ring still ahead, less those a pause withholds; once it ends those are past anyway. */
+    fun upcomingRings(now: Instant): List<DepartureBoard.Ring> = events.flatMap { e ->
+        e.scheduledAlarms(now)
+            .filter { !AlarmPause.withholds(it.fireTime, pausedUntil, now) }
+            .map { DepartureBoard.Ring(e.id, e.title, it.fireTime) }
+    }
 }
 
 class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
@@ -92,6 +104,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 snooze = prefs.snooze,
                 ringDeclined = prefs.ringDeclinedEvents,
                 countdownLead = prefs.countdownLead,
+                pausedUntil = prefs.pausedUntil,
                 vibrate = prefs.vibrateInsteadOfRinging,
                 vibrateDuringDnd = prefs.vibrateDuringDnd,
                 useCalendarColor = prefs.useCalendarColor,
@@ -203,6 +216,27 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun setSnooze(snooze: SnoozeDuration) = change { prefs.snooze = snooze }
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
     fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }
+
+    /** Settings → Alarms → Pause all alarms, until local midnight starting [resumeDay]. */
+    fun pauseAlarms(resumeDay: LocalDate) = change {
+        val zone = ZoneId.systemDefault()
+        val now = Instant.now()
+        val until = AlarmPause.end(resumeDay, zone)
+        if (!AlarmPause.isPaused(until, now)) {
+            clearPause(now)
+            return@change
+        }
+        prefs.pausedUntil = until
+        ActivityLog.record(repository.store, ActivityLog.Kind.PAUSE, AlarmPause.pausedLogText(until, zone), now)
+    }
+
+    fun resumeAlarms() = change { clearPause(Instant.now()) }
+
+    private fun clearPause(now: Instant) {
+        val wasPaused = AlarmPause.isPaused(prefs.pausedUntil, now)
+        prefs.pausedUntil = null
+        if (wasPaused) ActivityLog.record(repository.store, ActivityLog.Kind.PAUSE, AlarmPause.RESUMED_LOG_TEXT, now)
+    }
     fun setVibrate(vibrate: Boolean) = change { prefs.vibrateInsteadOfRinging = vibrate }
 
     fun setAccent(accent: CalarmAccent) {

@@ -126,6 +126,7 @@ enum TestPersistence {
             CalarmPersistence.Key.activityLog,
             CalarmPersistence.Key.useCalendarColorInLiveActivity,
             CalarmPersistence.Key.themeAccent,
+            CalarmPersistence.Key.pausedUntil,
         ]
         keys.forEach(CalarmPersistence.remove(forKey:))
         AlarmJournalStore.reset()

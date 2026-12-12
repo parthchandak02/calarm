@@ -48,6 +48,9 @@ enum CalarmPersistence {
         /// The fire date each alarm UUID last rang for, so a ring that came early is not
         /// re-armed to ring again at the same fire date.
         static let rangFireDates = "calarm.alarm.rangFireDates"
+        /// Settings → Alarms → Pause all alarms: when the pause ends, as seconds since 1970.
+        /// Android stores epoch milliseconds under the same key.
+        static let pausedUntil = "calarm.alarm.pausedUntil"
     }
 
     /// Standard app preferences — persisted across updates for the same bundle ID.
@@ -120,6 +123,22 @@ enum CalarmPersistence {
         let minutes = defaults.integer(forKey: Key.legacyDefaultOffsetMinutes)
         let migrated = AlarmOffsetOption.nearest(toMinutes: minutes).rawValue
         defaults.set(migrated, forKey: Key.defaultAlarmOffset)
+    }
+}
+
+extension AlarmPause {
+    static var persistedUntil: Date? {
+        get {
+            guard CalarmPersistence.objectExists(forKey: CalarmPersistence.Key.pausedUntil) else { return nil }
+            return Date(timeIntervalSince1970: CalarmPersistence.defaults.double(forKey: CalarmPersistence.Key.pausedUntil))
+        }
+        set {
+            if let newValue {
+                CalarmPersistence.defaults.set(newValue.timeIntervalSince1970, forKey: CalarmPersistence.Key.pausedUntil)
+            } else {
+                CalarmPersistence.remove(forKey: CalarmPersistence.Key.pausedUntil)
+            }
+        }
     }
 }
 
