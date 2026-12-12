@@ -1057,9 +1057,7 @@ and **nobody has ever seen the diagnostic**. Pure helpers and DTOs need explicit
 - **`CalendarSummary.colorHex` holds `cgColor?.components?.description`** — the Swift debug
   description of an array, e.g. `"[1.0, 0.5, 0.0, 1.0]"`. Never rendered, so harmless;
   `CalarmShared/CalendarColor.hexString` is the correct implementation.
-- **Dead code**, confirmed zero call sites: `AlarmScheduler.managedAlarmIDs(for:)`,
-  `hasActiveCountdown()`, `hasActiveUpcomingCountdown()`, `SchedulerLog.errorDetail`,
-  `CalarmDeepLink.occurrenceID(from:)`, `GoogleCalendarPreferences.lastSyncCheck`.
+- **Dead code**, confirmed zero call sites: `CalarmDeepLink.occurrenceID(from:)`.
 - **Tests mutate `UserDefaults.standard`** with no suite isolation, so running the suite
   changes the app's stored state on that machine.
 - **`CalarmTests` compiles `CalarmShared/` directly into itself** *and* does

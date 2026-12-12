@@ -20,10 +20,6 @@ enum SchedulerLog {
     static func error(_ message: String) {
         log.error("\(message, privacy: .private)")
     }
-
-    static func errorDetail(_ message: String) {
-        log.error("\(message, privacy: .private)")
-    }
 }
 
 struct ScheduleFailure: Identifiable, Equatable {

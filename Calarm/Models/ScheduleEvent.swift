@@ -46,11 +46,6 @@ struct ScheduleEvent: Identifiable, Equatable {
         scheduledAlarms.first?.fireDate
     }
 
-    /// Legacy helper used by list highlighting.
-    var alarmDate: Date {
-        nextAlarmDate ?? startDate
-    }
-
     /// True when the calendar event has started and no alarms remain.
     var isAlarmInPast: Bool {
         alarmEnabled && !isEventUpcoming && scheduledAlarms.isEmpty

@@ -61,7 +61,6 @@ final class GoogleCalendarService: ObservableObject {
     /// half is `connect(presenting:)`, next to the UIKit sheet in `GoogleAuthManager.swift`.
     func completeConnect() async throws {
         preferences.connectedEmail = authManager.userEmail
-        preferences.lastSyncCheck = nil
         preferences.clearSyncTokens()
         try await refreshCalendarList()
     }
@@ -201,8 +200,6 @@ final class GoogleCalendarService: ObservableObject {
                     needsWindowFetch = true
                 }
             }
-
-            preferences.lastSyncCheck = clock()
 
             guard needsWindowFetch else {
                 // Steady state: one cheap request per calendar and no expansion work.

@@ -230,12 +230,6 @@ final class AlarmEngine {
         }
     }
 
-    func cancelAll(for occurrenceID: String) async {
-        for offset in AlarmOffsetOption.schedulableOffsets {
-            await cancel(occurrenceID: occurrenceID, offset: offset)
-        }
-    }
-
     @discardableResult
     func cancel(occurrenceID: String, offset: AlarmOffsetOption) async -> Bool {
         let id = stableAlarmID(for: occurrenceID, offset: offset)
@@ -318,20 +312,6 @@ final class AlarmEngine {
     func hasAlertingAlarms() -> Bool {
         guard let alarms = try? controller.alarms() else { return false }
         return alarms.contains(where: \.isAlerting)
-    }
-
-    func hasActiveCountdown() -> Bool {
-        hasActiveUpcomingCountdown()
-    }
-
-    /// Only defer reschedules while a future alarm is actively counting down.
-    func hasActiveUpcomingCountdown() -> Bool {
-        guard let alarms = try? controller.alarms() else { return false }
-        return alarms.contains { alarm in
-            guard alarm.state == .countdown else { return false }
-            guard let fireDate = Self.intendedFireDate(for: alarm) else { return true }
-            return AlarmSchedulingHelpers.hasUpcomingFireDate(fireDate, now: now)
-        }
     }
 
     // MARK: - Reconcile

@@ -106,7 +106,7 @@ sit at 36pt (20 outer + 16 inner). New work should converge on **20pt screen edg
 | Selected row tint | `theme.accent.opacity(0.10–0.12)` |
 | Subtle accent banner | `theme.accent.opacity(0.08)` |
 
-Add named theme opacities (`accentSubtle`, `accentSelected`) instead of new magic numbers.
+Add named theme opacities (like `accentSelected`) instead of new magic numbers.
 
 ### Colors — always via `CalarmTheme`
 

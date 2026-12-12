@@ -60,10 +60,6 @@ final class GoogleAuthManager: ObservableObject, GoogleAuthProviding {
         userEmail = nil
     }
 
-    func handleURL(_ url: URL) -> Bool {
-        GIDSignIn.sharedInstance.handle(url)
-    }
-
     func accessToken() async throws -> String {
         guard let user = GIDSignIn.sharedInstance.currentUser else {
             throw GoogleCalendarAPIError.notSignedIn

@@ -60,14 +60,11 @@ struct CalarmTheme: Equatable {
     static let cornerRadius: CGFloat = 16
     static let sectionHeaderTracking: CGFloat = 1.1
     static let rowPaddingH: CGFloat = 16
-    static let screenPaddingH: CGFloat = 20
     static let settingsRowHeight: CGFloat = 44
-    static let settingsTabHeight: CGFloat = 40
     static let timeColumnWidth: CGFloat = 78
     static let bellTapSize: CGFloat = 44
     static let minimumTouchTarget: CGFloat = 44
 
-    var accentSubtle: Color { accent.opacity(0.08) }
     var accentSelected: Color { accent.opacity(0.12) }
 
     init(accent choice: CalarmAccent, isDark: Bool) {
