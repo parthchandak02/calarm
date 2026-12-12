@@ -322,7 +322,7 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
     val model = state.smartArmingModel
     BoardSectionLabel("Smart arming · experimental")
     FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
-    Footnote("An on-device model (Google's Gemma 3 1B) arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
+    Footnote("An on-device model (Google's Gemma 3 1B, tuned for CALarm) arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
     if (!state.smartArming && model is SmartArmingModelState.Absent) return
     Footnote(
         ModelDownload.describe(model),

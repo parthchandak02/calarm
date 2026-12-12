@@ -26,9 +26,9 @@ class ModelDownloadTest {
     }
 
     @Test fun theShippedSourceIsCheckedBeforeAnyDownload() {
-        val sha = SmartArmingModelSource.SHA256
-        assertTrue(sha.isEmpty() || ModelDownload.isValidSha256(sha))
+        assertTrue(ModelDownload.isValidSha256(SmartArmingModelSource.SHA256))
         assertTrue(SmartArmingModelSource.URL.startsWith("https://"))
+        assertTrue(SmartArmingModelSource.URL.endsWith("/" + SmartArmingModelSource.FILE_NAME))
     }
 
     @Test fun resumesWithARangeFromWhatIsOnDisk() {
@@ -67,7 +67,7 @@ class ModelDownloadTest {
     }
 
     @Test fun descriptionsShowSizeAndProgress() {
-        assertTrue(ModelDownload.describe(SmartArmingModelState.Absent).contains("529 MB"))
+        assertTrue(ModelDownload.describe(SmartArmingModelState.Absent).contains("576 MB"))
         assertEquals(
             "Downloading the model: 25% (132 of 529 MB).",
             ModelDownload.describe(SmartArmingModelState.Downloading(132_250_000, 529_000_000)),

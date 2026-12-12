@@ -5,22 +5,20 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * The model Android's smart arming runs: Gemma 3 1B instruct, int4, as a LiteRT-LM file. It is
- * not in the APK; Settings downloads it once when the user turns smart arming on.
- *
- * Where the file is hosted is still the owner's decision. [URL] is Google's own copy on Hugging
- * Face, which is gated behind the Gemma licence, so an anonymous download is refused (HTTP 401)
- * until the file is re-hosted somewhere public. [SHA256] is blank until that location is chosen
- * and the file hashed; while it is blank no download starts, because a 530 MB file that cannot
- * be checked is never loaded.
+ * The model Android's smart arming runs: CALarm's fine-tune of Gemma 3 1B instruct, int4, as a
+ * LiteRT-LM file. It is not in the APK; Settings downloads it once when the user turns smart
+ * arming on, from the `model-gemma3-1b-calarm-v1` release of this repo, and loads it only if its
+ * SHA-256 matches [SHA256]. The fine-tune and its scores are in scripts/smart-arming-eval/
+ * (`finetune.sh`, results/finetune.md). Gemma is provided under and subject to the Gemma Terms of
+ * Use found at gemma.ai/resources/terms; the release carries the notice and a copy of the terms.
  */
 object SmartArmingModelSource {
-    const val URL = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm"
-    const val SHA256 = ""
-    const val FILE_NAME = "gemma3-1b-it-int4.litertlm"
+    const val URL = "https://github.com/parthchandak02/calarm/releases/download/model-gemma3-1b-calarm-v1/calarm-smart-arming-gemma3-1b-int4.litertlm"
+    const val SHA256 = "afaa1e5de3060a09b35282dc7e2e350f14fba74edd00f17b736d970d84067138"
+    const val FILE_NAME = "calarm-smart-arming-gemma3-1b-int4.litertlm"
 
-    /** 529 MB per the model card; shown before the download starts. */
-    const val APPROX_BYTES = 529_000_000L
+    /** The release file's exact size; shown before the download starts. */
+    const val APPROX_BYTES = 576_241_664L
 
     /** The model takes about 1 GB while it runs (model card, CPU); below this the setting is not offered. */
     const val MIN_TOTAL_RAM_BYTES = 4L * 1024 * 1024 * 1024
