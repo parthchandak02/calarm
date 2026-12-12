@@ -92,7 +92,9 @@ class AlarmRingService : Service() {
      */
     private fun startSound() {
         if (player != null || tone != null) return
-        requestFocus()
+        // On a call (often the meeting itself) ring quietly and leave the call its audio focus.
+        val volume = if (onCall()) ON_CALL_VOLUME else 1f
+        if (volume == 1f) requestFocus()
         val chosen = runCatching { RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM) }.getOrNull()
         val defaults = listOfNotNull(
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
@@ -100,7 +102,7 @@ class AlarmRingService : Service() {
         )
         val candidates = (listOfNotNull(chosen) + defaults).distinct()
         for ((index, uri) in candidates.withIndex()) {
-            player = play(uri)
+            player = play(uri, volume)
             if (player != null) {
                 when {
                     chosen == null -> logSoundFallback("no alarm sound set, played the default")
@@ -109,23 +111,27 @@ class AlarmRingService : Service() {
                 return
             }
         }
-        tone = beep()
+        tone = beep(volume)
         logSoundFallback(if (tone != null) "alarm sound failed, played a beep" else "no sound would play, vibrating only")
     }
 
-    private fun play(uri: Uri): MediaPlayer? {
+    private fun onCall(): Boolean =
+        getSystemService(AudioManager::class.java)?.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
+
+    private fun play(uri: Uri, volume: Float): MediaPlayer? {
         val media = MediaPlayer()
         return runCatching {
             media.setAudioAttributes(alarmAttributes)
             media.setDataSource(this, uri)
             media.isLooping = true
+            media.setVolume(volume, volume)
             media.prepare()
             media.start()
             media
         }.onFailure { media.runCatching { release() } }.getOrNull()
     }
 
-    private fun beep(): AudioTrack? {
+    private fun beep(volume: Float): AudioTrack? {
         val samples = AlarmTone.loop()
         val track = runCatching {
             AudioTrack.Builder()
@@ -145,6 +151,7 @@ class AlarmRingService : Service() {
             check(track.state == AudioTrack.STATE_INITIALIZED)
             check(track.write(samples, 0, samples.size) == samples.size)
             track.setLoopPoints(0, samples.size, -1)
+            track.setVolume(volume)
             track.play()
             track
         }.onFailure { track.runCatching { release() } }.getOrNull()
@@ -209,6 +216,7 @@ class AlarmRingService : Service() {
         const val ACTION_STOP = "com.calarmapp.calarm.STOP_RINGING"
         /** An unattended alarm stops after ten minutes rather than draining the battery. */
         private const val MAX_RING_MILLIS = 10 * 60 * 1000L
+        private const val ON_CALL_VOLUME = 0.15f
 
         fun start(context: Context, ring: RingInfo) {
             ContextCompat.startForegroundService(context, ring.writeTo(Intent(context, AlarmRingService::class.java)))
