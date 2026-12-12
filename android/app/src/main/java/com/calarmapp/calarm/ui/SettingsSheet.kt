@@ -56,6 +56,7 @@ import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.alarm.AlarmRingService
@@ -81,7 +82,16 @@ private enum class Page(val title: String) { ROOT("Settings"), ALARMS("Alarms"),
 /** iOS `SettingsSheet`: an accent-washed board with pushed pages, all inside one sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit, onClose: () -> Unit) {
+fun SettingsSheet(
+    state: ScheduleUiState,
+    setup: List<SetupStep>,
+    now: Instant,
+    viewModel: ScheduleViewModel,
+    onFix: (SetupStep) -> Unit,
+    onClose: () -> Unit,
+    health: List<RingHealth.Warning> = emptyList(),
+    onFixHealth: (RingHealth.Fix) -> Unit = {},
+) {
     val c = LocalCalarm.current
     var page by remember { mutableStateOf(Page.ROOT) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -146,11 +156,11 @@ fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, 
             ) { target ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (target) {
-                        Page.ROOT -> RootPage(state, setup, now, viewModel, onClose) { page = it }
+                        Page.ROOT -> RootPage(state, setup, health, now, viewModel, onClose) { page = it }
                         Page.ALARMS -> AlarmsPage(state, viewModel)
                         Page.CALENDARS -> CalendarsPage(state, viewModel)
                         Page.LOOK -> LookPage(state, viewModel)
-                        Page.STATUS -> StatusPage(state, setup, viewModel, onFix)
+                        Page.STATUS -> StatusPage(state, setup, health, viewModel, onFix, onFixHealth)
                     }
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
@@ -163,7 +173,7 @@ private fun alarmsSummary(s: ScheduleUiState) =
     "${if (s.defaultOffset == AlarmOffset.NO_ALARM) "off" else s.defaultOffset.shortLabel} · ${s.snooze.minutes}m · ${if (s.vibrate) "vibrate" else "ring"}"
 
 @Composable
-private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
+private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: List<RingHealth.Warning>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
     val c = LocalCalarm.current
     BoardSectionLabel("System")
     BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
@@ -180,7 +190,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
         }
     }
     BoardLine("Status", onClick = { open(Page.STATUS) }) {
-        val issues = setup.size + state.failures.size
+        val issues = setup.size + state.failures.size + health.size
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusLight(issues == 0)
             BoardValue(
@@ -389,7 +399,14 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
 }
 
 @Composable
-private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit) {
+private fun StatusPage(
+    state: ScheduleUiState,
+    setup: List<SetupStep>,
+    health: List<RingHealth.Warning>,
+    viewModel: ScheduleViewModel,
+    onFix: (SetupStep) -> Unit,
+    onFixHealth: (RingHealth.Fix) -> Unit,
+) {
     val c = LocalCalarm.current
     val context = LocalContext.current
     val now = Instant.now()
@@ -397,11 +414,19 @@ private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel
     val dndOn = AlarmRingService.isDoNotDisturbOn(context)
     val soundNow = SoundPolicy.label(state.vibrate, state.vibrateDuringDnd, dndOn)
     val vibratesNow = SoundPolicy.vibrates(state.vibrate, state.vibrateDuringDnd, dndOn)
-    if (setup.isNotEmpty() || state.failures.isNotEmpty()) {
+    if (setup.isNotEmpty() || state.failures.isNotEmpty() || health.isNotEmpty()) {
         BoardSectionLabel("Now")
         setup.forEach { step ->
             LogLine("NOW", "FAIL", c.destructive, step.title) {
                 Text(step.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFix(step) })
+            }
+        }
+        health.forEach { warning ->
+            val critical = warning.severity == RingHealth.Severity.CRITICAL
+            LogLine("NOW", if (critical) "FAIL" else "WARN", if (critical) c.destructive else c.accent, "${warning.title}. ${warning.detail}") {
+                warning.fix?.let { fix ->
+                    Text(fix.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFixHealth(fix) })
+                }
             }
         }
         state.failures.forEach { failure ->
