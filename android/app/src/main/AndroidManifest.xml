@@ -36,6 +36,7 @@
 
         <activity
             android:name=".ui.AlarmActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
@@ -45,12 +46,24 @@
 
         <service
             android:name=".alarm.AlarmRingService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".alarm.AlarmReceiver"
+            android:directBootAware="true"
             android:exported="false" />
+
+        <!-- Re-arms the saved rings before the first unlock; BOOT_COMPLETED waits for it. -->
+        <receiver
+            android:name=".alarm.LockedBootReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".alarm.RescheduleReceiver"

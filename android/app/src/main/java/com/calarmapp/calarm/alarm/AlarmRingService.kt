@@ -46,7 +46,7 @@ class AlarmRingService : Service() {
     private var ring: RingInfo? = null
     private val timeout = Runnable {
         ring?.let { unanswered ->
-            val store = SharedPrefsStore(this)
+            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
             val now = Instant.now()
             if (unanswered.key.isNotEmpty()) {
                 AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.TIMED_OUT, unanswered.key, now.toEpochMilli())), now)
@@ -71,15 +71,17 @@ class AlarmRingService : Service() {
             AlarmNotifications.ringing(this, info),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
         )
-        val prefs = SharedPrefsStore.preferences(this)
+        // Before the first unlock after a reboot the settings cannot be read: ring with sound.
+        val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         val dndOn = isDoNotDisturbOn(this)
         val vibrates = SoundPolicy.vibrates(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)
         if (!vibrates) startSound()
         startVibration()
-        val store = SharedPrefsStore(this)
-        val now = Instant.now()
-        if (info.key.isNotEmpty()) AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.RANG, info.key, now.toEpochMilli())), now)
-        ActivityLog.record(store, ActivityLog.Kind.RANG, "${info.title} · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
+        SharedPrefsStore.storeIfUnlocked(this)?.let { store ->
+            val now = Instant.now()
+            if (info.key.isNotEmpty()) AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.RANG, info.key, now.toEpochMilli())), now)
+            ActivityLog.record(store, ActivityLog.Kind.RANG, "${info.title} · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
+        }
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, MAX_RING_MILLIS)
         return START_NOT_STICKY
@@ -159,7 +161,8 @@ class AlarmRingService : Service() {
 
     private fun logSoundFallback(text: String) {
         val title = ring?.title ?: "Alarm"
-        runCatching { ActivityLog.record(SharedPrefsStore(this), ActivityLog.Kind.FAIL, "$title: $text") }
+        val store = SharedPrefsStore.storeIfUnlocked(this) ?: return
+        runCatching { ActivityLog.record(store, ActivityLog.Kind.FAIL, "$title: $text") }
     }
 
     private fun requestFocus() {
