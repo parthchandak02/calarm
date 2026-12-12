@@ -99,13 +99,27 @@ nonisolated enum SmartArming {
     static let reasonLimit = 48
     static let titleLimit = 80
 
-    static let instructions = """
-        You decide whether a calendar event deserves a loud alarm so the person does not miss it. \
-        Arm meetings with other people, interviews, appointments, travel, deadlines and anything \
-        that would cost something to miss. Skip personal reminders, holds, focus blocks, events \
-        shown as free and entries that are only for information. When the person's past choices \
-        include a similar event, follow them. Give the reason in under 8 words.
+    /// The rules, word for word the same as Android `SmartArming.CRITERIA`.
+    static let criteria = """
+        You decide whether a calendar event deserves a loud alarm so the person does not miss it.
+        Arm:
+        - live meetings with other people: 1:1s, reviews, interviews, client calls, standups, team meetings
+        - appointments with a person or business: doctor, dentist, therapy, vet, haircut, school pickup, car service
+        - travel departures
+        - ceremonies and events the person attends: weddings, recitals, booked classes
+        - hard deadlines
+        Skip:
+        - all-day or very long blocks: vacation, out of office, holidays
+        - personal reminders and to-dos: water plants, birthdays, errands
+        - commute or travel-time blocks
+        - focus or heads-down time
+        - holds and tentative placeholders
+        - events shown as free
+        - optional or recorded broadcasts, and webinars with hundreds of invitees
+        Personal appointments get an alarm too. An event that repeats is not a reason to skip. When the person's past choices include a similar event, follow them.
         """
+
+    static let instructions = criteria + " Give the reason in under 8 words."
 
     // MARK: Applying decisions
 

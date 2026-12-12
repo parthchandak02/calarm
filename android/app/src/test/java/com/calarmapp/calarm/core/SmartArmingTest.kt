@@ -144,6 +144,8 @@ class SmartArmingTest {
         assertNull(SmartArming.parse("I think you should arm it"))
         assertNull(SmartArming.parse("MAYBE|not sure"))
         assertNull(SmartArming.parse(""))
+        assertEquals(SmartArmingVerdict(true, "team meeting"), SmartArming.parse("team meeting|ARM"))
+        assertEquals(SmartArmingVerdict(false, "personal reminder"), SmartArming.parse("personal reminder | **SKIP**."))
     }
 
     @Test fun exampleCountShrinksWithTheContextWindow() {

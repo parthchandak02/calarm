@@ -77,13 +77,29 @@ object SmartArming {
     const val TITLE_LIMIT = 80
     const val FALLBACK_REASON = "picked by the on-device model"
 
+    /** The rules, word for word the same as iOS `SmartArming.criteria`. */
+    const val CRITERIA = "You decide whether a calendar event deserves a loud alarm so the person does not miss it.\n" +
+        "Arm:\n" +
+        "- live meetings with other people: 1:1s, reviews, interviews, client calls, standups, team meetings\n" +
+        "- appointments with a person or business: doctor, dentist, therapy, vet, haircut, school pickup, car service\n" +
+        "- travel departures\n" +
+        "- ceremonies and events the person attends: weddings, recitals, booked classes\n" +
+        "- hard deadlines\n" +
+        "Skip:\n" +
+        "- all-day or very long blocks: vacation, out of office, holidays\n" +
+        "- personal reminders and to-dos: water plants, birthdays, errands\n" +
+        "- commute or travel-time blocks\n" +
+        "- focus or heads-down time\n" +
+        "- holds and tentative placeholders\n" +
+        "- events shown as free\n" +
+        "- optional or recorded broadcasts, and webinars with hundreds of invitees\n" +
+        "Personal appointments get an alarm too. An event that repeats is not a reason to skip. When the person's past choices include a similar event, follow them."
+
+    /** The example keeps Gemma from echoing the word "reason" back as its reason. */
+    const val ANSWER_FORMAT = "Answer with ARM or SKIP, a | and a reason of under 8 words, e.g. SKIP|personal reminder."
+
     /** The system turn (iOS: the session's instructions); a model without one gets them leading the prompt. */
-    const val INSTRUCTIONS = "You decide whether a calendar event deserves a loud alarm so the person does not miss it. " +
-        "Arm meetings with other people, interviews, appointments, travel, deadlines and anything " +
-        "that would cost something to miss. Skip personal reminders, holds, focus blocks, events " +
-        "shown as free and entries that are only for information. When the person's past choices " +
-        "include a similar event, follow them. Answer with exactly one line: ARM|reason or SKIP|reason, " +
-        "with the reason in under 8 words."
+    const val INSTRUCTIONS = "$CRITERIA $ANSWER_FORMAT"
 
     // Applying decisions
 
@@ -176,26 +192,29 @@ object SmartArming {
             lines += "Their past choices:"
             examples.forEach { lines += "- ${if (it.armed) "armed" else "no alarm"}: \"${clipped(it.title, TITLE_LIMIT)}\"" }
         }
-        lines += "Should this event get an alarm? Answer ARM|reason or SKIP|reason."
+        lines += "Should this event get an alarm? $ANSWER_FORMAT"
         return lines.joinToString("\n")
     }
 
     /**
-     * Reads `ARM|reason` or `SKIP|reason` from the model's text, tolerating case, spaces,
-     * markdown and a leading chatty line. Anything else is null: no decision, no change.
+     * Reads the first line with an ARM or SKIP field between bars, as in `kind|ARM` or
+     * `ARM|reason`, tolerating case, spaces, markdown and a leading chatty line; the other
+     * fields are the reason. Anything else is null: no decision, no change.
      */
     fun parse(text: String): SmartArmingVerdict? {
         for (rawLine in text.lineSequence()) {
             val line = rawLine.trim().trim('`', '*', '"', '\'', ' ').trim()
-            val bar = line.indexOf('|')
-            if (bar < 0) continue
-            val verdict = line.substring(0, bar).trim().trim('*', '`', ' ').uppercase(Locale.ROOT)
-            val arm = when (verdict) {
-                "ARM" -> true
-                "SKIP" -> false
-                else -> continue
+            if ('|' !in line) continue
+            val fields = line.split('|')
+            for ((index, field) in fields.withIndex()) {
+                val arm = when (field.trim().trim('*', '`', '"', '\'', '.', ' ').uppercase(Locale.ROOT)) {
+                    "ARM" -> true
+                    "SKIP" -> false
+                    else -> continue
+                }
+                val rest = fields.filterIndexed { i, f -> i != index && f.isNotBlank() }.joinToString(" ") { it.trim() }
+                return SmartArmingVerdict(arm, cleanReason(rest))
             }
-            return SmartArmingVerdict(arm, cleanReason(line.substring(bar + 1)))
         }
         return null
     }
