@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -284,6 +285,7 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Declined meetings")
     FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
     Footnote("Meetings you declined get no alarm unless you arm one yourself.")
+    SmartArmingSection(state, viewModel)
     PauseSection(state, viewModel)
     BoardSectionLabel("Tell me when an alarm moves")
     FlapPicker(listOf("OFF", "ON"), if (state.notifyAlarmChanges) 1 else 0, { viewModel.setNotifyAlarmChanges(it == 1) })
@@ -304,6 +306,27 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
         Footnote("Vibrating now because Do Not Disturb is on.", color = c.accent)
     }
     Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
+}
+
+/**
+ * Settings → Alarms → Smart arming. Shown only on phones with Gemini Nano (or able to download
+ * it); elsewhere, such as a Galaxy S10e, the section does not appear at all.
+ */
+@Composable
+private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    LaunchedEffect(Unit) { viewModel.checkSmartArming() }
+    val status = state.smartArmingStatus ?: return
+    if (status == com.calarmapp.calarm.data.GeminiNano.Status.UNAVAILABLE) return
+    val c = LocalCalarm.current
+    BoardSectionLabel("Smart arming · experimental")
+    FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
+    Footnote("The on-device model arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. Uses Gemini Nano on this phone; nothing leaves it.")
+    if (state.smartArming && status != com.calarmapp.calarm.data.GeminiNano.Status.AVAILABLE) {
+        Footnote(
+            if (status == com.calarmapp.calarm.data.GeminiNano.Status.DOWNLOADING) "Downloading the model. Smart arming starts once it is ready." else "The model isn't on this phone yet. Turn this off and on again to download it.",
+            color = c.accent,
+        )
+    }
 }
 
 /** Settings → Alarms → Pause all alarms: the day alarms resume, at local midnight starting it. */

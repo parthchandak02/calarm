@@ -13,12 +13,17 @@ import com.calarmapp.calarm.core.DefaultAlarmChange
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArming
+import com.calarmapp.calarm.core.SmartArmingCandidate
+import com.calarmapp.calarm.core.SmartArmingInput
+import com.calarmapp.calarm.data.GeminiNano
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.data.ScheduleRepository
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +60,9 @@ data class ScheduleUiState(
     val lastSync: Instant? = null,
     val loading: Boolean = false,
     val loaded: Boolean = false,
+    val smartArming: Boolean = false,
+    /** Null until checked; Settings offers smart arming only when Gemini Nano is or can be on the phone. */
+    val smartArmingStatus: GeminiNano.Status? = null,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
@@ -125,21 +133,121 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 lastSync = now,
                 loading = false,
                 loaded = true,
+                smartArming = prefs.smartArmingEnabled,
+                smartArmingStatus = previous.smartArmingStatus,
             )
+            runSmartArming()
         }
+    }
+
+    private val nano by lazy { GeminiNano() }
+    private var smartArmingJob: Job? = null
+
+    /** Called when the app comes to the screen: whether this phone has Gemini Nano at all. */
+    fun checkSmartArming() {
+        viewModelScope.launch {
+            val status = nano.status()
+            _state.value = _state.value.copy(smartArmingStatus = status)
+        }
+    }
+
+    /** On downloads the model first if needed; off removes every alarm the model added. */
+    fun setSmartArming(on: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                prefs.smartArmingEnabled = on
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, if (on) "on" else "off")
+            }
+            _state.value = _state.value.copy(smartArming = on)
+            if (!on) {
+                smartArmingJob?.cancel()
+                smartArmingJob = null
+            } else if (nano.status() == GeminiNano.Status.DOWNLOADABLE) {
+                _state.value = _state.value.copy(smartArmingStatus = GeminiNano.Status.DOWNLOADING)
+                val ok = nano.download()
+                _state.value = _state.value.copy(smartArmingStatus = if (ok) GeminiNano.Status.AVAILABLE else nano.status())
+            }
+            reload(reportAlarmChanges = false)
+        }
+    }
+
+    /**
+     * Asks Gemini Nano about each untouched, unarmed upcoming event, from the view model only:
+     * AICore refuses inference from the background. One run at a time; what it does not
+     * reach, the next refresh does. The model can only add alarms (see [SmartArming]).
+     */
+    private fun runSmartArming() {
+        if (!prefs.smartArmingEnabled || smartArmingJob?.isActive == true) return
+        smartArmingJob = viewModelScope.launch {
+            if (nano.status() != GeminiNano.Status.AVAILABLE) return@launch
+            val now = Instant.now()
+            val events = _state.value.events
+            val (pending, examples) = withContext(Dispatchers.IO) {
+                val stored = prefs.smartArmingDecisions
+                val candidates = events.map { event ->
+                    SmartArmingCandidate(
+                        input = SmartArmingInput(
+                            occurrenceId = event.id,
+                            title = event.title,
+                            calendarTitle = event.calendarTitle,
+                            start = event.start,
+                            durationMinutes = java.time.Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
+                            facts = event.facts,
+                            isBusyOnly = event.isBusyOnly,
+                        ),
+                        hasUserChoice = prefs.hasOverride(event.id),
+                        isDeclined = event.isDeclined,
+                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined),
+                    )
+                }
+                SmartArming.eligible(candidates, now).filter {
+                    SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it))
+                } to prefs.smartArmingExamples
+            }
+            if (pending.isEmpty()) return@launch
+            val usable = examples.takeLast(SmartArming.exampleCount(nano.tokenLimit()))
+            val fresh = SmartArming.run(pending, usable, nano)
+            val armed = withContext(Dispatchers.IO) {
+                if (!prefs.smartArmingEnabled) return@withContext 0
+                val keep = _state.value.events.map { it.id }.toSet()
+                val before = _state.value.events.filter { it.alarmEnabled }.map { it.id }.toSet()
+                val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh, keep)
+                prefs.smartArmingDecisions = decisions
+                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined).isNotEmpty() }
+                added.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "armed ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
+                added.size
+            }
+            if (armed > 0) reload(reportAlarmChanges = false)
+        }
+    }
+
+    private fun recordSmartArmingChoice(event: ScheduleEvent, armed: Boolean) {
+        if (!event.isBusyOnly) prefs.recordSmartArmingChoice(event.title, armed)
+    }
+
+    override fun onCleared() {
+        nano.close()
     }
 
     fun toggleArmed(event: ScheduleEvent) {
         if (!event.alarmEnabled) markTipDone(Tip.ARM_ALARM)
-        change { prefs.toggleArmed(event.id, event.isDeclined) }
+        change {
+            prefs.toggleArmed(event.id, event.isDeclined)
+            recordSmartArmingChoice(event, !event.alarmEnabled)
+        }
     }
 
     fun addOffset(event: ScheduleEvent, offset: AlarmOffset) = change {
         prefs.setAlarmOffsets(event.alarmOffsets + offset, event.id)
         if (event.isDeclined) prefs.markArmedByHandWhileDeclined(event.id)
+        recordSmartArmingChoice(event, true)
     }
 
-    fun removeOffset(event: ScheduleEvent, offset: AlarmOffset) = change { prefs.setAlarmOffsets(event.alarmOffsets - offset, event.id) }
+    fun removeOffset(event: ScheduleEvent, offset: AlarmOffset) = change {
+        prefs.setAlarmOffsets(event.alarmOffsets - offset, event.id)
+        recordSmartArmingChoice(event, (event.alarmOffsets - offset).isNotEmpty())
+    }
 
     /** The bell menu. Turning all on with "No alarm" as default uses 10 minutes, as iOS asks. */
     fun setAllArmed(on: Boolean) = change {

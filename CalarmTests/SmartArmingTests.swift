@@ -143,6 +143,11 @@ final class SmartArmingTests: XCTestCase {
         )
     }
 
+    func testInputKeyMatchesAndroid() {
+        // The same value is pinned in android/.../core/SmartArmingTest.kt.
+        XCTAssertEqual(SmartArming.inputKey(input("a")), "d07158a013637e02")
+    }
+
     // MARK: Prompt
 
     func testPromptCarriesOnlyTheEventFactsAndPastChoices() {

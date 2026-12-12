@@ -15,7 +15,7 @@ import java.util.Locale
  * rang, snoozed, dismissed, Do Not Disturb, pauses, failures. On this phone only, kept for seven days.
  */
 object ActivityLog {
-    enum class Kind { RESCHED, SYNC, RANG, SNOOZED, DISMISSED, FOCUS, TEST, PAUSE, FAIL;
+    enum class Kind { RESCHED, SYNC, RANG, SNOOZED, DISMISSED, FOCUS, TEST, PAUSE, SMART, FAIL;
         val label: String get() = name
     }
 
