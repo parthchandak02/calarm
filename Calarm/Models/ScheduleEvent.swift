@@ -21,6 +21,8 @@ struct ScheduleEvent: Identifiable, Equatable {
     var isBusyOnly: Bool = false
     /// The user declined this meeting in their calendar.
     var isDeclined: Bool = false
+    /// Attendees, organiser, RSVP and repetition, for smart arming only.
+    var facts = MeetingFacts()
 
     var alarmEnabled: Bool {
         !alarmOffsets.isEmpty
@@ -44,11 +46,6 @@ struct ScheduleEvent: Identifiable, Equatable {
     /// counted down to it after the real alarm had gone off.
     var nextAlarmDate: Date? {
         scheduledAlarms.first?.fireDate
-    }
-
-    /// Legacy helper used by list highlighting.
-    var alarmDate: Date {
-        nextAlarmDate ?? startDate
     }
 
     /// True when the calendar event has started and no alarms remain.

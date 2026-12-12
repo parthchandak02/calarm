@@ -57,7 +57,7 @@ update_checkout() {
 }
 
 # codesign over SSH needs the keychain unlocked inside that SSH session, so over SSH always
-# unlock. Elsewhere (at the Mac, or a herdr pane with SSH_CONNECTION cleared) only if locked.
+# unlock. Elsewhere (at the Mac, or an hc terminal with SSH_CONNECTION cleared) only if locked.
 unlock_keychain() {
   local keychain=~/Library/Keychains/login.keychain-db
   if [[ -n "${SSH_CONNECTION:-}" ]] || ! security show-keychain-info "$keychain" >/dev/null 2>&1; then

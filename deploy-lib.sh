@@ -38,35 +38,6 @@ log_header() {
     echo "======================================================"
 }
 
-# Progress indicators
-show_spinner() {
-    local -r pid=$1
-    local -r delay=0.1
-    local -r frames='|/-\'
-    
-    while kill -0 $pid 2>/dev/null; do
-        for frame in $(echo $frames | fold -w1); do
-            printf "\r⏳ $2 %c" "$frame"
-            sleep $delay
-        done
-    done
-    printf "\r"
-}
-
-run_with_progress() {
-    local cmd="$1"
-    local msg="$2"
-    
-    log_step "$msg"
-    if eval "$cmd" >/dev/null 2>&1; then
-        log_success "$msg completed"
-        return 0
-    else
-        log_error "$msg failed"
-        return 1
-    fi
-}
-
 # Return installed build number for a bundle id on a physical device (empty if missing).
 device_installed_build() {
     local device_id="$1"
@@ -114,23 +85,9 @@ verify_device_install() {
 }
 
 # Utility functions
-check_command() {
-    if ! command -v "$1" &> /dev/null; then
-        log_error "Command '$1' not found"
-        return 1
-    fi
-}
-
 check_file() {
     if [ ! -f "$1" ]; then
         log_error "File not found: $1"
-        return 1
-    fi
-}
-
-check_dir() {
-    if [ ! -d "$1" ]; then
-        log_error "Directory not found: $1"
         return 1
     fi
 }
@@ -242,17 +199,6 @@ echo_section() {
     log_info "$1"
 }
 
-echo_result() {
-    local status=$1
-    local message="$2"
-    
-    if [ $status -eq 0 ]; then
-        log_success "$message"
-    else
-        log_error "$message"
-    fi
-}
-
 # Live Activity monitoring functions
 monitor_live_activities() {
     local duration=${1:-15}
@@ -317,23 +263,6 @@ check_activity_status() {
     else
         log_warning "No Dynamic Island activity found"
     fi
-}
-
-# Monitor specific activity by ID
-monitor_activity_by_id() {
-    local activity_id="$1"
-    local duration=${2:-15}
-    
-    if [ -z "$activity_id" ]; then
-        log_error "Activity ID required"
-        return 1
-    fi
-    
-    echo_section "🎯 Monitoring Activity: $activity_id"
-    
-    run_with_timeout "$duration" xcrun simctl spawn booted log stream --predicate "
-        message CONTAINS \"$activity_id\"
-    " --info 2>/dev/null || true
 }
 
 # AlarmKit-specific debugging functions

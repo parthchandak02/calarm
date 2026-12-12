@@ -8,7 +8,6 @@ import Foundation
 /// Reads version metadata from the app bundle (Info.plist / Xcode build settings).
 enum AppBuildInfo {
     static let developerName = "Parth Chandak"
-    static let copyrightHolder = "Parth Chandak"
 
     static var appName: String {
         let display = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String

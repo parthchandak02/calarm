@@ -15,6 +15,24 @@ object DepartureBoard {
     fun nextRing(rings: List<Ring>, now: Instant): Ring? =
         rings.filter { it.fireTime.isAfter(now) }.minByOrNull { it.fireTime }
 
+    /** What the next-alarm board shows: a countdown, a running pause, or nothing armed. */
+    sealed interface Board {
+        data class Next(val ring: Ring) : Board
+        data class Paused(val until: Instant) : Board
+        data object Idle : Board
+    }
+
+    /** While alarms are paused the board says so instead of counting to a ring that will not sound. */
+    fun board(rings: List<Ring>, pausedUntil: Instant?, now: Instant): Board {
+        AlarmPause.activeUntil(pausedUntil, now)?.let { return Board.Paused(it) }
+        return nextRing(rings, now)?.let(Board::Next) ?: Board.Idle
+    }
+
+    const val PAUSED_TITLE = "ALARMS PAUSED"
+
+    fun pausedDetail(until: Instant, zone: ZoneId, locale: Locale = Locale.getDefault()): String =
+        "Alarms ring again from ${AlarmPause.dayText(until, zone, locale)}."
+
     /** `DD HH MM SS`, each two digits. Days cap at 99. */
     fun countdownGroups(until: Instant, now: Instant): List<String> {
         val seconds = Duration.between(now, until).seconds.coerceAtLeast(0)

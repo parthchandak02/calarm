@@ -390,6 +390,46 @@ final class AlarmEngineTests: XCTestCase {
         XCTAssertTrue(AlarmJournalStore.missed(now: clock.now.addingTimeInterval(3600)).isEmpty)
     }
 
+    // MARK: - Pause
+
+    func testPauseCancelsWithheldAlarmsAndKeepsLaterOnes() async {
+        let soon = TestEvents.event("soon", start: start(inMinutes: 60))
+        let later = TestEvents.event("later", start: start(inMinutes: 3 * 24 * 60))
+        await engine.reschedule(events: [soon, later], snoozeSeconds: snooze)
+        XCTAssertEqual(controller.stored.count, 2)
+
+        AlarmPause.persistedUntil = start(inMinutes: 24 * 60)
+        await engine.reschedule(events: [soon, later], snoozeSeconds: snooze, force: true)
+        await engine.cancelUndesiredAlarms(events: [soon, later])
+        XCTAssertEqual(controller.stored.map(\.id), [TestEvents.alarmID("later")])
+
+        AlarmPause.persistedUntil = nil
+        await engine.reschedule(events: [soon, later], snoozeSeconds: snooze)
+        XCTAssertEqual(Set(controller.stored.map(\.id)), [TestEvents.alarmID("soon"), TestEvents.alarmID("later")])
+    }
+
+    func testPauseLeavesASnoozeInProgressAlone() async {
+        let event = TestEvents.event("standup", start: start(inMinutes: 11), minutes: 60)
+        await engine.reschedule(events: [event], snoozeSeconds: snooze)
+        let id = TestEvents.alarmID("standup")
+        clock.advance(60)
+        controller.setState(.alerting, for: id)
+        engine.snooze(id: id)
+
+        AlarmPause.persistedUntil = start(inMinutes: 24 * 60)
+        clock.advance(60)
+        await engine.reschedule(events: [event], snoozeSeconds: snooze)
+        await engine.cancelUndesiredAlarms(events: [event])
+        XCTAssertEqual(controller.stored.map(\.id), [id], "a pause killed a snooze in progress")
+    }
+
+    func testPauseDoesNotStopTheTestAlarm() async {
+        AlarmPause.persistedUntil = start(inMinutes: 24 * 60)
+        let error = await engine.scheduleTestAlarm(snoozeSeconds: snooze, lead: .always)
+        XCTAssertNil(error)
+        XCTAssertEqual(controller.requests.count, 1)
+    }
+
     // MARK: - Test alarm
 
     func testTestAlarmFollowsTheLiveActivityLead() async {

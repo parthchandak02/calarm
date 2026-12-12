@@ -57,6 +57,31 @@ nonisolated struct GoogleCalendarEvent: Decodable {
     /// the one classification signal the Google path gets and the EventKit path cannot.
     let eventType: String?
     let attendees: [GoogleEventAttendee]?
+    let organizer: GoogleEventOrganizer?
+    /// `transparent` when the event does not block time (shown as free).
+    let transparency: String?
+
+    /// For smart arming. A personal event has no attendee list, so its count stays unknown.
+    var meetingFacts: MeetingFacts {
+        let me = attendees?.first { $0.isSelf == true }
+        return MeetingFacts(
+            attendeeCount: attendees?.count,
+            // Google sends `self` only when it is true.
+            isOrganizer: organizer.map { $0.isSelf == true },
+            response: me.flatMap { Self.responseText($0.responseStatus) },
+            isRecurring: recurringEventId != nil,
+            showsAsFree: transparency == "transparent"
+        )
+    }
+
+    static func responseText(_ status: String?) -> String? {
+        switch status {
+        case "accepted": "accepted"
+        case "tentative": "maybe"
+        case "needsAction": "not answered"
+        default: nil
+        }
+    }
 
     /// Google always includes the requesting user among `attendees`, even when the list is
     /// truncated, so `self` reliably carries their own RSVP.
@@ -112,6 +137,14 @@ nonisolated struct GoogleEventAttendee: Decodable {
     }
 }
 
+nonisolated struct GoogleEventOrganizer: Decodable {
+    let isSelf: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case isSelf = "self"
+    }
+}
+
 nonisolated struct GoogleEventDateTime: Decodable {
     let dateTime: String?
     let date: String?
@@ -129,6 +162,7 @@ nonisolated struct GoogleCalendarFetchedEvent: Equatable, Sendable {
     let isBusyOnly: Bool
     let occurrenceID: String
     var isDeclined: Bool = false
+    var facts = MeetingFacts()
 
     static func occurrenceID(googleEventID: String, startDate: Date) -> String {
         EventOccurrenceID(eventIdentifier: "google.\(googleEventID)", startDate: startDate).rawValue

@@ -19,6 +19,64 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
+  default. An on-device language model reads each upcoming event you have not touched (title,
+  calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand
+  choices) and may **arm** it with the default alarm; it can never disarm anything, your own
+  choices always win, declined meetings stay silent, and any error, refusal or 20 s timeout
+  changes nothing. Auto-armed rows read "AI · reason". Runs in the foreground after a sync, at
+  most 12 events per run. Both platforms use word-for-word the same rules (a test fails if
+  they drift). iPhone: Apple Foundation Models, offered when Apple Intelligence is available.
+  Android: CALarm's fine-tune of Gemma 3 1B (int4, 576 MB) on LiteRT-LM (`litertlm-android`
+  0.18.1, CPU, greedy), offered on phones with 4 GB RAM, downloaded once on Wi-Fi from the
+  repo's `model-gemma3-1b-calarm-v1` release and checked against its SHA-256; this is the
+  Android app's first INTERNET permission, used for that download only. The owner chose an
+  LLM over keyword rules and Gemma on every Android phone over Gemini Nano (2026-12-12).
+- **Smart-arming eval kit** (`scripts/smart-arming-eval/`): 126 synthetic events with expected
+  answers, harnesses for Apple Foundation Models, Gemma (Ollama, MLX, LiteRT-LM) and the open
+  Laya decision model, and `compare.py` (accuracy, arm recall, agreement, kappa). Holdout
+  (even ids, never tuned or trained on): Apple 88% / caught 97%; stock Gemma 3 1B 70%, 71%
+  agreement with Apple (kappa 0.18); **fine-tuned Gemma 89% / caught 100%, 84% agreement
+  (kappa 0.56)**, measured on the shipped .litertlm. Fine-tune: LoRA with MLX on 3,000
+  generated events labelled by Gemma 3 4B (never by Apple's model), converted with litert-torch
+  (`finetune.sh`). Laya was ruled out for phones: int8 ONNX fell from 70% to 56%.
+
+- **Pause all alarms until a date (iOS and Android).** Settings → Alarms → *Resume on* a date,
+  then *Pause alarms*. Rings before that day are held back; rings from that day on stay
+  scheduled, so the pause ends by itself even if CALarm is never opened. Per-event arming is
+  untouched. The home board reads ALARMS PAUSED with the resume date. Key
+  `calarm.alarm.pausedUntil` on both (`AlarmPause`). From the 2026-12-12 feature scout (Go
+  Time, Calerto, Today Planned have it).
+- **A quiet notice when a calendar change moves or removes an armed alarm (iOS and Android).**
+  Each sync compares its rings with the last sync's (`AlarmChangeSummary`); a move of a minute
+  or more, or a ring that will no longer happen, posts one silent notification and always goes
+  to Settings → Status. Changes the user made in the app are not reported. Settings → Alarms →
+  *Tell me when an alarm moves* (default ON, key `calarm.alarm.notifyAlarmChanges`). iOS asks for
+  provisional notification permission only when there is a first change to report, so there
+  is no new launch prompt. From Beacon 1.0.4/1.1.4.
+- **Android: a ring can no longer fail silently.** If the alarm sound will not load, CALarm
+  tries the default alarm and ringtone, then plays a generated beep (`AlarmTone`), and logs it.
+  It takes transient audio focus while ringing, and rings quietly (with vibration) when the
+  phone is already on a call. Pattern from AOSP DeskClock's `AsyncRingtonePlayer`.
+- **Android: Status warns what could keep an alarm from being heard** (`RingHealth`): alarm
+  volume off or low, vibrate-instead on, and battery optimisation, with a button for the
+  system request and steps for Samsung and Xiaomi. Red warnings also show on the schedule.
+- **Android: alarms re-arm after a reboot before the phone is unlocked** (Direct Boot,
+  `LockedBootReceiver` + `BootPlan` in device-protected storage). Before, an overnight reboot
+  meant no ring until the phone was unlocked (Fossify Clock #17). Before unlock the ring uses
+  safe defaults: sound on, 5-minute snooze, no journal writes.
+
+### Removed
+
+- About 650 lines of dead code and stale release docs: unused App Intents (`OpenAlarmApp`,
+  `PauseAlarmIntent`, `ResumeAlarmIntent`), `AlarmScheduler` forwarders and unused members,
+  unused Android helpers (`InMemoryStore` moved to tests), the fastlane lanes that bypassed
+  `ship.sh` (`build_release`, `release`, `precheck_metadata`, `bump_build`),
+  `APP_STORE_CHECKLIST.md`, `scripts/capture-screenshots.sh`, unused `deploy-lib.sh` functions,
+  `docs/app-store/PRIVACY_POLICY_OUTLINE.md`. The `herdr-remote-build` skill now teaches `hc`.
+
+### Added (Android parity)
+
 - **Android reaches feature parity with the iPhone (for the version after 1.0.0).** Audited
   every iPhone feature on 2026-12-11 and ported the missing ones: a moved or re-created meeting
   keeps its alarm (`EventContinuity`, with the last sync's occurrences stored); a ring that never

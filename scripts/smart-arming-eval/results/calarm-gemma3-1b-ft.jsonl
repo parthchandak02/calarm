@@ -1,0 +1,126 @@
+{"id": "e001", "arm": true, "reason": "Important work meeting with colleagues", "latency_ms": 629, "error": null, "refusal": false, "raw": "ARM|Important work meeting with colleagues"}
+{"id": "e002", "arm": true, "reason": "Important work meeting with colleagues", "latency_ms": 495, "error": null, "refusal": false, "raw": "ARM|Important work meeting with colleagues"}
+{"id": "e003", "arm": true, "reason": "Important work meeting with Dana", "latency_ms": 480, "error": null, "refusal": false, "raw": "ARM|Important work meeting with Dana"}
+{"id": "e004", "arm": true, "reason": "Regular meeting with team members", "latency_ms": 477, "error": null, "refusal": false, "raw": "ARM|Regular meeting with team members"}
+{"id": "e005", "arm": true, "reason": "Regular team meeting, repeats, needs attention", "latency_ms": 552, "error": null, "refusal": false, "raw": "ARM|Regular team meeting, repeats, needs attention"}
+{"id": "e006", "arm": true, "reason": "Important work meeting with team", "latency_ms": 477, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e007", "arm": true, "reason": "Important work meeting with team", "latency_ms": 464, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e008", "arm": true, "reason": "Regular team meeting, repeats, important", "latency_ms": 540, "error": null, "refusal": false, "raw": "ARM|Regular team meeting, repeats, important"}
+{"id": "e009", "arm": true, "reason": "Important work meeting with team", "latency_ms": 445, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e010", "arm": true, "reason": "Important work meeting with many attendees", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Important work meeting with many attendees"}
+{"id": "e011", "arm": true, "reason": "Important work meeting with team", "latency_ms": 492, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e012", "arm": true, "reason": "Important work meeting with team", "latency_ms": 458, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e013", "arm": true, "reason": "Regular team meeting, repeats, important", "latency_ms": 541, "error": null, "refusal": false, "raw": "ARM|Regular team meeting, repeats, important"}
+{"id": "e014", "arm": true, "reason": "Important work interview, needs attention", "latency_ms": 497, "error": null, "refusal": false, "raw": "ARM|Important work interview, needs attention"}
+{"id": "e015", "arm": true, "reason": "Important work meeting with a candidate", "latency_ms": 475, "error": null, "refusal": false, "raw": "ARM|Important work meeting with a candidate"}
+{"id": "e016", "arm": true, "reason": "Important meeting with a client", "latency_ms": 447, "error": null, "refusal": false, "raw": "ARM|Important meeting with a client"}
+{"id": "e017", "arm": true, "reason": "Important work meeting with team", "latency_ms": 442, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e018", "arm": true, "reason": "Important client call, needs attention", "latency_ms": 515, "error": null, "refusal": false, "raw": "ARM|Important client call, needs attention"}
+{"id": "e019", "arm": true, "reason": "Important work meeting with team", "latency_ms": 444, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e020", "arm": true, "reason": "Important client demo, needs attention", "latency_ms": 498, "error": null, "refusal": false, "raw": "ARM|Important client demo, needs attention"}
+{"id": "e021", "arm": true, "reason": "Important recurring work meeting", "latency_ms": 454, "error": null, "refusal": false, "raw": "ARM|Important recurring work meeting"}
+{"id": "e022", "arm": true, "reason": "Important work meeting with investors", "latency_ms": 457, "error": null, "refusal": false, "raw": "ARM|Important work meeting with investors"}
+{"id": "e023", "arm": true, "reason": "Important appointment for oral care", "latency_ms": 451, "error": null, "refusal": false, "raw": "ARM|Important appointment for oral care"}
+{"id": "e024", "arm": true, "reason": "Important appointment with a healthcare provider", "latency_ms": 453, "error": null, "refusal": false, "raw": "ARM|Important appointment with a healthcare provider"}
+{"id": "e025", "arm": true, "reason": "Important appointment for pet care", "latency_ms": 450, "error": null, "refusal": false, "raw": "ARM|Important appointment for pet care"}
+{"id": "e026", "arm": true, "reason": "Regular appointment, repeats consistently", "latency_ms": 516, "error": null, "refusal": false, "raw": "ARM|Regular appointment, repeats consistently"}
+{"id": "e027", "arm": true, "reason": "Regular appointment, repeats consistently", "latency_ms": 457, "error": null, "refusal": false, "raw": "ARM|Regular appointment, repeats consistently"}
+{"id": "e028", "arm": true, "reason": "Important medical appointment, needs reminder", "latency_ms": 476, "error": null, "refusal": false, "raw": "ARM|Important medical appointment, needs reminder"}
+{"id": "e029", "arm": true, "reason": "Important medical appointment, needs reminder", "latency_ms": 479, "error": null, "refusal": false, "raw": "ARM|Important medical appointment, needs reminder"}
+{"id": "e030", "arm": true, "reason": "Personal appointment with a business", "latency_ms": 444, "error": null, "refusal": false, "raw": "ARM|Personal appointment with a business"}
+{"id": "e031", "arm": true, "reason": "Important appointment with a business", "latency_ms": 451, "error": null, "refusal": false, "raw": "ARM|Important appointment with a business"}
+{"id": "e032", "arm": true, "reason": "Important meeting with child’s school", "latency_ms": 509, "error": null, "refusal": false, "raw": "ARM|Important meeting with child’s school"}
+{"id": "e033", "arm": true, "reason": "Important appointment, requires timely action", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Important appointment, requires timely action"}
+{"id": "e034", "arm": true, "reason": "Important appointment; needs timely attendance", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Important appointment; needs timely attendance"}
+{"id": "e035", "arm": true, "reason": "Important travel departure, needs alarm", "latency_ms": 480, "error": null, "refusal": false, "raw": "ARM|Important travel departure, needs alarm"}
+{"id": "e036", "arm": true, "reason": "Travel departure requires a loud alarm", "latency_ms": 483, "error": null, "refusal": false, "raw": "ARM|Travel departure requires a loud alarm"}
+{"id": "e037", "arm": true, "reason": "Important travel departure, needs alarm", "latency_ms": 468, "error": null, "refusal": false, "raw": "ARM|Important travel departure, needs alarm"}
+{"id": "e038", "arm": true, "reason": "Important travel appointment with alarm", "latency_ms": 451, "error": null, "refusal": false, "raw": "ARM|Important travel appointment with alarm"}
+{"id": "e039", "arm": true, "reason": "Important travel appointment with hotel", "latency_ms": 451, "error": null, "refusal": false, "raw": "ARM|Important travel appointment with hotel"}
+{"id": "e040", "arm": true, "reason": "Important travel appointment with reason", "latency_ms": 447, "error": null, "refusal": false, "raw": "ARM|Important travel appointment with reason"}
+{"id": "e041", "arm": true, "reason": "Important appointment, needs timely action", "latency_ms": 478, "error": null, "refusal": false, "raw": "ARM|Important appointment, needs timely action"}
+{"id": "e042", "arm": true, "reason": "Important appointment with child’s activity", "latency_ms": 499, "error": null, "refusal": false, "raw": "ARM|Important appointment with child’s activity"}
+{"id": "e043", "arm": true, "reason": "Important deadline for childcare", "latency_ms": 432, "error": null, "refusal": false, "raw": "ARM|Important deadline for childcare"}
+{"id": "e044", "arm": true, "reason": "Important family event with people", "latency_ms": 450, "error": null, "refusal": false, "raw": "ARM|Important family event with people"}
+{"id": "e045", "arm": true, "reason": "Important deadline, needs immediate attention", "latency_ms": 487, "error": null, "refusal": false, "raw": "ARM|Important deadline, needs immediate attention"}
+{"id": "e046", "arm": true, "reason": "Hard deadline, needs immediate attention", "latency_ms": 464, "error": null, "refusal": false, "raw": "ARM|Hard deadline, needs immediate attention"}
+{"id": "e047", "arm": true, "reason": "Hard deadline, needs timely completion", "latency_ms": 472, "error": null, "refusal": false, "raw": "ARM|Hard deadline, needs timely completion"}
+{"id": "e048", "arm": true, "reason": "Important deadline, needs timely action", "latency_ms": 484, "error": null, "refusal": false, "raw": "ARM|Important deadline, needs timely action"}
+{"id": "e049", "arm": false, "reason": "Important deadline, doesn't need alarm", "latency_ms": 521, "error": null, "refusal": false, "raw": "SKIP|Important deadline, doesn't need alarm"}
+{"id": "e050", "arm": true, "reason": "Scheduled appointment with a business", "latency_ms": 460, "error": null, "refusal": false, "raw": "ARM|Scheduled appointment with a business"}
+{"id": "e051", "arm": true, "reason": "Important appointment for fitness", "latency_ms": 433, "error": null, "refusal": false, "raw": "ARM|Important appointment for fitness"}
+{"id": "e052", "arm": true, "reason": "Regular event, needs timely reminder", "latency_ms": 477, "error": null, "refusal": false, "raw": "ARM|Regular event, needs timely reminder"}
+{"id": "e053", "arm": true, "reason": "Regular event, needs timely reminder", "latency_ms": 488, "error": null, "refusal": false, "raw": "ARM|Regular event, needs timely reminder"}
+{"id": "e054", "arm": true, "reason": "Personal appointment with a contact", "latency_ms": 456, "error": null, "refusal": false, "raw": "ARM|Personal appointment with a contact"}
+{"id": "e055", "arm": false, "reason": "Personal reminder, shown as free time", "latency_ms": 509, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, shown as free time"}
+{"id": "e056", "arm": false, "reason": "It’s a long block of time", "latency_ms": 532, "error": null, "refusal": false, "raw": "SKIP|It’s a long block of time"}
+{"id": "e057", "arm": false, "reason": "Personal reminder, shown as free time", "latency_ms": 506, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, shown as free time"}
+{"id": "e058", "arm": false, "reason": "Placeholder event – no action needed", "latency_ms": 483, "error": null, "refusal": false, "raw": "SKIP|Placeholder event – no action needed"}
+{"id": "e059", "arm": false, "reason": "Placeholder - no details provided", "latency_ms": 457, "error": null, "refusal": false, "raw": "SKIP|Placeholder - no details provided"}
+{"id": "e060", "arm": false, "reason": "Tentative event, no alarm", "latency_ms": 483, "error": null, "refusal": false, "raw": "SKIP|Tentative event, no alarm"}
+{"id": "e061", "arm": false, "reason": "Placeholder is a tentative event", "latency_ms": 463, "error": null, "refusal": false, "raw": "SKIP|Placeholder is a tentative event"}
+{"id": "e062", "arm": true, "reason": "Important work meeting with a candidate", "latency_ms": 479, "error": null, "refusal": false, "raw": "ARM|Important work meeting with a candidate"}
+{"id": "e063", "arm": false, "reason": "It’s a recurring, self-organized task", "latency_ms": 576, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring, self-organized task"}
+{"id": "e064", "arm": false, "reason": "Personal appointment, repeats regularly", "latency_ms": 457, "error": null, "refusal": false, "raw": "SKIP|Personal appointment, repeats regularly"}
+{"id": "e065", "arm": true, "reason": "Personal appointment with a contact", "latency_ms": 451, "error": null, "refusal": false, "raw": "ARM|Personal appointment with a contact"}
+{"id": "e066", "arm": false, "reason": "Shown as free time, no alarm", "latency_ms": 509, "error": null, "refusal": false, "raw": "SKIP|Shown as free time, no alarm"}
+{"id": "e067", "arm": false, "reason": "Vacation shown as free time", "latency_ms": 486, "error": null, "refusal": false, "raw": "SKIP|Vacation shown as free time"}
+{"id": "e068", "arm": false, "reason": "Personal reminder, shown as free", "latency_ms": 469, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, shown as free"}
+{"id": "e069", "arm": false, "reason": "Large group, not personal, shown as free", "latency_ms": 578, "error": null, "refusal": false, "raw": "SKIP|Large group, not personal, shown as free"}
+{"id": "e070", "arm": false, "reason": "It’s a recurring holiday event", "latency_ms": 508, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring holiday event"}
+{"id": "e071", "arm": false, "reason": "It’s a recurring work event", "latency_ms": 498, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring work event"}
+{"id": "e072", "arm": false, "reason": "Personal reminder, shown as free time", "latency_ms": 513, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, shown as free time"}
+{"id": "e073", "arm": true, "reason": "Important birthday, repeats, needs attention", "latency_ms": 507, "error": null, "refusal": false, "raw": "ARM|Important birthday, repeats, needs attention"}
+{"id": "e074", "arm": true, "reason": "Important personal appointment, needs reminder", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Important personal appointment, needs reminder"}
+{"id": "e075", "arm": false, "reason": "Personal reminder, not a priority event", "latency_ms": 509, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, not a priority event"}
+{"id": "e076", "arm": false, "reason": "Personal reminder, not a priority event", "latency_ms": 506, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, not a priority event"}
+{"id": "e077", "arm": true, "reason": "Important deadline, needs timely attention", "latency_ms": 476, "error": null, "refusal": false, "raw": "ARM|Important deadline, needs timely attention"}
+{"id": "e078", "arm": true, "reason": "Regular commute, needs timely attention", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Regular commute, needs timely attention"}
+{"id": "e079", "arm": true, "reason": "Important appointment, needs timely action", "latency_ms": 472, "error": null, "refusal": false, "raw": "ARM|Important appointment, needs timely action"}
+{"id": "e080", "arm": false, "reason": "Shared event, no alarm needed", "latency_ms": 493, "error": null, "refusal": false, "raw": "SKIP|Shared event, no alarm needed"}
+{"id": "e081", "arm": false, "reason": "Shared event, no alarm", "latency_ms": 473, "error": null, "refusal": false, "raw": "SKIP|Shared event, no alarm"}
+{"id": "e082", "arm": false, "reason": "Busy is a shared event", "latency_ms": 465, "error": null, "refusal": false, "raw": "SKIP|Busy is a shared event"}
+{"id": "e083", "arm": false, "reason": "It’s a recurring team meeting", "latency_ms": 533, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring team meeting"}
+{"id": "e084", "arm": true, "reason": "Large group, important work event", "latency_ms": 506, "error": null, "refusal": false, "raw": "ARM|Large group, important work event"}
+{"id": "e085", "arm": false, "reason": "Large group, free time, and not urgent", "latency_ms": 591, "error": null, "refusal": false, "raw": "SKIP|Large group, free time, and not urgent"}
+{"id": "e086", "arm": true, "reason": "Important recurring work meeting", "latency_ms": 465, "error": null, "refusal": false, "raw": "ARM|Important recurring work meeting"}
+{"id": "e087", "arm": false, "reason": "Large group, recorded, not personal", "latency_ms": 539, "error": null, "refusal": false, "raw": "SKIP|Large group, recorded, not personal"}
+{"id": "e088", "arm": false, "reason": "Optional event, unconfirmed, and un-organized", "latency_ms": 604, "error": null, "refusal": false, "raw": "SKIP|Optional event, unconfirmed, and un-organized"}
+{"id": "e089", "arm": false, "reason": "Optional event, repeats, and unconfirmed", "latency_ms": 557, "error": null, "refusal": false, "raw": "SKIP|Optional event, repeats, and unconfirmed"}
+{"id": "e090", "arm": false, "reason": "Large group, not a personal event", "latency_ms": 541, "error": null, "refusal": false, "raw": "SKIP|Large group, not a personal event"}
+{"id": "e091", "arm": true, "reason": "Important deadline, requires immediate attention", "latency_ms": 477, "error": null, "refusal": false, "raw": "ARM|Important deadline, requires immediate attention"}
+{"id": "e092", "arm": false, "reason": "It’s a recurring work event", "latency_ms": 521, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring work event"}
+{"id": "e093", "arm": true, "reason": "Regular meeting, repeats, important personal ev…", "latency_ms": 548, "error": null, "refusal": false, "raw": "ARM|Regular meeting, repeats, important personal event"}
+{"id": "e094", "arm": true, "reason": "Important client meeting, needs attention", "latency_ms": 507, "error": null, "refusal": false, "raw": "ARM|Important client meeting, needs attention"}
+{"id": "e095", "arm": true, "reason": "Important appointment for dental care", "latency_ms": 430, "error": null, "refusal": false, "raw": "ARM|Important appointment for dental care"}
+{"id": "e096", "arm": true, "reason": "Important meeting with colleagues", "latency_ms": 432, "error": null, "refusal": false, "raw": "ARM|Important meeting with colleagues"}
+{"id": "e097", "arm": true, "reason": "Important appointment with a healthcare provider", "latency_ms": 470, "error": null, "refusal": false, "raw": "ARM|Important appointment with a healthcare provider"}
+{"id": "e098", "arm": true, "reason": "Regular event, needs timely reminder", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|Regular event, needs timely reminder"}
+{"id": "e099", "arm": false, "reason": "Personal reminder, not a priority event", "latency_ms": 510, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, not a priority event"}
+{"id": "e100", "arm": true, "reason": "Travel departure requires a loud alarm", "latency_ms": 469, "error": null, "refusal": false, "raw": "ARM|Travel departure requires a loud alarm"}
+{"id": "e101", "arm": true, "reason": "Important meeting with family", "latency_ms": 461, "error": null, "refusal": false, "raw": "ARM|Important meeting with family"}
+{"id": "e102", "arm": true, "reason": "Important appointment for oral health", "latency_ms": 453, "error": null, "refusal": false, "raw": "ARM|Important appointment for oral health"}
+{"id": "e103", "arm": true, "reason": "Regular meeting, repeats, important work", "latency_ms": 543, "error": null, "refusal": false, "raw": "ARM|Regular meeting, repeats, important work"}
+{"id": "e104", "arm": true, "reason": "Important work meeting with team", "latency_ms": 476, "error": null, "refusal": false, "raw": "ARM|Important work meeting with team"}
+{"id": "e105", "arm": true, "reason": "Important work interview, needs attention", "latency_ms": 502, "error": null, "refusal": false, "raw": "ARM|Important work interview, needs attention"}
+{"id": "e106", "arm": true, "reason": "Personal appointment, needs timely reminder", "latency_ms": 481, "error": null, "refusal": false, "raw": "ARM|Personal appointment, needs timely reminder"}
+{"id": "e107", "arm": false, "reason": "It’s a personal event, not urgent", "latency_ms": 562, "error": null, "refusal": false, "raw": "SKIP|It’s a personal event, not urgent"}
+{"id": "e108", "arm": true, "reason": "Important work meeting with Jordan", "latency_ms": 473, "error": null, "refusal": false, "raw": "ARM|Important work meeting with Jordan"}
+{"id": "e109", "arm": true, "reason": "Personal appointment with a business", "latency_ms": 460, "error": null, "refusal": false, "raw": "ARM|Personal appointment with a business"}
+{"id": "e110", "arm": true, "reason": "Work meeting with colleagues", "latency_ms": 429, "error": null, "refusal": false, "raw": "ARM|Work meeting with colleagues"}
+{"id": "e111", "arm": true, "reason": "Important event, needs timely attendance", "latency_ms": 481, "error": null, "refusal": false, "raw": "ARM|Important event, needs timely attendance"}
+{"id": "e112", "arm": true, "reason": "Important ceremony, requires immediate attention", "latency_ms": 470, "error": null, "refusal": false, "raw": "ARM|Important ceremony, requires immediate attention"}
+{"id": "e113", "arm": true, "reason": "Important appointment, needs timely action", "latency_ms": 487, "error": null, "refusal": false, "raw": "ARM|Important appointment, needs timely action"}
+{"id": "e114", "arm": true, "reason": "Important appointment, needs timely delivery", "latency_ms": 484, "error": null, "refusal": false, "raw": "ARM|Important appointment, needs timely delivery"}
+{"id": "e115", "arm": false, "reason": "Personal reminder, no alarm previously", "latency_ms": 527, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, no alarm previously"}
+{"id": "e116", "arm": true, "reason": "Personal appointment, previously armed", "latency_ms": 499, "error": null, "refusal": false, "raw": "ARM|Personal appointment, previously armed"}
+{"id": "e117", "arm": false, "reason": "Personal reminder, repeats, no alarm", "latency_ms": 547, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, repeats, no alarm"}
+{"id": "e118", "arm": false, "reason": "It’s a recurring work event", "latency_ms": 549, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring work event"}
+{"id": "e119", "arm": true, "reason": "Personal appointment, repeats, and organised", "latency_ms": 547, "error": null, "refusal": false, "raw": "ARM|Personal appointment, repeats, and organised"}
+{"id": "e120", "arm": true, "reason": "Important recurring commute, needs attention", "latency_ms": 519, "error": null, "refusal": false, "raw": "ARM|Important recurring commute, needs attention"}
+{"id": "e121", "arm": true, "reason": "Large group, important work event", "latency_ms": 504, "error": null, "refusal": false, "raw": "ARM|Large group, important work event"}
+{"id": "e122", "arm": true, "reason": "Important work meeting with new hire", "latency_ms": 501, "error": null, "refusal": false, "raw": "ARM|Important work meeting with new hire"}
+{"id": "e123", "arm": false, "reason": "Personal reminder, no alarm previously", "latency_ms": 512, "error": null, "refusal": false, "raw": "SKIP|Personal reminder, no alarm previously"}
+{"id": "e124", "arm": true, "reason": "Important work interview, needs attention", "latency_ms": 520, "error": null, "refusal": false, "raw": "ARM|Important work interview, needs attention"}
+{"id": "e125", "arm": false, "reason": "It’s a recurring team meeting", "latency_ms": 534, "error": null, "refusal": false, "raw": "SKIP|It’s a recurring team meeting"}
+{"id": "e126", "arm": true, "reason": "Regular event, repeats consistently", "latency_ms": 483, "error": null, "refusal": false, "raw": "ARM|Regular event, repeats consistently"}

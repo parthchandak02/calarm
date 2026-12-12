@@ -21,7 +21,7 @@ Agent-maintained backlog from UI audits (Aug 2026). Pick items by priority; mark
 | 8 | Standardize row vertical padding (12 or 14) | `SettingsSheet.swift`, `CalarmComponents.swift` |
 | 9 | Shared primary/secondary/destructive button styles | New in `CalarmComponents.swift`; replace `ScheduleView` `.borderedProminent` |
 | 10 | Pick one next-alarm signal | `ScheduleView.swift` banner vs NEXT chip vs row highlight |
-| 11 | Named accent surface opacities | `CalarmTheme.swift` — `accentSubtle`, `accentSelected` |
+| 11 | Named accent surface opacities | `CalarmTheme.swift` — `accentSelected` |
 | 12 | Consolidate bell menu into `CalarmToolbarIconButton` | `CalarmComponents.swift:51-61` |
 | 13 | Shared toggle row wrapper | `SettingsSheet.swift` calendar toggles |
 | 14 | Unify dismiss button styling (Done vs Cancel) | `SettingsSheet`, `EventDetailView`, `AlarmOffsetListPicker` |

@@ -69,7 +69,7 @@ nonisolated struct OutlookCalendarAPIClient: Sendable {
 
     static let eventFields = [
         "id", "subject", "isAllDay", "isCancelled", "showAs", "sensitivity",
-        "start", "end", "location", "responseStatus", "isOrganizer",
+        "start", "end", "location", "responseStatus", "isOrganizer", "attendees", "type",
     ]
 
     static func calendarViewURL(calendarID: String, start: Date, end: Date) -> URL? {

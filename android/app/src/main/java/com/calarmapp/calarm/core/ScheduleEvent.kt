@@ -16,6 +16,10 @@ data class ScheduleEvent(
     val alarmOffsets: List<AlarmOffset> = emptyList(),
     val isDeclined: Boolean = false,
     val isBusyOnly: Boolean = false,
+    /** Attendees, organiser, RSVP and repetition, for smart arming only. */
+    val facts: MeetingFacts = MeetingFacts(),
+    /** Why smart arming armed it, while that alarm still stands. */
+    val smartReason: String? = null,
 ) {
     val alarmEnabled: Boolean get() = alarmOffsets.isNotEmpty()
 

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.CalendarRows
+import com.calarmapp.calarm.core.MeetingFacts
 import com.calarmapp.calarm.core.OccurrenceId
 import java.time.Duration
 import java.time.Instant
@@ -23,6 +24,7 @@ data class RawEvent(
     val calendarTitle: String,
     val calendarColor: Int?,
     val isDeclined: Boolean,
+    val facts: MeetingFacts = MeetingFacts(),
 )
 
 /**
@@ -77,6 +79,11 @@ class CalendarRepository(private val context: Context) {
             CalendarContract.Instances.SELF_ATTENDEE_STATUS,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.STATUS,
+            CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.ORIGINAL_ID,
+            CalendarContract.Instances.AVAILABILITY,
+            CalendarContract.Instances.IS_ORGANIZER,
+            CalendarContract.Instances.HAS_ATTENDEE_DATA,
         )
         val result = mutableListOf<RawEvent>()
         context.contentResolver.query(
@@ -100,9 +107,24 @@ class CalendarRepository(private val context: Context) {
                     calendarTitle = c.getString(6) ?: "",
                     calendarColor = if (c.isNull(7)) null else c.getInt(7),
                     isDeclined = !c.isNull(8) && c.getInt(8) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED,
+                    facts = MeetingFacts(
+                        // The provider has no attendee count on an instance; a per-event query
+                        // for it is not worth a sync's time, so the model goes without.
+                        isOrganizer = if (c.isNull(14) || c.getInt(15) != 1) null else c.getString(14) == "1",
+                        response = if (c.isNull(8)) null else responseText(c.getInt(8)),
+                        isRecurring = !c.isNull(11) || !c.isNull(12),
+                        showsAsFree = if (c.isNull(13)) null else c.getInt(13) == CalendarContract.Events.AVAILABILITY_FREE,
+                    ),
                 )
             }
         }
         return result
+    }
+
+    private fun responseText(status: Int): String? = when (status) {
+        CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED -> "accepted"
+        CalendarContract.Attendees.ATTENDEE_STATUS_TENTATIVE -> "maybe"
+        CalendarContract.Attendees.ATTENDEE_STATUS_INVITED -> "not answered"
+        else -> null
     }
 }

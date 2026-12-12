@@ -230,12 +230,6 @@ final class AlarmEngine {
         }
     }
 
-    func cancelAll(for occurrenceID: String) async {
-        for offset in AlarmOffsetOption.schedulableOffsets {
-            await cancel(occurrenceID: occurrenceID, offset: offset)
-        }
-    }
-
     @discardableResult
     func cancel(occurrenceID: String, offset: AlarmOffsetOption) async -> Bool {
         let id = stableAlarmID(for: occurrenceID, offset: offset)
@@ -318,20 +312,6 @@ final class AlarmEngine {
     func hasAlertingAlarms() -> Bool {
         guard let alarms = try? controller.alarms() else { return false }
         return alarms.contains(where: \.isAlerting)
-    }
-
-    func hasActiveCountdown() -> Bool {
-        hasActiveUpcomingCountdown()
-    }
-
-    /// Only defer reschedules while a future alarm is actively counting down.
-    func hasActiveUpcomingCountdown() -> Bool {
-        guard let alarms = try? controller.alarms() else { return false }
-        return alarms.contains { alarm in
-            guard alarm.state == .countdown else { return false }
-            guard let fireDate = Self.intendedFireDate(for: alarm) else { return true }
-            return AlarmSchedulingHelpers.hasUpcomingFireDate(fireDate, now: now)
-        }
     }
 
     // MARK: - Reconcile
@@ -504,23 +484,27 @@ final class AlarmEngine {
             vibrates: AlarmSoundPolicy.vibratesNow,
             lead: LiveActivityLead.persisted,
             rangFireDates: Self.storedDateMap(CalarmPersistence.Key.rangFireDates),
+            pausedUntil: AlarmPause.persistedUntil,
             now: now
         )
     }
 
     /// One instance per upcoming alarm minute: exactly one ring per chosen offset, vibrating
-    /// or not. An alarm ID that already rang for its fire date is left out.
+    /// or not. An alarm ID that already rang for its fire date is left out, and so is a ring
+    /// that falls inside a pause.
     static func desiredInstances(
         events: [ScheduleEvent],
         vibrates: Bool,
         lead: LiveActivityLead,
         rangFireDates: [UUID: Date],
+        pausedUntil: Date? = nil,
         now: Date
     ) -> [DesiredInstance] {
         let sources = events.flatMap { event in
             event.alarmOffsets
                 .map { ScheduledAlarm(offset: $0, fireDate: $0.fireDate(for: event.startDate)) }
                 .filter { $0.fireDate > now }
+                .filter { !AlarmPause.withholds(fireDate: $0.fireDate, pausedUntil: pausedUntil, now: now) }
                 .map { (event: event, alarm: $0) }
         }
         let sourceByKey = Dictionary(

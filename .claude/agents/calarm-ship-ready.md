@@ -16,8 +16,8 @@ Read all Swift in `Calarm/` and `CalarmWidgetExtension/`. Check:
 - **Truth in advertising**: store copy, README, and in-app behavior must match (no snooze if not implemented, etc.)
 - **Permissions**: calendar + AlarmKit denied/revoked states; refresh auth on `didBecomeActive`
 - **Widget extension**: ship only Live Activity; no Xcode template widgets/controls
-- **App Intents**: pause/resume/stop must call `AlarmManager.shared` — not `print`
-- **Dead code**: unused views (`ContentView`, orphaned timeline), stub files
+- **App Intents**: `StopAlarmIntent` / `SnoozeAlarmIntent` must go through `AlarmScheduler` (steps in `AlarmEngine`) — not `print`
+- **Dead code**: views not reachable from `CalarmRootView` (in `Calarm/CalarmApp.swift`), stub files
 - **Info.plist**: no stale keys (`NSUserActivityTypes`, unused background modes, `armv7`)
 - **Sorting / edge cases**: events per day chronological; safe nil titles; alarm timing floor
 - **Theme consistency**: accent in AlarmScheduler tint; settings only persist on change
