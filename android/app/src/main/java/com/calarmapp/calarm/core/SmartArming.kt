@@ -52,10 +52,13 @@ data class SmartArmingVerdict(val arm: Boolean, val reason: String)
 /** The on-device model: a prompt in, its raw text out. Tests use a stub. */
 fun interface SmartArmingModel {
     suspend fun respond(prompt: String): String
+
+    /** True when the model already holds [SmartArming.INSTRUCTIONS] as its system turn, as on iOS. */
+    val hasInstructions: Boolean get() = false
 }
 
 /**
- * Settings → Alarms → Smart arming (iOS `SmartArming`): the on-device model (Gemini Nano)
+ * Settings → Alarms → Smart arming (iOS `SmartArming`): the on-device model (Gemma 3 1B)
  * picks upcoming meetings worth an alarm. It can only add one. An event the user armed or
  * disarmed by hand keeps that choice, declined meetings stay silent, and a model that is
  * missing, refuses, fails, times out or answers in a shape we cannot read changes nothing.
@@ -74,7 +77,7 @@ object SmartArming {
     const val TITLE_LIMIT = 80
     const val FALLBACK_REASON = "picked by the on-device model"
 
-    /** Gemini Nano's Prompt API has no separate instructions, so these lead every prompt. */
+    /** The system turn (iOS: the session's instructions); a model without one gets them leading the prompt. */
     const val INSTRUCTIONS = "You decide whether a calendar event deserves a loud alarm so the person does not miss it. " +
         "Arm meetings with other people, interviews, appointments, travel, deadlines and anything " +
         "that would cost something to miss. Skip personal reminders, holds, focus blocks, events " +
@@ -145,14 +148,19 @@ object SmartArming {
 
     // Prompt
 
-    /** Fewer examples on a small context window (typically 4,000 tokens for Gemini Nano). */
+    /** Fewer examples on a small context window (iOS passes the system model's context size). */
     fun exampleCount(tokenLimit: Int): Int = ((tokenLimit - 1_500) / 150).coerceIn(0, EXAMPLE_LIMIT)
 
-    fun prompt(input: SmartArmingInput, examples: List<SmartArmingExample>, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun prompt(
+        input: SmartArmingInput,
+        examples: List<SmartArmingExample>,
+        zone: ZoneId = ZoneId.systemDefault(),
+        includeInstructions: Boolean = true,
+    ): String {
         val time = DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.US).format(input.start.atZone(zone))
-        val lines = mutableListOf(
-            INSTRUCTIONS,
-            "",
+        val lines = mutableListOf<String>()
+        if (includeInstructions) lines += listOf(INSTRUCTIONS, "")
+        lines += listOf(
             "Event: \"${clipped(input.title, TITLE_LIMIT)}\"",
             "Calendar: ${clipped(input.calendarTitle, TITLE_LIMIT)}",
             "When: $time, ${input.durationMinutes} min",
@@ -223,7 +231,7 @@ object SmartArming {
         val decisions = mutableMapOf<String, SmartArmingDecision>()
         for (input in inputs.take(limit)) {
             val text = try {
-                withTimeout(timeoutMillis) { model.respond(prompt(input, examples)) }
+                withTimeout(timeoutMillis) { model.respond(prompt(input, examples, includeInstructions = !model.hasInstructions)) }
             } catch (e: TimeoutCancellationException) {
                 null
             } catch (e: CancellationException) {

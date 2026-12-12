@@ -399,6 +399,27 @@ because the platform differs (evidence: Android API reference reading, not devic
 
 [NotificationManager reference](https://developer.android.com/reference/android/app/NotificationManager)
 
+## On-device model for Android smart arming (researched 2026-12-12)
+
+- **Gemini Nano (ML Kit GenAI) only exists on AICore phones** (Pixel 9+, recent flagships), so
+  the owner's Galaxy S10e never saw the setting. Replaced by Gemma 3 1B on LiteRT-LM, which
+  runs on the CPU of any arm64 phone. *Verified (docs).*
+- **LiteRT-LM Kotlin:** `com.google.ai.edge.litertlm:litertlm-android`; 0.17.0 to 0.18.1 carry
+  Kotlin metadata 2.4.0 (needs Kotlin 2.3+). In the v0.18.1 sources: `Engine(EngineConfig(modelPath,
+  backend = Backend.CPU(), cacheDir))`, `initialize()` (seconds; off the main thread), `close()`
+  (throws if a conversation is still open), `createConversation(ConversationConfig(systemInstruction
+  = Contents.of(..), samplerConfig = SamplerConfig(topK, topP, temperature), maxOutputToken))`,
+  `sendMessage` (blocking), `sendMessageAsync(text, MessageCallback)`, `cancelProcess()`. Newer
+  sources rename the streaming call `sendMessageStream` and deprecate `sendMessageAsync`.
+  *Verified (source at tag v0.18.1 and main).*
+  [Kotlin guide](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md),
+  [Android page](https://developers.google.com/edge/litert-lm/android)
+- **Gemma 3 1B int4 `.litertlm`:** 529 MB, context 2,048, about 1 GB RSS on CPU (Galaxy S24
+  Ultra: 379 tokens/s prefill, 55 decode). The Hugging Face repo `litert-community/Gemma3-1B-IT`
+  is **gated** (accept the Gemma licence, signed in), so an app cannot fetch it anonymously; the
+  file has to be re-hosted. *Verified (model card).*
+  [Model card](https://huggingface.co/litert-community/Gemma3-1B-IT)
+
 ## App Store Connect API (observed 2026-09-26)
 
 - **Build numbers come back with leading zeros stripped per dotted part**: `20260926.0204`

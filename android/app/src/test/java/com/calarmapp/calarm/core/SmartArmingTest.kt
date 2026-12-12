@@ -120,6 +120,22 @@ class SmartArmingTest {
         assertFalse(prompt.lowercase().contains("confiden"))
     }
 
+    @Test fun instructionsLeadThePromptOnlyForAModelWithoutASystemTurn() = runBlocking {
+        val withInstructions = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC)
+        assertTrue(withInstructions.startsWith(SmartArming.INSTRUCTIONS))
+        val bare = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC, includeInstructions = false)
+        assertTrue(bare.startsWith("Event: "))
+        assertEquals(withInstructions, SmartArming.INSTRUCTIONS + "\n\n" + bare)
+
+        val seen = mutableListOf<String>()
+        val systemTurn = object : SmartArmingModel {
+            override val hasInstructions = true
+            override suspend fun respond(prompt: String): String { seen += prompt; return "ARM|x" }
+        }
+        SmartArming.run(listOf(input("a")), emptyList(), systemTurn)
+        assertFalse(seen.single().contains(SmartArming.INSTRUCTIONS))
+    }
+
     @Test fun parseReadsArmAndSkipDefensively() {
         assertEquals(SmartArmingVerdict(true, "weekly 1:1"), SmartArming.parse("ARM|weekly 1:1"))
         assertEquals(SmartArmingVerdict(false, "lunch alone"), SmartArming.parse("  skip | lunch alone. "))

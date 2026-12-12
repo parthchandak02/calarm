@@ -16,7 +16,13 @@ import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SmartArming
 import com.calarmapp.calarm.core.SmartArmingCandidate
 import com.calarmapp.calarm.core.SmartArmingInput
-import com.calarmapp.calarm.data.GeminiNano
+import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.ModelDownloadSnapshot
+import com.calarmapp.calarm.core.SmartArmingModelSource
+import com.calarmapp.calarm.core.SmartArmingModelState
+import com.calarmapp.calarm.data.GemmaModel
+import com.calarmapp.calarm.data.ModelDownloadWorker
+import com.calarmapp.calarm.data.SmartArmingModelFiles
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.data.ScheduleRepository
@@ -61,8 +67,9 @@ data class ScheduleUiState(
     val loading: Boolean = false,
     val loaded: Boolean = false,
     val smartArming: Boolean = false,
-    /** Null until checked; Settings offers smart arming only when Gemini Nano is or can be on the phone. */
-    val smartArmingStatus: GeminiNano.Status? = null,
+    /** Settings offers smart arming only on phones with the RAM to run the model. */
+    val smartArmingOffered: Boolean = false,
+    val smartArmingModel: SmartArmingModelState = SmartArmingModelState.Absent,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
@@ -134,24 +141,48 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 loading = false,
                 loaded = true,
                 smartArming = prefs.smartArmingEnabled,
-                smartArmingStatus = previous.smartArmingStatus,
+                smartArmingOffered = previous.smartArmingOffered,
+                smartArmingModel = previous.smartArmingModel,
             )
             runSmartArming()
         }
     }
 
-    private val nano by lazy { GeminiNano() }
+    private val modelFiles = SmartArmingModelFiles(app)
     private var smartArmingJob: Job? = null
+    private var lastDownload: ModelDownloadSnapshot? = null
 
-    /** Called when the app comes to the screen: whether this phone has Gemini Nano at all. */
-    fun checkSmartArming() {
+    init {
+        _state.value = _state.value.copy(
+            smartArmingOffered = ModelDownload.offered(SmartArmingModelFiles.totalRam(app)),
+            smartArmingModel = modelState(null),
+        )
         viewModelScope.launch {
-            val status = nano.status()
-            _state.value = _state.value.copy(smartArmingStatus = status)
+            ModelDownloadWorker.observe(app).collect { snapshot ->
+                val finishedNow = snapshot?.state == "SUCCEEDED" && lastDownload?.state != "SUCCEEDED"
+                lastDownload = snapshot
+                val state = withContext(Dispatchers.IO) { modelState(snapshot) }
+                _state.value = _state.value.copy(smartArmingModel = state)
+                if (finishedNow && state == SmartArmingModelState.Ready) runSmartArming()
+            }
         }
     }
 
-    /** On downloads the model first if needed; off removes every alarm the model added. */
+    /** Reads the disk: whether the file is there, and how much of a paused download is. */
+    private fun modelState(snapshot: ModelDownloadSnapshot?): SmartArmingModelState {
+        val withPartial = snapshot?.let { if (it.state == "RUNNING") it else it.copy(bytes = modelFiles.partial.length()) }
+        return ModelDownload.state(modelFiles.isReady(), ModelDownload.isValidSha256(SmartArmingModelSource.SHA256), withPartial)
+    }
+
+    /** Called when Settings opens, in case the file changed while the app was away. */
+    fun checkSmartArming() {
+        viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) { modelState(lastDownload) }
+            _state.value = _state.value.copy(smartArmingModel = state)
+        }
+    }
+
+    /** On starts the one-time model download if it is not on the phone; off removes every alarm the model added. */
     fun setSmartArming(on: Boolean) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -162,24 +193,41 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             if (!on) {
                 smartArmingJob?.cancel()
                 smartArmingJob = null
-            } else if (nano.status() == GeminiNano.Status.DOWNLOADABLE) {
-                _state.value = _state.value.copy(smartArmingStatus = GeminiNano.Status.DOWNLOADING)
-                val ok = nano.download()
-                _state.value = _state.value.copy(smartArmingStatus = if (ok) GeminiNano.Status.AVAILABLE else nano.status())
+            } else if (!modelFiles.isReady()) {
+                downloadSmartArmingModel()
             }
             reload(reportAlarmChanges = false)
         }
     }
 
+    fun downloadSmartArmingModel() {
+        if (ModelDownload.isValidSha256(SmartArmingModelSource.SHA256)) ModelDownloadWorker.start(getApplication())
+    }
+
+    /** Frees the space. Alarms the model already added stay until smart arming is turned off. */
+    fun deleteSmartArmingModel() {
+        smartArmingJob?.cancel()
+        ModelDownloadWorker.cancel(getApplication())
+        viewModelScope.launch {
+            val state = withContext(Dispatchers.IO) {
+                modelFiles.delete()
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "model deleted")
+                modelState(null)
+            }
+            _state.value = _state.value.copy(smartArmingModel = state)
+        }
+    }
+
     /**
-     * Asks Gemini Nano about each untouched, unarmed upcoming event, from the view model only:
-     * AICore refuses inference from the background. One run at a time; what it does not
+     * Asks Gemma about each untouched, unarmed upcoming event, from the view model only, so it
+     * runs while CALarm is on screen and never from a background sync. The engine is loaded for
+     * the run and closed after it, freeing about 1 GB. One run at a time; what it does not
      * reach, the next refresh does. The model can only add alarms (see [SmartArming]).
      */
     private fun runSmartArming() {
-        if (!prefs.smartArmingEnabled || smartArmingJob?.isActive == true) return
+        if (!prefs.smartArmingEnabled || !_state.value.smartArmingOffered || smartArmingJob?.isActive == true) return
         smartArmingJob = viewModelScope.launch {
-            if (nano.status() != GeminiNano.Status.AVAILABLE) return@launch
+            if (!modelFiles.isReady()) return@launch
             val now = Instant.now()
             val events = _state.value.events
             val (pending, examples) = withContext(Dispatchers.IO) {
@@ -205,8 +253,11 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 } to prefs.smartArmingExamples
             }
             if (pending.isEmpty()) return@launch
-            val usable = examples.takeLast(SmartArming.exampleCount(nano.tokenLimit()))
-            val fresh = SmartArming.run(pending, usable, nano)
+            // All ten examples, as on iOS: with them a prompt is a few hundred tokens of Gemma's 2,048,
+            // and exampleCount's 1,500-token reserve was sized for a 4,000-token window.
+            val usable = examples.takeLast(SmartArming.EXAMPLE_LIMIT)
+            val gemma = GemmaModel.open(modelFiles.model, modelFiles.cacheDir) ?: return@launch
+            val fresh = gemma.use { SmartArming.run(pending, usable, it) }
             val armed = withContext(Dispatchers.IO) {
                 if (!prefs.smartArmingEnabled) return@withContext 0
                 val keep = _state.value.events.map { it.id }.toSet()
@@ -227,7 +278,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        nano.close()
+        smartArmingJob?.cancel()
     }
 
     fun toggleArmed(event: ScheduleEvent) {

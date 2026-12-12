@@ -205,10 +205,14 @@ features or redesign until Gate 1 has data.
   Built from it (branch `claude/project-thread-c8p08v`): pause until a date, alarm-moved notice,
   Android ring hardening and Direct Boot re-arm, dead-code cuts. **Not yet checked on a phone.**
 - **Next (owner said yes, 2026-12-12): smart arming.** Opt-in, **add-only**: rules (keyword,
-  accepted only, per calendar) plus the on-device model (iOS Foundation Models; Android Gemini
-  Nano via ML Kit GenAI where supported, rules elsewhere) may *arm* events; nothing they do can
+  accepted only, per calendar) plus the on-device model (iOS Foundation Models; Android Gemma 3
+  1B on LiteRT-LM, on any phone with 4 GB RAM, model downloaded on opt-in) may *arm* events; nothing they do can
   disarm one, so a wrong answer can only cost an extra ring, never a missed meeting. Each
   auto-armed row says why.
+  **Android blocked on hosting (branch `wip/smart`):** the Gemma file's only copy is gated on
+  Hugging Face, so `SmartArmingModelSource` has no SHA-256 and no download starts until the
+  owner picks a public host and the file is hashed. The privacy page needs a line for the
+  app's first network use (INTERNET, for that download only).
 - **Later:** re-ring an unanswered alarm, arm a whole series, next-alarm widget, custom sounds
   (see the scout page), Siri `ClockIntent` wiring, board-style pass on event detail and Settings
   de-duplication. Owner decisions pending: delete `apps-script/` + `backend/`, pre-1.0 storage

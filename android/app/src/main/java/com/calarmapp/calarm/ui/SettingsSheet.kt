@@ -57,6 +57,8 @@ import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.core.SoundPolicy
@@ -309,23 +311,29 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
 }
 
 /**
- * Settings → Alarms → Smart arming. Shown only on phones with Gemini Nano (or able to download
- * it); elsewhere, such as a Galaxy S10e, the section does not appear at all.
+ * Settings → Alarms → Smart arming. Shown on any phone with the RAM to run Gemma 3 1B; the
+ * model is downloaded once, on Wi-Fi, when the setting is first turned on.
  */
 @Composable
 private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    if (!state.smartArmingOffered) return
     LaunchedEffect(Unit) { viewModel.checkSmartArming() }
-    val status = state.smartArmingStatus ?: return
-    if (status == com.calarmapp.calarm.data.GeminiNano.Status.UNAVAILABLE) return
     val c = LocalCalarm.current
+    val model = state.smartArmingModel
     BoardSectionLabel("Smart arming · experimental")
     FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
-    Footnote("The on-device model arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. Uses Gemini Nano on this phone; nothing leaves it.")
-    if (state.smartArming && status != com.calarmapp.calarm.data.GeminiNano.Status.AVAILABLE) {
-        Footnote(
-            if (status == com.calarmapp.calarm.data.GeminiNano.Status.DOWNLOADING) "Downloading the model. Smart arming starts once it is ready." else "The model isn't on this phone yet. Turn this off and on again to download it.",
-            color = c.accent,
-        )
+    Footnote("An on-device model (Google's Gemma 3 1B) arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
+    if (!state.smartArming && model is SmartArmingModelState.Absent) return
+    Footnote(
+        ModelDownload.describe(model),
+        color = if (state.smartArming && model != SmartArmingModelState.Ready) c.accent else null,
+    )
+    when (model) {
+        SmartArmingModelState.Absent, is SmartArmingModelState.Failed ->
+            if (state.smartArming) BoardButton("Download model", viewModel::downloadSmartArmingModel)
+        SmartArmingModelState.Ready, is SmartArmingModelState.Waiting, is SmartArmingModelState.Downloading ->
+            BoardButton("Delete model", viewModel::deleteSmartArmingModel)
+        SmartArmingModelState.Unconfigured -> Unit
     }
 }
 
