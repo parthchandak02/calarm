@@ -19,6 +19,13 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Smart-arming model eval kit** (`scripts/smart-arming-eval/`). 126 synthetic events with
+  expected labels run through Apple Foundation Models (`run_apple.swift`), Gemma 3 1B via
+  Ollama (`run_gemma.py`) and the open Laya decision model (`run_laya.py`), each with the
+  apps' exact instructions and prompt; `compare.py` reports accuracy, arm recall, errors,
+  latency, pairwise agreement and kappa, and every Apple/Gemma disagreement. Runs offline on
+  the Mac mini; not run yet.
+
 - **Pause all alarms until a date (iOS and Android).** Settings → Alarms → *Resume on* a date,
   then *Pause alarms*. Rings before that day are held back; rings from that day on stay
   scheduled, so the pause ends by itself even if CALarm is never opened. Per-event arming is
