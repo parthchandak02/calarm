@@ -1059,7 +1059,6 @@ and **nobody has ever seen the diagnostic**. Pure helpers and DTOs need explicit
   `CalarmShared/CalendarColor.hexString` is the correct implementation.
 - **Dead code**, confirmed zero call sites: `AlarmScheduler.managedAlarmIDs(for:)`,
   `hasActiveCountdown()`, `hasActiveUpcomingCountdown()`, `SchedulerLog.errorDetail`,
-  `OpenAlarmApp`, `PauseAlarmIntent`, `ResumeAlarmIntent`,
   `CalarmDeepLink.occurrenceID(from:)`, `GoogleCalendarPreferences.lastSyncCheck`.
 - **Tests mutate `UserDefaults.standard`** with no suite isolation, so running the suite
   changes the app's stored state on that machine.
