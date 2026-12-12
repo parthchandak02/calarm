@@ -1,9 +1,11 @@
 package com.calarmapp.calarm.data
 
 import android.content.Context
+import com.calarmapp.calarm.alarm.AlarmChangeNotifications
 import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.AlarmScheduler
 import com.calarmapp.calarm.core.ActivityLog
+import com.calarmapp.calarm.core.AlarmChangeSummary
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AlarmPlanner
@@ -12,6 +14,9 @@ import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.core.SourcePolicy
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** Calendar rows plus alarm settings, turned into a schedule and handed to the alarm scheduler. */
 class ScheduleRepository(context: Context) {
@@ -48,13 +53,24 @@ class ScheduleRepository(context: Context) {
         return SourcePolicy.hidingBusyTwins(SourcePolicy.dedupe(events))
     }
 
-    /** Reloads and re-arms every alarm. Safe to call from anywhere, any number of times. */
-    fun sync(now: Instant = Instant.now()): Snapshot = synchronized(LOCK) { syncLocked(now) }
+    /**
+     * Reloads and re-arms every alarm. Safe to call from anywhere, any number of times.
+     * [reportAlarmChanges] is false when the user caused the change (an alarm armed, a calendar
+     * turned off), so only what the calendar did is reported.
+     */
+    fun sync(now: Instant = Instant.now(), reportAlarmChanges: Boolean = true): Snapshot =
+        synchronized(LOCK) { syncLocked(now, reportAlarmChanges) }
 
-    private fun syncLocked(now: Instant): Snapshot {
+    private fun syncLocked(now: Instant, reportAlarmChanges: Boolean): Snapshot {
         val previous = preferences.lastSyncedOccurrences
-        val events = carrySettingsAcrossIdChanges(previous, load(now), now)
-        if (calendars.hasPermission()) preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
+        val (events, moves) = carrySettingsAcrossIdChanges(previous, load(now), now)
+        if (calendars.hasPermission()) {
+            preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
+            val rings = rings(events)
+            val baseline = preferences.alarmChangeBaseline
+            if (reportAlarmChanges && baseline != null) reportChanges(AlarmChangeSummary.changes(baseline, rings, moves, now), now)
+            preferences.alarmChangeBaseline = rings
+        }
         if (previous.size != events.size) ActivityLog.record(store, ActivityLog.Kind.SYNC, "${events.size} events", now)
 
         val plan = AlarmPlanner.plan(events, now)
@@ -75,20 +91,45 @@ class ScheduleRepository(context: Context) {
      * A moved or re-created meeting arrives under a new occurrence ID. Hands the old ID's armed
      * setting to it (iOS `carrySettingsAcrossIDChanges`), so it does not fall back to "No alarm".
      */
-    private fun carrySettingsAcrossIdChanges(previous: List<EventContinuity.Occurrence>, current: List<ScheduleEvent>, now: Instant): List<ScheduleEvent> {
+    private fun carrySettingsAcrossIdChanges(
+        previous: List<EventContinuity.Occurrence>,
+        current: List<ScheduleEvent>,
+        now: Instant,
+    ): Pair<List<ScheduleEvent>, Map<String, String>> {
         val currentIds = current.map { it.id }.toSet()
         val removed = previous.filter {
             it.id !in currentIds && preferences.hasOverride(it.id) && preferences.alarmOffsets(it.id).isNotEmpty()
         }
-        if (removed.isEmpty()) return current
+        if (removed.isEmpty()) return current to emptyMap()
         val previousIds = previous.map { it.id }.toSet()
         val unconfigured = current.filter { !preferences.hasOverride(it.id) }.map(EventContinuity.Occurrence::of)
         val moves = EventContinuity.carriedSettings(removed, unconfigured.filter { it.id !in previousIds }, unconfigured, now)
-        if (moves.isEmpty()) return current
+        if (moves.isEmpty()) return current to emptyMap()
         preferences.moveOverrides(moves)
         val targets = moves.values.toSet()
         ActivityLog.record(store, ActivityLog.Kind.SYNC, "kept settings of ${moves.size} moved event${if (moves.size == 1) "" else "s"}", now)
-        return current.map { if (it.id in targets) it.copy(alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined)) else it }
+        return current.map { if (it.id in targets) it.copy(alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined)) else it } to moves
+    }
+
+    private fun rings(events: List<ScheduleEvent>): List<AlarmChangeSummary.Ring> =
+        events.flatMap { event ->
+            event.alarmOffsets.map { AlarmChangeSummary.Ring(event.id, event.title, it.fireTime(event.start).epochSecond) }
+        }
+
+    /** Every change goes to the activity log; the notification follows Settings → Alarms. */
+    private fun reportChanges(changes: List<AlarmChangeSummary.Change>, now: Instant) {
+        if (changes.isEmpty()) return
+        val zone = ZoneId.systemDefault()
+        val time = { instant: Instant -> timeString(instant, now, zone) }
+        changes.forEach { ActivityLog.record(store, ActivityLog.Kind.SYNC, AlarmChangeSummary.line(it, time), now) }
+        if (!preferences.notifyAlarmChanges) return
+        AlarmChangeSummary.notice(changes, time)?.let { AlarmChangeNotifications.show(appContext, it) }
+    }
+
+    private fun timeString(instant: Instant, now: Instant, zone: ZoneId): String {
+        val date = instant.atZone(zone)
+        val clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(date)
+        return if (date.toLocalDate() == now.atZone(zone).toLocalDate()) clock else "${DateTimeFormatter.ofPattern("EEE").format(date)} $clock"
     }
 
     private companion object {

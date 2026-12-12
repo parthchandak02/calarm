@@ -275,6 +275,9 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Declined meetings")
     FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
     Footnote("Meetings you declined get no alarm unless you arm one yourself.")
+    BoardSectionLabel("Tell me when an alarm moves")
+    FlapPicker(listOf("OFF", "ON"), if (state.notifyAlarmChanges) 1 else 0, { viewModel.setNotifyAlarmChanges(it == 1) })
+    Footnote("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })

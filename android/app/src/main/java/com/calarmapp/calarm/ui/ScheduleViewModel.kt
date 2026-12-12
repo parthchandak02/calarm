@@ -33,6 +33,7 @@ data class ScheduleUiState(
     val defaultOffset: AlarmOffset = AlarmOffset.NO_ALARM,
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
     val ringDeclined: Boolean = false,
+    val notifyAlarmChanges: Boolean = true,
     val countdownLead: CountdownLead = CountdownLead.DEFAULT,
     val vibrate: Boolean = false,
     val vibrateDuringDnd: Boolean = false,
@@ -73,11 +74,14 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(tipsDone = prefs.tipsDone)
     }
 
-    fun refresh() {
+    fun refresh() = reload(reportAlarmChanges = true)
+
+    /** A reload after the user's own change does not report it as a calendar change. */
+    private fun reload(reportAlarmChanges: Boolean) {
         _state.value = _state.value.copy(loading = true)
         viewModelScope.launch {
             val now = Instant.now()
-            val snapshot = withContext(Dispatchers.IO) { repository.sync(now) }
+            val snapshot = withContext(Dispatchers.IO) { repository.sync(now, reportAlarmChanges) }
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
             val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()) }
             val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
@@ -91,6 +95,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 defaultOffset = prefs.defaultOffset,
                 snooze = prefs.snooze,
                 ringDeclined = prefs.ringDeclinedEvents,
+                notifyAlarmChanges = prefs.notifyAlarmChanges,
                 countdownLead = prefs.countdownLead,
                 vibrate = prefs.vibrateInsteadOfRinging,
                 vibrateDuringDnd = prefs.vibrateDuringDnd,
@@ -162,7 +167,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 DefaultAlarmChange.offer(events, offset, Instant.now())
             }
             _state.value = _state.value.copy(pendingAlignment = offer)
-            refresh()
+            reload(reportAlarmChanges = false)
         }
     }
 
@@ -204,6 +209,10 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
     fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }
     fun setVibrate(vibrate: Boolean) = change { prefs.vibrateInsteadOfRinging = vibrate }
+    fun setNotifyAlarmChanges(on: Boolean) {
+        prefs.notifyAlarmChanges = on
+        _state.value = _state.value.copy(notifyAlarmChanges = on)
+    }
 
     fun setAccent(accent: CalarmAccent) {
         prefs.accent = accent.key
@@ -226,7 +235,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     private fun change(block: () -> Unit) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { block() }
-            refresh()
+            reload(reportAlarmChanges = false)
         }
     }
 }
