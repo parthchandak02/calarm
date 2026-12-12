@@ -33,6 +33,8 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var liveActivityLead = LiveActivityLead.persisted
     @Published private(set) var pausedUntil = AlarmPause.persistedUntil
     @Published private(set) var notifyAlarmChanges = AlarmChangeNotifier.isEnabled
+    @Published private(set) var smartArmingEnabled = CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled)
+    @Published private(set) var smartArmingAvailability = SmartArmingModel.availability()
 
     /// The live store, for intents that run in this process without a view to reach it.
     private(set) static weak var active: ScheduleStore?
@@ -50,6 +52,7 @@ final class ScheduleStore: ObservableObject {
     private var authorizationObservationTask: Task<Void, Never>?
     private var pendingBulkEnableAfterConfirm = false
     private var lastScheduledFingerprint: String?
+    private var smartArmingTask: Task<Void, Never>?
 
     var hasEventSource: Bool {
         ScheduleEventSourcePolicy.hasEventSource(
@@ -285,7 +288,8 @@ final class ScheduleStore: ObservableObject {
                         calendarTitle: event.calendarTitle,
                         calendarColorHex: event.calendarColorHex,
                         occurrenceID: event.id,
-                        isDeclined: event.isDeclined
+                        isDeclined: event.isDeclined,
+                        facts: event.facts
                     )
                 }
                 let fetched = await outlookCalendarService.fetchUpcomingEvents(
@@ -307,7 +311,8 @@ final class ScheduleStore: ObservableObject {
                             for: outlookEvent.occurrenceID,
                             isDeclined: outlookEvent.isDeclined
                         ),
-                        isDeclined: outlookEvent.isDeclined
+                        isDeclined: outlookEvent.isDeclined,
+                        facts: outlookEvent.facts
                     )
                 })
             }
@@ -324,7 +329,8 @@ final class ScheduleStore: ObservableObject {
                         calendarTitle: event.calendarTitle,
                         isBusyOnly: event.isBusyOnly,
                         occurrenceID: event.id,
-                        isDeclined: event.isDeclined
+                        isDeclined: event.isDeclined,
+                        facts: event.facts
                     )
                 }
                 let fetched = await googleCalendarService.fetchUpcomingEvents(
@@ -347,7 +353,8 @@ final class ScheduleStore: ObservableObject {
                             isDeclined: googleEvent.isDeclined
                         ),
                         isBusyOnly: googleEvent.isBusyOnly,
-                        isDeclined: googleEvent.isDeclined
+                        isDeclined: googleEvent.isDeclined,
+                        facts: googleEvent.facts
                     )
                 })
             }
@@ -369,9 +376,8 @@ final class ScheduleStore: ObservableObject {
                     let occurrence = EventOccurrenceID(eventIdentifier: eventIdentifier, startDate: ekEvent.startDate)
                     let trimmed = ekEvent.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     let title = trimmed.isEmpty ? "Untitled" : trimmed
-                    let declined = ekEvent.attendees?.contains {
-                        $0.isCurrentUser && $0.participantStatus == .declined
-                    } ?? false
+                    let me = ekEvent.attendees?.first { $0.isCurrentUser }
+                    let declined = me?.participantStatus == .declined
                     return ScheduleEvent(
                         id: occurrence.rawValue,
                         title: title,
@@ -385,7 +391,14 @@ final class ScheduleStore: ObservableObject {
                             for: occurrence.rawValue,
                             isDeclined: declined
                         ),
-                        isDeclined: declined
+                        isDeclined: declined,
+                        facts: MeetingFacts(
+                            attendeeCount: ekEvent.attendees?.count,
+                            isOrganizer: ekEvent.organizer.map(\.isCurrentUser),
+                            response: me.flatMap { Self.responseText($0.participantStatus) },
+                            isRecurring: ekEvent.hasRecurrenceRules,
+                            showsAsFree: ekEvent.availability == .free
+                        )
                     )
                 })
             }
@@ -436,6 +449,8 @@ final class ScheduleStore: ObservableObject {
                     skippedDuringAlerting: false
                 )
             }
+            guard !Task.isCancelled else { return }
+            runSmartArmingIfNeeded()
         }
         reloadTask = task
         await task.value
@@ -462,17 +477,113 @@ final class ScheduleStore: ObservableObject {
         }
 
         guard editor.toggle(eventID, in: &events, defaultOffset: defaultAlarmOffset) else { return }
+        recordSmartArmingChoice(eventID)
         requestReschedule()
     }
 
     func addAlarmOffset(_ offset: AlarmOffsetOption, for eventID: String) {
         guard editor.addOffset(offset, for: eventID, in: &events) else { return }
+        recordSmartArmingChoice(eventID)
         requestReschedule()
     }
 
     func removeAlarmOffset(_ offset: AlarmOffsetOption, for eventID: String) {
         guard editor.removeOffset(offset, for: eventID, in: &events) else { return }
+        recordSmartArmingChoice(eventID)
         requestReschedule()
+    }
+
+    // MARK: Smart arming
+
+    /// The model's reason for an alarm it added, while that alarm still stands.
+    func smartArmReason(for eventID: String) -> String? {
+        guard smartArmingEnabled, let event = event(with: eventID) else { return nil }
+        return preferences.smartArmReason(for: eventID, isDeclined: event.isDeclined)
+    }
+
+    func refreshSmartArmingAvailability() {
+        smartArmingAvailability = SmartArmingModel.availability()
+    }
+
+    /// Off removes every alarm the model added; the user's own choices stay as they were.
+    func setSmartArmingEnabled(_ enabled: Bool) {
+        preferences.smartArmingEnabled = enabled
+        smartArmingEnabled = enabled
+        ActivityLog.record(.smart, enabled ? "on" : "off")
+        if !enabled {
+            smartArmingTask?.cancel()
+            smartArmingTask = nil
+        }
+        editor.refreshAll(&events)
+        requestReschedule()
+        if enabled { runSmartArmingIfNeeded() }
+    }
+
+    private func recordSmartArmingChoice(_ eventID: String) {
+        guard let event = event(with: eventID), !event.isBusyOnly else { return }
+        preferences.recordSmartArmingChoice(title: event.title, armed: event.alarmEnabled)
+    }
+
+    /// Foreground only: the model is rate-limited in the background, and a sync from the
+    /// morning refresh task must not spend that budget. One run at a time; whatever it does
+    /// not reach, a later sync does.
+    private func runSmartArmingIfNeeded() {
+        guard smartArmingEnabled, !ScreenshotMode.isEnabled, smartArmingTask == nil,
+              UIApplication.shared.applicationState == .active else { return }
+        refreshSmartArmingAvailability()
+        guard let classifier = SmartArmingModel.classifier() else { return }
+
+        let stored = preferences.smartArmingDecisions
+        let candidates = events.map { event in
+            SmartArmingCandidate(
+                input: SmartArmingInput(
+                    occurrenceID: event.id,
+                    title: event.title,
+                    calendarTitle: event.calendarTitle,
+                    startDate: event.startDate,
+                    durationMinutes: max(0, Int(event.endDate.timeIntervalSince(event.startDate) / 60)),
+                    facts: event.facts,
+                    isBusyOnly: event.isBusyOnly
+                ),
+                hasUserChoice: preferences.hasOverride(for: event.id),
+                isDeclined: event.isDeclined,
+                isArmedWithoutModel: preferences.isArmedWithoutModel(event.id, isDeclined: event.isDeclined)
+            )
+        }
+        let pending = SmartArming.eligible(candidates, now: Date()).filter {
+            SmartArming.needsClassification(stored[$0.occurrenceID], inputKey: SmartArming.inputKey($0))
+        }
+        guard !pending.isEmpty else { return }
+        let examples = Array(preferences.smartArmingExamples.suffix(SmartArming.exampleCount(contextSize: SmartArmingModel.contextSize())))
+
+        smartArmingTask = Task { [weak self] in
+            let fresh = await SmartArming.run(pending, examples: examples, classifier: classifier)
+            self?.applySmartArming(fresh, asked: pending.count)
+        }
+    }
+
+    private func applySmartArming(_ fresh: [String: SmartArmingDecision], asked: Int) {
+        smartArmingTask = nil
+        guard smartArmingEnabled else { return }
+        let decisions = SmartArming.merged(preferences.smartArmingDecisions, with: fresh, keeping: Set(events.map(\.id)))
+        preferences.smartArmingDecisions = decisions
+        let before = Set(events.filter(\.alarmEnabled).map(\.id))
+        editor.refreshAll(&events)
+        let added = events.filter { $0.alarmEnabled && !before.contains($0.id) }
+        for event in added {
+            ActivityLog.record(.smart, "armed \(event.title) · \(decisions[event.id]?.reason ?? "")")
+        }
+        ActivityLog.record(.smart, "asked \(min(asked, SmartArming.perRunLimit)) · answered \(fresh.count) · armed \(added.count)")
+        if !added.isEmpty { requestReschedule() }
+    }
+
+    private static func responseText(_ status: EKParticipantStatus) -> String? {
+        switch status {
+        case .accepted: "accepted"
+        case .tentative: "maybe"
+        case .pending: "not answered"
+        default: nil
+        }
     }
 
     func availableAlarmOffsets(for eventID: String) -> [AlarmOffsetOption] {
