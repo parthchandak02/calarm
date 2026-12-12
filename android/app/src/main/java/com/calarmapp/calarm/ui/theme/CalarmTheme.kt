@@ -54,8 +54,6 @@ data class CalarmPalette(
     val warning: Color,
 ) {
     val accentMuted get() = accent.copy(alpha = 0.85f)
-    val accentSubtle get() = accent.copy(alpha = 0.08f)
-    val accentSelected get() = accent.copy(alpha = 0.12f)
     /** Dark disc behind the sheet's close and back buttons (iOS glass over the tinted sheet). */
     val sheetButtonFill get() = if (isDark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.55f)
     val separator get() = surfaceStroke.copy(alpha = surfaceStroke.alpha * 0.6f)

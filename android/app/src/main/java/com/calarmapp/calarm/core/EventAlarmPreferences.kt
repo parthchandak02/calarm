@@ -117,14 +117,6 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         update(occurrenceId) { it.copy(alarmOffsets = unique.map(AlarmOffset::rawValue)) }
     }
 
-    fun addAlarmOffset(offset: AlarmOffset, occurrenceId: String) {
-        val current = alarmOffsets(occurrenceId)
-        if (offset !in current) setAlarmOffsets(current + offset, occurrenceId)
-    }
-
-    fun removeAlarmOffset(offset: AlarmOffset, occurrenceId: String) =
-        setAlarmOffsets(alarmOffsets(occurrenceId) - offset, occurrenceId)
-
     fun markArmedByHandWhileDeclined(occurrenceId: String) = update(occurrenceId) { it.copy(ringWhenDeclined = true) }
 
     fun hasPausedAlarms(occurrenceId: String): Boolean = !allOverrides()[occurrenceId]?.pausedAlarmOffsets.isNullOrEmpty()
