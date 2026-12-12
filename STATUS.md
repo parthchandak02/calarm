@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-11** — update this date whenever you change this file.
+**Last updated: 2026-12-12** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -19,7 +19,6 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Latest build** | `20261206.1131` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
 | **App Store** | 1.0.1 (build `20261206.1131`, includes Outlook) **live**, public listing checked 2026-12-10 (https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619; no iOS app code changed on `main` since that build): `READY_FOR_DISTRIBUTION` 2026-12-07 (Apple's status email), submitted 2026-12-06 by `ship.sh release`. That upload warned ITMS-90725: from April 2027 uploads need the iOS 27 SDK (Xcode 27), which the Mac mini cannot run on macOS 26.5.2 |
 | **Test gaps** | Closed for iOS on 2026-12-11 (branch `claude/ios-test-gaps`): 323 tests in 33 files, every one run by `scripts/test-logic.sh` on macOS with no Simulator. AlarmKit sits behind `AlarmControlling` (`AlarmEngine` holds every scheduling decision), Google/Outlook sync and Outlook sign-in run against stubbed HTTP, the widget's labels are in `LiveActivityPresentation`. Still untested by automation: the SwiftUI views, the GoogleSignIn SDK sheet itself, and real AlarmKit ringing (device only). Android: `AlarmReceiver`/`AlarmRingService`/`SyncWorker`/reboot receiver and all UI. iOS tests run nowhere but the Mac (no iOS CI, by choice) |
-| **Tests** | 193 passing (`CalarmTests`, run by `ship.sh` for build 20260928.1333). The iOS 26.5 platform was reinstalled arm64-only on 2026-09-28, with an `iPhone 17` simulator for `ship.sh` |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
