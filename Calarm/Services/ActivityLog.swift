@@ -6,7 +6,7 @@
 import Foundation
 
 /// What CALarm did, in words, for Settings → Status: rescheduled, synced, rang, snoozed,
-/// dismissed, Focus changes, failures. On this phone only, kept for seven days.
+/// dismissed, Focus changes, pauses, failures. On this phone only, kept for seven days.
 ///
 /// Separate from `AlarmJournalStore`, which records machine facts for timing
 /// reconciliation and has no titles.
@@ -19,6 +19,7 @@ enum ActivityLog {
         case dismissed
         case focus
         case test
+        case pause
         case fail
 
         var label: String { rawValue.uppercased() }
