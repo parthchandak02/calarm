@@ -19,6 +19,20 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Choose the alarm sound (iOS and Android).** Settings → Alarms → *Sound* now offers System
+  default plus five sounds made for CALarm (Beacon, Klaxon, Chime, Pulse, Rise), with a
+  Preview button that plays the choice quietly for at most 3 s. Android also offers PHONE,
+  which opens the phone's alarm-tone picker. The sounds are original, synthesized by
+  `scripts/generate-alarm-sounds.py` (stdlib Python; 44.1 kHz 16-bit mono loops, 14–15 s), so
+  they carry no third-party licence: bundle `.caf` (linear PCM) on iOS, played through
+  AlarmKit `.named(...)`; `res/raw` `.wav` on Android. Both store the id under
+  `calarm.alarm.sound`. Vibrate still plays nothing, whatever is chosen. On iOS a change
+  reschedules armed alarms (the stored signature becomes `ring:<id>`; the system sound keeps
+  `ring`, so existing alarms are not churned). On Android the sound is read at ring time and
+  falls back from the choice to the phone's alarm tone, the default alarm, the ringtone, then
+  the generated beep. Unverified on device: that AlarmKit plays a bundled 15 s `.caf`.
+  (c492e97, c947256, 78473c2)
+
 - **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
   default. An on-device language model reads each upcoming event you have not touched (title,
   calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand
