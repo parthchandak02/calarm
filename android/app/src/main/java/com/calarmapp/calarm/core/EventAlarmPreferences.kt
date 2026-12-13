@@ -61,6 +61,16 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = store.getBoolean(KEY_VIBRATE, false)
         set(value) = store.putBoolean(KEY_VIBRATE, value)
 
+    /** Settings → Alarms → Sound. */
+    var alarmSound: AlarmSound
+        get() = AlarmSound.fromId(store.getString(KEY_ALARM_SOUND))
+        set(value) = store.putString(KEY_ALARM_SOUND, if (value == AlarmSound.SYSTEM) null else value.id)
+
+    /** The tone picked for [AlarmSound.PHONE], a content URI. */
+    var alarmSoundUri: String?
+        get() = store.getString(KEY_ALARM_SOUND_URI)
+        set(value) = store.putString(KEY_ALARM_SOUND_URI, value)
+
     /** Vibrate instead of ringing while Do Not Disturb is on: Android's stand-in for the iOS Focus filter. */
     var vibrateDuringDnd: Boolean
         get() = store.getBoolean(KEY_VIBRATE_DND, false)
@@ -267,6 +277,9 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_APPEARANCE = "appearance"
         const val KEY_VIBRATE = "vibrateInsteadOfRinging"
         const val KEY_VIBRATE_DND = "vibrateDuringDoNotDisturb"
+        /** Same key and ids as iOS. */
+        const val KEY_ALARM_SOUND = "calarm.alarm.sound"
+        const val KEY_ALARM_SOUND_URI = "calarm.alarm.soundUri"
         const val KEY_CALENDAR_COLOR = "useCalendarColorInCountdown"
         const val KEY_TIPS_DONE = "tipsDone"
         const val KEY_TIPS_SEEDED = "tipsSeeded"

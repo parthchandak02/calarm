@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
@@ -53,6 +54,8 @@ data class ScheduleUiState(
     val pausedUntil: Instant? = null,
     val vibrate: Boolean = false,
     val vibrateDuringDnd: Boolean = false,
+    val alarmSound: AlarmSound = AlarmSound.SYSTEM,
+    val alarmSoundUri: String? = null,
     val useCalendarColor: Boolean = false,
     val missed: List<AlarmJournal.Missed> = emptyList(),
     val failures: List<String> = emptyList(),
@@ -127,6 +130,8 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 pausedUntil = prefs.pausedUntil,
                 vibrate = prefs.vibrateInsteadOfRinging,
                 vibrateDuringDnd = prefs.vibrateDuringDnd,
+                alarmSound = prefs.alarmSound,
+                alarmSoundUri = prefs.alarmSoundUri,
                 useCalendarColor = prefs.useCalendarColor,
                 missed = snapshot.missed,
                 failures = snapshot.failures,
@@ -402,6 +407,15 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         if (wasPaused) ActivityLog.record(repository.store, ActivityLog.Kind.PAUSE, AlarmPause.RESUMED_LOG_TEXT, now)
     }
     fun setVibrate(vibrate: Boolean) = change { prefs.vibrateInsteadOfRinging = vibrate }
+
+    /** The sound is read when an alarm rings, so nothing is rescheduled. */
+    fun setAlarmSound(sound: AlarmSound) = change { prefs.alarmSound = sound }
+
+    /** A tone from the phone's picker; a null pick (Silent) keeps the current sound. */
+    fun setPickedAlarmSound(uri: String) = change {
+        prefs.alarmSoundUri = uri
+        prefs.alarmSound = AlarmSound.PHONE
+    }
     fun setNotifyAlarmChanges(on: Boolean) {
         prefs.notifyAlarmChanges = on
         _state.value = _state.value.copy(notifyAlarmChanges = on)

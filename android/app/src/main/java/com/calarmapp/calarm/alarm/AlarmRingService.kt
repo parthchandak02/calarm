@@ -11,7 +11,6 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.net.Uri
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,6 +23,7 @@ import android.app.NotificationManager
 import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
+import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.AlarmTone
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.data.SharedPrefsStore
@@ -75,7 +75,7 @@ class AlarmRingService : Service() {
         val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         val dndOn = isDoNotDisturbOn(this)
         val vibrates = SoundPolicy.vibrates(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)
-        if (!vibrates) startSound()
+        if (!vibrates) startSound(prefs.alarmSound, prefs.alarmSoundUri)
         startVibration()
         SharedPrefsStore.storeIfUnlocked(this)?.let { store ->
             val now = Instant.now()
@@ -88,27 +88,28 @@ class AlarmRingService : Service() {
     }
 
     /**
-     * The chosen sound, then the system's default alarm and ringtone, then a beep made in the
-     * app. A sound that will not play must not mean a silent alarm: the chosen file may have
-     * been deleted, or live on storage that is still locked after a reboot.
+     * The chosen sound (bundled or picked), then the phone's alarm tone, the system's default
+     * alarm and ringtone, then a beep made in the app ([AlarmSound.candidates]). A sound that
+     * will not play must not mean a silent alarm: the chosen file may have been deleted, or
+     * live on storage that is still locked after a reboot.
      */
-    private fun startSound() {
+    private fun startSound(sound: AlarmSound, pickedUri: String?) {
         if (player != null || tone != null) return
         // On a call (often the meeting itself) ring quietly and leave the call its audio focus.
         val volume = if (onCall()) ON_CALL_VOLUME else 1f
         if (volume == 1f) requestFocus()
-        val chosen = runCatching { RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM) }.getOrNull()
-        val defaults = listOfNotNull(
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-        )
-        val candidates = (listOfNotNull(chosen) + defaults).distinct()
-        for ((index, uri) in candidates.withIndex()) {
+        val sources = AlarmSound.candidates(sound, pickedUri)
+        val chosenMissing = AlarmSoundSources.uri(this, sources.first()) == null
+        val tried = mutableSetOf<Uri>()
+        for ((index, source) in sources.withIndex()) {
+            val uri = AlarmSoundSources.uri(this, source) ?: continue
+            if (!tried.add(uri)) continue
             player = play(uri, volume)
             if (player != null) {
                 when {
-                    chosen == null -> logSoundFallback("no alarm sound set, played the default")
-                    index > 0 -> logSoundFallback("alarm sound failed, played the default")
+                    index == 0 -> Unit
+                    chosenMissing -> logSoundFallback("no alarm sound set, played the default")
+                    else -> logSoundFallback("alarm sound failed, played the default")
                 }
                 return
             }
