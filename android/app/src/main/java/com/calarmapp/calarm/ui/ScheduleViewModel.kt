@@ -24,6 +24,7 @@ import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.data.GemmaModel
 import com.calarmapp.calarm.data.ModelDownloadWorker
 import com.calarmapp.calarm.data.SmartArmingModelFiles
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.data.ScheduleRepository
@@ -48,6 +49,7 @@ data class ScheduleUiState(
     val disabledCalendars: Set<String> = emptySet(),
     val defaultOffset: AlarmOffset = AlarmOffset.NO_ALARM,
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
+    val reRing: ReRing.Option = ReRing.Option.DEFAULT,
     val ringDeclined: Boolean = false,
     val notifyAlarmChanges: Boolean = true,
     val countdownLead: CountdownLead = CountdownLead.DEFAULT,
@@ -124,6 +126,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 disabledCalendars = prefs.disabledCalendarIds,
                 defaultOffset = prefs.defaultOffset,
                 snooze = prefs.snooze,
+                reRing = prefs.reRing,
                 ringDeclined = prefs.ringDeclinedEvents,
                 notifyAlarmChanges = prefs.notifyAlarmChanges,
                 countdownLead = prefs.countdownLead,
@@ -383,6 +386,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun shareLogText(header: List<String>): String = ActivityLog.exportText(header, _state.value.log, java.time.ZoneId.systemDefault())
 
     fun setSnooze(snooze: SnoozeDuration) = change { prefs.snooze = snooze }
+    fun setReRing(option: ReRing.Option) = change { prefs.reRing = option }
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
     fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }
 

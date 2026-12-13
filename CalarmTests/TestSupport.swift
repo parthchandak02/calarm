@@ -130,6 +130,8 @@ enum TestPersistence {
             CalarmPersistence.Key.smartArmingEnabled,
             CalarmPersistence.Key.smartArmingDecisions,
             CalarmPersistence.Key.smartArmingExamples,
+            CalarmPersistence.Key.reRingMinutes,
+            CalarmPersistence.Key.reRingBackups,
         ]
         keys.forEach(CalarmPersistence.remove(forKey:))
         AlarmJournalStore.reset()

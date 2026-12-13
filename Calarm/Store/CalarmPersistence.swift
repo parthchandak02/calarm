@@ -59,6 +59,11 @@ enum CalarmPersistence {
         /// The rings last scheduled, as `AlarmChangeSummary.Ring`s, for the next sync to
         /// compare against.
         static let alarmChangeBaseline = "calarm.alarm.changeBaseline"
+        /// Settings → Alarms → Ring again if unanswered, in minutes; 0 is off. Absent means
+        /// `ReRingOption.defaultOption`. Android uses the same key.
+        static let reRingMinutes = "calarm.alarm.reRingMinutes"
+        /// `[backup alarm UUID: ReRingRecord]`, every re-ring backup CALarm armed.
+        static let reRingBackups = "calarm.alarm.reRingBackups"
         /// Settings → Alarms → Smart arming. The same key on Android.
         static let smartArmingEnabled = "calarm.smartArming.enabled"
         /// `[occurrenceID: SmartArmingDecision]`, the model's answers, apart from the user's
@@ -161,5 +166,12 @@ extension LiveActivityLead {
     static var persisted: LiveActivityLead {
         guard CalarmPersistence.objectExists(forKey: CalarmPersistence.Key.liveActivityLeadMinutes) else { return defaultLead }
         return LiveActivityLead(rawValue: CalarmPersistence.integer(forKey: CalarmPersistence.Key.liveActivityLeadMinutes)) ?? defaultLead
+    }
+}
+
+extension ReRingOption {
+    static var persisted: ReRingOption {
+        guard CalarmPersistence.objectExists(forKey: CalarmPersistence.Key.reRingMinutes) else { return defaultOption }
+        return ReRingOption(rawValue: CalarmPersistence.integer(forKey: CalarmPersistence.Key.reRingMinutes)) ?? defaultOption
     }
 }

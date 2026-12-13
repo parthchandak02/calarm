@@ -68,6 +68,7 @@ import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ModelDownload
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.core.RingHealth
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.alarm.AlarmRingService
@@ -305,6 +306,13 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
+    BoardSectionLabel("Ring again if unanswered · min")
+    val reRings = ReRing.Option.entries
+    FlapPicker(reRings.map { it.label }, reRings.indexOf(state.reRing), { viewModel.setReRing(reRings[it]) })
+    Footnote(
+        if (state.reRing == ReRing.Option.OFF) "An alarm nobody stops or snoozes rings for 10 minutes, then stops."
+        else "An alarm nobody stops or snoozes rings for 3 minutes, then once more ${state.reRing.minutes} minutes later.",
+    )
     BoardSectionLabel("Countdown · min before ring")
     val leads = listOf(CountdownLead.OFF, CountdownLead.ALWAYS, CountdownLead.TEN, CountdownLead.FIVE, CountdownLead.TWO)
     FlapPicker(listOf("OFF", "ALL", "10", "5", "2"), leads.indexOf(state.countdownLead), { viewModel.setCountdownLead(leads[it]) })

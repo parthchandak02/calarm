@@ -55,6 +55,10 @@ final class AlarmScheduler {
         AlarmEngine.displayTitle(for: id)
     }
 
+    static func isReRingBackup(_ id: UUID) -> Bool {
+        AlarmEngine.isReRingBackup(id)
+    }
+
     /// What the alarm's Snooze button runs.
     @discardableResult
     static func snooze(id: UUID) -> String {
