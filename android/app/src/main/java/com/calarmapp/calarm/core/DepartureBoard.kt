@@ -44,7 +44,7 @@ object DepartureBoard {
     fun rowLabel(event: ScheduleEvent, now: Instant, tooSoon: Boolean = false, missed: Boolean = false): String = when {
         missed -> "missed"
         tooSoon -> "too soon"
-        !event.alarmEnabled -> if (event.isDeclined) "declined" else "off"
+        !event.alarmEnabled -> if (event.skippedInSeries) "skipped" else if (event.isDeclined) "declined" else "off"
         event.isAlarmInPast(now) -> "past"
         event.isReminderPassed(now) -> "passed"
         else -> event.scheduledAlarms(now).joinToString(" ") { it.offset.shortLabel }

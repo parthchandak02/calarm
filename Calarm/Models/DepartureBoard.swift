@@ -63,10 +63,11 @@ nonisolated enum DepartureBoard {
         }
     }
 
-    static func rowLabel(for event: ScheduleEvent, tooSoon: Bool, missed: Bool = false) -> String {
+    /// `skipped`: turned off for this occurrence while its series is armed.
+    static func rowLabel(for event: ScheduleEvent, tooSoon: Bool, missed: Bool = false, skipped: Bool = false) -> String {
         if missed { return "missed" }
         if tooSoon { return "too soon" }
-        guard event.alarmEnabled else { return event.isDeclined ? "declined" : "off" }
+        guard event.alarmEnabled else { return skipped ? "skipped" : event.isDeclined ? "declined" : "off" }
         if event.isAlarmInPast { return "past" }
         if event.isReminderPassed { return "passed" }
         return event.scheduledAlarms.map { shortOffset($0.offset) }.joined(separator: " ")

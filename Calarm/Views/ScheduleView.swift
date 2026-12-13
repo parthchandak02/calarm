@@ -285,6 +285,7 @@ struct ScheduleView: View {
                                 hasTooSoonWarning: store.tooSoonWarnings.contains(event.id),
                                 hasMissedAlarm: missedIDs.contains(event.id),
                                 smartReason: store.smartArmReason(for: event.id),
+                                isSkippedInSeries: !event.alarmEnabled && store.isSkippedInSeries(event.id),
                                 armTip: event.id == anchorID ? scheduleTips.currentTip as? ArmAlarmTip : nil,
                                 openTip: event.id == anchorID ? scheduleTips.currentTip as? OpenEventTip : nil,
                                 onOpen: { navigationPath.append(EventRoute(id: event.id)) },
@@ -409,13 +410,14 @@ private struct EventRow: View {
     let hasTooSoonWarning: Bool
     let hasMissedAlarm: Bool
     var smartReason: String?
+    var isSkippedInSeries = false
     var armTip: ArmAlarmTip?
     var openTip: OpenEventTip?
     let onOpen: () -> Void
     let onToggle: () -> Void
 
     private var label: String {
-        DepartureBoard.rowLabel(for: event, tooSoon: hasTooSoonWarning, missed: hasMissedAlarm)
+        DepartureBoard.rowLabel(for: event, tooSoon: hasTooSoonWarning, missed: hasMissedAlarm, skipped: isSkippedInSeries)
     }
 
     private var labelColor: Color {
@@ -463,7 +465,7 @@ private struct EventRow: View {
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : event.alarmSummary)\(smartReason.map { ", armed by smart arming: \($0)" } ?? "")")
+                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : isSkippedInSeries ? "skipped this time" : event.alarmSummary)\(smartReason.map { ", armed by smart arming: \($0)" } ?? "")")
             }
             .buttonStyle(.plain)
             .popoverTip(openTip, arrowEdge: .top)

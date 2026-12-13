@@ -48,6 +48,19 @@ this file exists so an agent can see the shape of the project's history without 
   ring is refused, so they never take a ring's slot under AlarmKit's undocumented limit.
   Unverified on device.
 
+- **Arm every occurrence of a repeating meeting (iOS and Android).** Event detail for a
+  repeating event has a *Repeats* section: *Every one* arms the whole series with this
+  event's alarms (the default if it has none), *Only this* disarms the series and keeps the
+  alarms on this occurrence alone. An occurrence's own choice still wins, so turning one off
+  in an armed series skips just that one (the list reads `skipped`, and *Ring for this one
+  again* or the square hands it back to the series). Declined occurrences stay silent unless
+  armed by hand or Settings rings declined meetings. Series IDs, namespaced by source:
+  EventKit `eventIdentifier` of a repeating or detached event (`eventkit:`), Google
+  `recurringEventId` (`google:`), Graph `seriesMasterId` (`outlook:`, now requested in
+  `$select`), Android `EVENT_ID`, or `ORIGINAL_ID` for an exception (`android:<calendar>:`).
+  Stored under `calarm.seriesOverrides` on both platforms, kept while the series appears and
+  30 days after it was last seen. Rules in `SeriesArming` (Swift and Kotlin) with tests on
+  both. (4d5e843, 0d4c0c4)
 - **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
   default. An on-device language model reads each upcoming event you have not touched (title,
   calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand

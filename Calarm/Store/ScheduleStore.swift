@@ -292,7 +292,8 @@ final class ScheduleStore: ObservableObject {
                         calendarColorHex: event.calendarColorHex,
                         occurrenceID: event.id,
                         isDeclined: event.isDeclined,
-                        facts: event.facts
+                        facts: event.facts,
+                        seriesID: event.seriesID
                     )
                 }
                 let fetched = await outlookCalendarService.fetchUpcomingEvents(
@@ -312,10 +313,12 @@ final class ScheduleStore: ObservableObject {
                         calendarColorHex: outlookEvent.calendarColorHex,
                         alarmOffsets: preferences.effectiveAlarmOffsets(
                             for: outlookEvent.occurrenceID,
-                            isDeclined: outlookEvent.isDeclined
+                            isDeclined: outlookEvent.isDeclined,
+                            seriesID: outlookEvent.seriesID
                         ),
                         isDeclined: outlookEvent.isDeclined,
-                        facts: outlookEvent.facts
+                        facts: outlookEvent.facts,
+                        seriesID: outlookEvent.seriesID
                     )
                 })
             }
@@ -333,7 +336,8 @@ final class ScheduleStore: ObservableObject {
                         isBusyOnly: event.isBusyOnly,
                         occurrenceID: event.id,
                         isDeclined: event.isDeclined,
-                        facts: event.facts
+                        facts: event.facts,
+                        seriesID: event.seriesID
                     )
                 }
                 let fetched = await googleCalendarService.fetchUpcomingEvents(
@@ -353,11 +357,13 @@ final class ScheduleStore: ObservableObject {
                         calendarColorHex: nil,
                         alarmOffsets: preferences.effectiveAlarmOffsets(
                             for: googleEvent.occurrenceID,
-                            isDeclined: googleEvent.isDeclined
+                            isDeclined: googleEvent.isDeclined,
+                            seriesID: googleEvent.seriesID
                         ),
                         isBusyOnly: googleEvent.isBusyOnly,
                         isDeclined: googleEvent.isDeclined,
-                        facts: googleEvent.facts
+                        facts: googleEvent.facts,
+                        seriesID: googleEvent.seriesID
                     )
                 })
             }
@@ -381,6 +387,10 @@ final class ScheduleStore: ObservableObject {
                     let title = trimmed.isEmpty ? "Untitled" : trimmed
                     let me = ekEvent.attendees?.first { $0.isCurrentUser }
                     let declined = me?.participantStatus == .declined
+                    let seriesID = SeriesArming.eventKitSeriesID(
+                        eventIdentifier: eventIdentifier,
+                        repeats: ekEvent.hasRecurrenceRules || ekEvent.isDetached
+                    )
                     return ScheduleEvent(
                         id: occurrence.rawValue,
                         title: title,
@@ -392,7 +402,8 @@ final class ScheduleStore: ObservableObject {
                         calendarColorHex: CalendarColor.hexString(from: ekEvent.calendar.cgColor),
                         alarmOffsets: preferences.effectiveAlarmOffsets(
                             for: occurrence.rawValue,
-                            isDeclined: declined
+                            isDeclined: declined,
+                            seriesID: seriesID
                         ),
                         isDeclined: declined,
                         facts: MeetingFacts(
@@ -401,7 +412,8 @@ final class ScheduleStore: ObservableObject {
                             response: me.flatMap { Self.responseText($0.participantStatus) },
                             isRecurring: ekEvent.hasRecurrenceRules,
                             showsAsFree: ekEvent.availability == .free
-                        )
+                        ),
+                        seriesID: seriesID
                     )
                 })
             }
@@ -421,6 +433,7 @@ final class ScheduleStore: ObservableObject {
             let currentRings = AlarmChangeNotifier.rings(for: mergedEvents)
             events = mergedEvents
             refreshEventsIdentityToken()
+            preferences.recordSeenSeries(Set(mergedEvents.compactMap(\.seriesID)))
             ActivityLog.record(.sync, [
                 canLoadGoogle ? "google \(googleEvents.count)" : nil,
                 googleRetained ? "google kept \(googleEvents.count) (signing in)" : nil,
@@ -501,7 +514,26 @@ final class ScheduleStore: ObservableObject {
     /// The model's reason for an alarm it added, while that alarm still stands.
     func smartArmReason(for eventID: String) -> String? {
         guard smartArmingEnabled, let event = event(with: eventID) else { return nil }
-        return preferences.smartArmReason(for: eventID, isDeclined: event.isDeclined)
+        return preferences.smartArmReason(for: eventID, isDeclined: event.isDeclined, seriesID: event.seriesID)
+    }
+
+    // MARK: Every occurrence
+
+    func isSeriesArmed(for eventID: String) -> Bool {
+        preferences.seriesOffsets(for: event(with: eventID)?.seriesID) != nil
+    }
+
+    /// Turned off for this one occurrence while the rest of its series rings.
+    func isSkippedInSeries(_ eventID: String) -> Bool {
+        guard let event = event(with: eventID) else { return false }
+        return preferences.isSkippedInSeries(eventID, seriesID: event.seriesID)
+    }
+
+    /// Event detail's "Every occurrence" / "Only this one".
+    func setEveryOccurrence(_ armed: Bool, for eventID: String) {
+        guard editor.setSeriesArmed(armed, for: eventID, in: &events) else { return }
+        recordSmartArmingChoice(eventID)
+        requestReschedule()
     }
 
     func refreshSmartArmingAvailability() {
@@ -548,9 +580,9 @@ final class ScheduleStore: ObservableObject {
                     facts: event.facts,
                     isBusyOnly: event.isBusyOnly
                 ),
-                hasUserChoice: preferences.hasOverride(for: event.id),
+                hasUserChoice: preferences.hasUserChoice(for: event.id, seriesID: event.seriesID),
                 isDeclined: event.isDeclined,
-                isArmedWithoutModel: preferences.isArmedWithoutModel(event.id, isDeclined: event.isDeclined)
+                isArmedWithoutModel: preferences.isArmedWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID)
             )
         }
         let pending = SmartArming.eligible(candidates, now: Date()).filter {
@@ -945,7 +977,11 @@ final class ScheduleStore: ObservableObject {
         preferences.moveOverrides(moves)
         let targets = Set(moves.values)
         for index in current.indices where targets.contains(current[index].id) {
-            current[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: current[index].id, isDeclined: current[index].isDeclined)
+            current[index].alarmOffsets = preferences.effectiveAlarmOffsets(
+                for: current[index].id,
+                isDeclined: current[index].isDeclined,
+                seriesID: current[index].seriesID
+            )
         }
         ActivityLog.record(.sync, "kept settings of \(moves.count) moved event\(moves.count == 1 ? "" : "s")")
         return moves

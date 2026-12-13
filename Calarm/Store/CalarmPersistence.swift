@@ -21,6 +21,8 @@ enum CalarmPersistence {
         static let defaultAlarmOffset = "calarm.defaultAlarmOffset"
         static let defaultSnoozeMinutes = "calarm.defaultSnoozeMinutes"
         static let eventOverrides = "calarm.eventOverrides"
+        /// `[seriesID: SeriesOverride]`, "every occurrence" choices. The same key on Android.
+        static let seriesOverrides = "calarm.seriesOverrides"
         static let legacyDefaultOffsetMinutes = "calarm.defaultOffsetMinutes"
         static let occurrenceMetadataMigrationDone = "calarm.migration.occurrenceMetadata"
         /// Legacy allow-list, migrated into `disabledCalendarIDs` then removed.

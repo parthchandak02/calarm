@@ -23,6 +23,8 @@ struct ScheduleEvent: Identifiable, Equatable {
     var isDeclined: Bool = false
     /// Attendees, organiser, RSVP and repetition, for smart arming only.
     var facts = MeetingFacts()
+    /// Names the series when the event repeats (`SeriesArming`), nil for a one-off.
+    var seriesID: String? = nil
 
     var alarmEnabled: Bool {
         !alarmOffsets.isEmpty
