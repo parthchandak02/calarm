@@ -10,5 +10,6 @@ import WidgetKit
 struct CalarmWidgetExtensionBundle: WidgetBundle {
     var body: some Widget {
         CalarmWidgetExtensionLiveActivity()
+        NextAlarmWidget()
     }
 }

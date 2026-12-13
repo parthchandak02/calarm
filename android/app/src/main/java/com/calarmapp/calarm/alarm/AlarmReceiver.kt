@@ -6,6 +6,7 @@ import android.content.Intent
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.data.SharedPrefsStore
+import com.calarmapp.calarm.widget.NextAlarmWidgets
 import java.time.Instant
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -15,6 +16,7 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_RING -> {
                 AlarmNotifications.dismissCountdown(context)
                 AlarmRingService.start(context, ring)
+                NextAlarmWidgets.refreshAsync(context, goAsync())
             }
             ACTION_COUNTDOWN -> {
                 if (ring.fireTime.isAfter(Instant.now())) AlarmNotifications.showCountdown(context, ring)

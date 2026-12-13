@@ -5,5 +5,10 @@
 	<!-- App Intents (optional; add via Xcode Signing & Capabilities if needed) -->
 	<key>com.apple.developer.siri</key>
 	<true/>
+	<!-- Shared with the widget extension: the Next alarm widget reads the app's snapshot. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.calarmapp.calarm</string>
+	</array>
 </dict>
 </plist>
