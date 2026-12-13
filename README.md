@@ -106,8 +106,8 @@ and CarPlay.
 
 The same departure board, built natively in Kotlin and Jetpack Compose. It reads every
 calendar the phone already syncs (Google, Samsung, Outlook, Exchange), arms alarms with
-`AlarmManager`, and rings full screen over the lock screen, even on silent. No sign-in and
-no internet access.
+`AlarmManager`, and rings full screen over the lock screen, even on silent. No sign-in. Its
+only network request is the optional smart-arming model download.
 
 ## Features
 
@@ -123,6 +123,15 @@ no internet access.
   A missed meeting is the one outcome it is built to prevent.
 - **Knows when it missed.** An alarm journal compares intended and actual ring times, and a
   missed alarm is flagged on its event and in Status.
+- **Arm a whole series.** Arm one occurrence of a recurring meeting, or every one of them.
+- **Re-ring if unanswered.** An alarm nobody stops rings again 2, 5 or 10 minutes later.
+- **Pause all alarms until a date.** For holidays, without losing any choices. A notice tells
+  you when a calendar change moves or drops an armed alarm.
+- **Smart arming (experimental, off by default).** An on-device language model suggests which
+  meetings to arm: Apple's Foundation Models on iPhone, a fine-tuned Gemma 3 1B on Android.
+  It only ever adds alarms; your own choices win.
+- **Next alarm widget.** Home and Lock Screen on iPhone, home screen on Android.
+- **Five original alarm sounds**, or the phone's own alarm tone on Android.
 - **Vibrate mode and Focus filter.** Buzz instead of ring, automatically inside a chosen Focus.
 - **Flip-board design.** Pixel type, split-flap digits, seven accent colours, light and dark.
 - **Private by design.** No account, no server, no analytics. Calendars are read on device.
@@ -187,7 +196,7 @@ problems privately, as [SECURITY.md](SECURITY.md#reporting-a-vulnerability) desc
 
 ```
 Calarm/                  App: AlarmKit scheduling, EventKit and Google sync, SwiftUI views
-CalarmWidgetExtension/   Live Activity and Dynamic Island
+CalarmWidgetExtension/   Live Activity, Dynamic Island, Next alarm widget
 CalarmShared/            Types compiled into both targets
 CalarmTests/             Unit tests for the scheduling and sync logic
 android/                 Android app: Kotlin, Jetpack Compose, its own Gradle build
