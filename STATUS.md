@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-12** — update this date whenever you change this file.
+**Last updated: 2026-12-13** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -202,7 +202,7 @@ features or redesign until Gate 1 has data.
   more screens, travel-time alarms, Control Center control, join-meeting button.
 - **Feature scout (2026-12-12):** 25 apps and repos; ranked shortlist at
   https://claude.ai/artifact/VZZfVt8JWXRsdqXuyRW62J, re-checked weekly by a scheduled scout.
-  Built from it (branch `claude/project-thread-c8p08v`): pause until a date, alarm-moved notice,
+  Built from it (merged to `main` in PR 26, 2026-12-13): pause until a date, alarm-moved notice,
   Android ring hardening and Direct Boot re-arm, dead-code cuts. **Not yet checked on a phone.**
 - **Smart arming (built 2026-12-12, experimental, off by default; not yet tried on a phone).**
   Add-only: an on-device LLM may *arm* untouched events, never disarm; so a wrong answer costs
@@ -213,7 +213,7 @@ features or redesign until Gate 1 has data.
   To check on device: turn it on, confirm the download on Android, AI rows read "AI · …", a
   hand disarm sticks, S10e speed (1.6 s/event on the Mac CPU). Retrain with
   `scripts/smart-arming-eval/finetune.sh` when the shared rules change.
-- **Built 2026-12-13 (not yet on a phone):** ring again if unanswered (iOS: a backup alarm at
+- **Merged 2026-12-13 in PR 27 (not yet on a phone; Mac mini: iOS 432 tests, Android 221 tests, builds and lint pass):** ring again if unanswered (iOS: a backup alarm at
   ring + 3 + N min for the 8 soonest rings, cancelled by Stop/Snooze; Android: 3-min ring then one
   re-ring), arm every occurrence (`calarm.seriesOverrides`), Next alarm widget (iOS adds the App
   Group `group.com.calarmapp.calarm` to the app and widget: the first release archive must register
@@ -318,8 +318,8 @@ Google round trips are the suspect, not the webhook. Run it ~100 times across a 
 5. **Swift 6 migration.** `SWIFT_VERSION` is 5.0. Existing warnings show what is coming:
    four isolation errors in `AlarmAppIntents.swift` and four captured-`self` errors in
    `GoogleAuthManager.swift`.
-6. **App Groups.** The entitlements file has exactly one key, `com.apple.developer.siri`,
-   and the widget extension has **no entitlements file at all**. Gate 2 depends on this.
+6. **App Groups.** Done 2026-12-13 (PR 27): the app and widget extension both carry
+   `group.com.calarmapp.calarm`, used by the Next alarm widget. Gate 2 can reuse it.
 7. **Wire the two Siri schemas.** `AppSchema.ClockIntent`'s `DismissAlarmIntent` and
    `SnoozeAlarmIntent` map onto intents calarm already has. Close to free.
 
