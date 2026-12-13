@@ -77,6 +77,23 @@ struct SettingsAlarmsPage: View {
                     onSelect: store.updateDefaultSnooze
                 )
 
+                BoardSectionLabel(title: "Ring again if unanswered · min")
+                FlapPicker(
+                    options: ReRingOption.allCases,
+                    selection: store.reRingOption,
+                    columns: ReRingOption.allCases.count,
+                    tileLabel: \.tile,
+                    accessibilityLabel: { $0 == .off ? "Do not ring again" : "Ring again after \($0.title)" },
+                    onSelect: store.setReRingOption
+                )
+                .accessibilityIdentifier("settings.alarms.reRing")
+
+                Text(SettingsSummary.reRingFootnote(store.reRingOption))
+                    .font(CalarmFont.boardDetail)
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 BoardSectionLabel(title: "Island · min before ring")
                 FlapPicker(
                     options: LiveActivityLead.allCases,

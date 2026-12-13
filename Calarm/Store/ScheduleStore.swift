@@ -31,6 +31,7 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var vibrateInsteadOfRinging = CalarmPersistence.bool(forKey: CalarmPersistence.Key.vibrateInsteadOfRinging)
     @Published private(set) var focusVibrate = CalarmPersistence.bool(forKey: CalarmPersistence.Key.focusVibrate)
     @Published private(set) var liveActivityLead = LiveActivityLead.persisted
+    @Published private(set) var reRingOption = ReRingOption.persisted
     @Published private(set) var pausedUntil = AlarmPause.persistedUntil
     @Published private(set) var notifyAlarmChanges = AlarmChangeNotifier.isEnabled
     @Published private(set) var smartArmingEnabled = CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled)
@@ -151,7 +152,8 @@ final class ScheduleStore: ObservableObject {
             for alarm in alarms where alarm.state == .alerting {
                 AlarmScheduler.recordRang(alarm)
                 if AlarmJournalStore.recordAlertingOnce(alarmID: alarm.id.uuidString) {
-                    ActivityLog.record(.rang, AlarmScheduler.displayTitle(for: alarm.id))
+                    let title = AlarmScheduler.displayTitle(for: alarm.id)
+                    ActivityLog.record(.rang, AlarmScheduler.isReRingBackup(alarm.id) ? ReRingPolicy.logText(title: title) : title)
                 }
             }
             Task { @MainActor in
@@ -763,6 +765,13 @@ final class ScheduleStore: ObservableObject {
         preferences.pausedUntil = nil
         pausedUntil = nil
         if wasPaused { ActivityLog.record(.pause, AlarmPause.resumedLogText) }
+        lastScheduledFingerprint = nil
+        requestReschedule(force: true)
+    }
+
+    func setReRingOption(_ option: ReRingOption) {
+        CalarmPersistence.setInteger(option.rawValue, forKey: CalarmPersistence.Key.reRingMinutes)
+        reRingOption = option
         lastScheduledFingerprint = nil
         requestReschedule(force: true)
     }

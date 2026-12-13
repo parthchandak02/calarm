@@ -200,6 +200,10 @@ final class AlarmEngine {
             }
         }
 
+        if !Task.isCancelled {
+            await reconcileReRings(desired: desired, snoozeSeconds: snoozeSeconds, ringsFailed: !failures.isEmpty)
+        }
+
         let duplicates = await reconcileOrphanAlarms(events: events)
         SchedulerLog.info("reschedule complete scheduled=\(scheduledCount) cleaned=\(cleaned + duplicates) failures=\(failures.count)")
         return RescheduleResult(
@@ -235,6 +239,7 @@ final class AlarmEngine {
         let id = stableAlarmID(for: occurrenceID, offset: offset)
         // Earlier builds armed a ringing fallback behind each vibrating alarm.
         try? controller.cancel(id: AlarmSchedulingHelpers.fallbackAlarmID(for: id))
+        cancelReRing(behind: id, onlyIfRingUpcoming: true)
         return cancel(alarmID: id, occurrenceID: occurrenceID)
     }
 
@@ -323,7 +328,8 @@ final class AlarmEngine {
         let stale = await reconcileStaleAlarms(events: events)
         let undesired = await cancelUndesiredAlarms(events: events)
         let fallbacks = cancelLegacyFallbacks()
-        return orphans + stale + undesired + fallbacks
+        let reRings = reconcileSpentReRings()
+        return orphans + stale + undesired + fallbacks + reRings
     }
 
     /// Cancels every ringing fallback an earlier build armed behind a vibrating alarm, including
@@ -362,11 +368,14 @@ final class AlarmEngine {
         // cancelled as undesired.
         let primaryIDs = Set(buildDesiredInstances(from: events).map(\.alarmID))
         let managedFireDates = currentAlarms.filter { primaryIDs.contains($0.id) }.compactMap(Self.intendedFireDate(for:))
+        // Re-ring backups have no event of their own; `reconcileReRings` and
+        // `reconcileSpentReRings` own them.
+        let backups = Self.reRingRecords()
         var terminated = 0
 
         for alarm in currentAlarms {
             guard !Task.isCancelled else { break }
-            guard lookup[alarm.id] == nil else { continue }
+            guard lookup[alarm.id] == nil, backups[alarm.id.uuidString] == nil else { continue }
 
             if let fireDate = Self.intendedFireDate(for: alarm) {
                 // A future orphan is kept so a meeting briefly missing from a fetch still
@@ -457,7 +466,7 @@ final class AlarmEngine {
         return AlarmSchedulingHelpers.schedulingFingerprint(
             instances: rows,
             nextLiveActivityKey: nextKey,
-            snoozeRawValue: "\(Int(snoozeSeconds))|\(AlarmSoundPolicy.vibratesNow ? "vibrate" : "ring")",
+            snoozeRawValue: "\(Int(snoozeSeconds))|\(AlarmSoundPolicy.vibratesNow ? "vibrate" : "ring")|rering:\(ReRingOption.persisted.rawValue)",
             accentRawValue: accentRaw,
             liveActivityTintKey: liveActivityTintKey(for: liveActivityEvent, accentRaw: accentRaw),
             liveActivityLeadMinutes: LiveActivityLead.persisted.rawValue
@@ -687,6 +696,7 @@ final class AlarmEngine {
     func snooze(id: UUID) -> String {
         AlarmJournalStore.record(.snoozed, alarmID: id.uuidString)
         cancelLegacyFallback(for: id)
+        cancelReRing(behind: id)
         recordRang(id: id)
         recordSnooze(id: id)
         let title = Self.displayTitle(for: id)
@@ -700,6 +710,7 @@ final class AlarmEngine {
     func stop(id: UUID) -> String {
         AlarmJournalStore.record(.stopped, alarmID: id.uuidString)
         cancelLegacyFallback(for: id)
+        cancelReRing(behind: id)
         recordRang(id: id)
         Self.clearSnooze(id: id)
         let title = Self.displayTitle(for: id)
@@ -753,7 +764,7 @@ final class AlarmEngine {
         return alarms.map { alarm in
             ArmedAlarm(
                 fireDate: Self.intendedFireDate(for: alarm),
-                title: Self.displayTitle(for: alarm.id),
+                title: Self.isReRingBackup(alarm.id) ? "\(Self.displayTitle(for: alarm.id)) · again" : Self.displayTitle(for: alarm.id),
                 vibrates: AlarmSoundPolicy.vibrates(signature: Self.title(for: alarm.id))
             )
         }
@@ -812,6 +823,7 @@ final class AlarmEngine {
         setCountdownTarget(nil, for: id)
         setTitle(nil, for: id)
         clearSnooze(id: id)
+        setReRingRecord(nil, for: id)
     }
 
     private static func titles() -> [String: String] {
@@ -846,6 +858,9 @@ final class AlarmEngine {
 
     private static func pruneStoredState(keeping ids: Set<UUID>) {
         pruneTitles(keeping: ids)
+        let records = reRingRecords()
+        let keptRecords = records.filter { key, _ in UUID(uuidString: key).map(ids.contains) ?? false }
+        if keptRecords.count != records.count { saveReRingRecords(keptRecords) }
         for key in [CalarmPersistence.Key.countdownTargets, CalarmPersistence.Key.snoozedUntil] {
             let dates = storedDates(key)
             let kept = dates.filter { key, _ in UUID(uuidString: key).map(ids.contains) ?? false }
@@ -858,6 +873,163 @@ final class AlarmEngine {
             ? CalarmPersistence.integer(forKey: CalarmPersistence.Key.defaultSnoozeMinutes)
             : SnoozeDurationOption.fiveMinutes.rawValue
         return TimeInterval(minutes * 60)
+    }
+
+    // MARK: - Re-ring backups
+
+    /// Settings → Alarms → Ring again if unanswered. AlarmKit never tells the app that a ring
+    /// went unanswered, so each of the soonest rings gets a backup alarm armed now, which the
+    /// Stop and Snooze intents cancel (`cancelReRing(behind:)`). Runs after every ring is armed,
+    /// so a backup can be refused for want of a slot but never takes one from a ring.
+    private func reconcileReRings(desired: [DesiredInstance], snoozeSeconds: TimeInterval, ringsFailed: Bool) async {
+        guard let alarms = try? controller.alarms() else { return }
+        var records = Self.reRingRecords()
+        // A refused ring may be AlarmKit's undocumented alarm limit: give back every slot a
+        // backup holds for a ring still to come, so the next pass arms the rings first.
+        let option = ringsFailed ? ReRingOption.off : ReRingOption.persisted
+        let plan = ReRingPolicy.plan(rings: desired.map { (id: $0.alarmID, fireDate: $0.fireDate) }, option: option)
+        let planned = Set(plan.map(\.backupID))
+        let instances = Dictionary(desired.map { ($0.alarmID, $0) }, uniquingKeysWith: { first, _ in first })
+        let rang = Self.storedDateMap(CalarmPersistence.Key.rangFireDates)
+
+        for (key, record) in records {
+            guard let id = UUID(uuidString: key), !planned.contains(id) else { continue }
+            let primaryFire = Date(timeIntervalSince1970: record.primaryFire)
+            let primaryRang = UUID(uuidString: record.primaryID).map {
+                AlarmSchedulingHelpers.alreadyRang(fireDate: primaryFire, rangFireDate: rang[$0])
+            } ?? false
+            guard !ReRingPolicy.keepsUnplanned(primaryFireDate: primaryFire, primaryRang: primaryRang, now: now) else { continue }
+            if let alarm = alarms.first(where: { $0.id == id }) {
+                guard !alarm.isAlerting else { continue }
+                do {
+                    try controller.cancel(id: id)
+                } catch {
+                    SchedulerLog.warning("re-ring cancel failed \(id): \(error.localizedDescription)")
+                    continue
+                }
+            }
+            records[key] = nil
+            Self.setTitle(nil, for: id)
+            AlarmJournalStore.record(.cancelled, alarmID: key)
+        }
+
+        for backup in plan {
+            guard !Task.isCancelled else { break }
+            guard let instance = instances[backup.primaryID] else { continue }
+            let key = backup.backupID.uuidString
+            let existing = alarms.first { $0.id == backup.backupID }
+            if let existing, let record = records[key],
+               abs(record.fire - backup.fireDate.timeIntervalSince1970) <= 0.5,
+               Self.title(for: backup.backupID) == instance.signature,
+               abs((existing.postAlert ?? 0) - snoozeSeconds) <= 0.5 {
+                continue
+            }
+            if existing?.isAlerting == true { continue }
+            guard backup.fireDate.timeIntervalSince(now) > 1 else { continue }
+            if existing != nil {
+                do {
+                    try controller.cancel(id: backup.backupID)
+                } catch {
+                    SchedulerLog.warning("re-ring cancel failed \(key): \(error.localizedDescription)")
+                    continue
+                }
+                records[key] = nil
+                Self.setTitle(nil, for: backup.backupID)
+            }
+
+            let event = instance.event
+            let useCalendarTint = CalarmPersistence.bool(forKey: CalarmPersistence.Key.useCalendarColorInLiveActivity)
+            // Alert only, with the one second pre-alert every alert-only alarm carries for the
+            // landscape bug (see `schedule(_:snoozeSeconds:)`).
+            let request = AlarmRequest(
+                id: backup.backupID,
+                title: instance.title,
+                offsetLabel: instance.offset.title,
+                eventID: event.id,
+                accentRawValue: CalarmPersistence.string(forKey: CalarmPersistence.Key.themeAccent),
+                eventStartTimestamp: event.startDate.timeIntervalSince1970,
+                eventEndTimestamp: event.endDate.timeIntervalSince1970,
+                showsCountdown: false,
+                fixedDate: backup.fireDate,
+                preAlert: LiveActivityWindow.alertOnlyPreAlert,
+                postAlert: snoozeSeconds,
+                vibrates: instance.vibrates,
+                tint: useCalendarTint ? event.calendarColorHex.map { .calendar(hex: $0) } ?? .accent : .accent
+            )
+            do {
+                try await controller.schedule(request)
+                records[key] = ReRingRecord(
+                    primaryID: backup.primaryID.uuidString,
+                    primaryFire: backup.primaryFireDate.timeIntervalSince1970,
+                    fire: backup.fireDate.timeIntervalSince1970
+                )
+                Self.setTitle(instance.signature, for: backup.backupID)
+                AlarmJournalStore.record(.scheduled, alarmID: key, occurrenceID: event.id, intendedFire: backup.fireDate)
+                SchedulerLog.info("re-ring armed \(event.id) fire=\(backup.fireDate)")
+            } catch {
+                // Not a schedule failure: the ring itself is armed. Most likely the alarm limit.
+                SchedulerLog.warning("re-ring not armed \(event.id): \(error.localizedDescription)")
+            }
+        }
+        Self.saveReRingRecords(records)
+    }
+
+    /// The ring behind `id` was answered, or is going away: its backup must not ring.
+    /// `onlyIfRingUpcoming` keeps a backup whose ring already rang, for an event leaving the
+    /// schedule after its ring: that ring may have gone unanswered.
+    private func cancelReRing(behind id: UUID, onlyIfRingUpcoming: Bool = false) {
+        let backupID = ReRingPolicy.backupID(for: id)
+        guard let record = Self.reRingRecords()[backupID.uuidString] else { return }
+        if onlyIfRingUpcoming, Date(timeIntervalSince1970: record.primaryFire) <= now { return }
+        do {
+            try controller.cancel(id: backupID)
+        } catch {
+            // Usually already gone from AlarmKit. If not, it is left an orphan, which still
+            // rings once: failing open.
+            SchedulerLog.warning("re-ring cancel failed \(backupID): \(error.localizedDescription)")
+        }
+        Self.clearStoredState(for: backupID)
+        AlarmJournalStore.record(.cancelled, alarmID: backupID.uuidString)
+    }
+
+    /// Ends a backup once its own ring is spent, the same way a ring is ended.
+    @discardableResult
+    func reconcileSpentReRings() -> Int {
+        let records = Self.reRingRecords()
+        guard !records.isEmpty, let alarms = try? controller.alarms() else { return 0 }
+        var terminated = 0
+        for alarm in alarms where records[alarm.id.uuidString] != nil {
+            guard let fireDate = Self.intendedFireDate(for: alarm),
+                  isPastHold(alarm: alarm, fireDate: fireDate, holdUntil: holdUntil(for: alarm)) else { continue }
+            if terminate(alarm) {
+                terminated += 1
+                SchedulerLog.info("terminated spent re-ring \(alarm.id)")
+            }
+        }
+        return terminated
+    }
+
+    static func isReRingBackup(_ id: UUID) -> Bool {
+        reRingRecords()[id.uuidString] != nil
+    }
+
+    static func reRingRecords() -> [String: ReRingRecord] {
+        CalarmPersistence.decode([String: ReRingRecord].self, forKey: CalarmPersistence.Key.reRingBackups) ?? [:]
+    }
+
+    private static func setReRingRecord(_ record: ReRingRecord?, for id: UUID) {
+        var all = reRingRecords()
+        guard all[id.uuidString] != record else { return }
+        all[id.uuidString] = record
+        saveReRingRecords(all)
+    }
+
+    private static func saveReRingRecords(_ records: [String: ReRingRecord]) {
+        if records.isEmpty {
+            CalarmPersistence.remove(forKey: CalarmPersistence.Key.reRingBackups)
+        } else {
+            CalarmPersistence.encode(records, forKey: CalarmPersistence.Key.reRingBackups)
+        }
     }
 
     // MARK: - Scheduling one alarm

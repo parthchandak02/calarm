@@ -33,6 +33,13 @@ nonisolated enum SettingsSummary {
         }
     }
 
+    /// Settings → Alarms → Ring again if unanswered. Android says the same about its own ring.
+    static func reRingFootnote(_ option: ReRingOption) -> String {
+        guard option != .off else { return "An alarm rings once, until you stop or snooze it." }
+        let after = Int(ReRingPolicy.unansweredAfter / 60) + option.rawValue
+        return "If you don’t stop or snooze an alarm, a second one rings \(after) minutes after it, for the next few alarms."
+    }
+
     static func alarmsLine(offset: AlarmOffsetOption, snooze: SnoozeDurationOption, vibrates: Bool) -> String {
         let ring = offset == .noAlarm ? "off" : DepartureBoard.shortOffset(offset)
         return "\(ring) · \(snooze.rawValue)m · \(vibrates ? "vibrate" : "ring")"
