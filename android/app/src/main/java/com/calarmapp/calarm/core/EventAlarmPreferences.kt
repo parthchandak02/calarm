@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.time.Instant
 
 @Serializable
 data class EventOverride(
@@ -23,6 +24,7 @@ data class EventOverride(
 class EventAlarmPreferences(private val store: KeyValueStore) {
     private val json = Json { ignoreUnknownKeys = true }
     private val overridesSerializer = MapSerializer(String.serializer(), EventOverride.serializer())
+    private val decisionsSerializer = MapSerializer(String.serializer(), SmartArmingDecision.serializer())
 
     var defaultOffset: AlarmOffset
         get() = store.getString(KEY_DEFAULT_OFFSET)?.let(AlarmOffset::fromRaw) ?: AlarmOffset.NO_ALARM
@@ -31,6 +33,11 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
     var ringDeclinedEvents: Boolean
         get() = store.getBoolean(KEY_RING_DECLINED, false)
         set(value) = store.putBoolean(KEY_RING_DECLINED, value)
+
+    /** Settings → Alarms → Pause all alarms: when the pause ends. Withholds rings only. */
+    var pausedUntil: Instant?
+        get() = store.getString(KEY_PAUSED_UNTIL)?.toLongOrNull()?.let(Instant::ofEpochMilli)
+        set(value) = store.putString(KEY_PAUSED_UNTIL, value?.toEpochMilli()?.toString())
 
     var snooze: SnoozeDuration
         get() = store.getString(KEY_SNOOZE)?.toIntOrNull()?.let(SnoozeDuration::fromMinutes) ?: SnoozeDuration.FIVE
@@ -84,6 +91,20 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             ?: emptyList()
         set(value) = store.putString(KEY_LAST_SYNCED, json.encodeToString(ListSerializer(EventContinuity.Occurrence.serializer()), value))
 
+    /** Settings → Alarms → Tell me when an alarm moves. On unless turned off; iOS uses the same key. */
+    var notifyAlarmChanges: Boolean
+        get() = store.getBoolean(KEY_NOTIFY_ALARM_CHANGES, true)
+        set(value) = store.putBoolean(KEY_NOTIFY_ALARM_CHANGES, value)
+
+    /** The rings last scheduled, for the next sync to compare against. Null until the first sync. */
+    var alarmChangeBaseline: List<AlarmChangeSummary.Ring>?
+        get() = store.getString(KEY_ALARM_CHANGE_BASELINE)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(AlarmChangeSummary.Ring.serializer()), it) }.getOrNull() }
+        set(value) = store.putString(
+            KEY_ALARM_CHANGE_BASELINE,
+            value?.let { json.encodeToString(ListSerializer(AlarmChangeSummary.Ring.serializer()), it) },
+        )
+
     /** Deny list: a calendar added later shows up and rings. Fail open. */
     var disabledCalendarIds: Set<String>
         get() = stringSet(KEY_DISABLED_CALENDARS)
@@ -103,8 +124,19 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         return if (hasStoredOverride) emptyList() else defaultOffsetsForNewEvents()
     }
 
-    /** What actually rings: stored or default offsets after the declined-meeting rule. */
+    /** What actually rings: stored or default offsets after the declined-meeting rule, plus any alarm smart arming added. */
     fun effectiveAlarmOffsets(occurrenceId: String, isDeclined: Boolean): List<AlarmOffset> =
+        SmartArming.offsets(
+            baseAlarmOffsets(occurrenceId, isDeclined),
+            hasUserChoice = hasOverride(occurrenceId),
+            isDeclined = isDeclined,
+            enabled = smartArmingEnabled,
+            decision = smartArmingDecisions[occurrenceId],
+            autoOffset = defaultOffset.enablingFallback,
+        )
+
+    /** What rings without the model. */
+    private fun baseAlarmOffsets(occurrenceId: String, isDeclined: Boolean): List<AlarmOffset> =
         DeclinedEventPolicy.offsets(
             alarmOffsets(occurrenceId),
             isDeclined = isDeclined,
@@ -112,18 +144,49 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             armedByHand = allOverrides()[occurrenceId]?.ringWhenDeclined == true,
         )
 
+    /** Settings → Alarms → Smart arming. Same key as iOS. */
+    var smartArmingEnabled: Boolean
+        get() = store.getBoolean(SmartArming.KEY_ENABLED, false)
+        set(value) = store.putBoolean(SmartArming.KEY_ENABLED, value)
+
+    /** The model's answers, kept apart from the user's own choices in the overrides. */
+    var smartArmingDecisions: Map<String, SmartArmingDecision>
+        get() = store.getString(SmartArming.KEY_DECISIONS)
+            ?.let { runCatching { json.decodeFromString(decisionsSerializer, it) }.getOrNull() }
+            ?: emptyMap()
+        set(value) = store.putString(SmartArming.KEY_DECISIONS, if (value.isEmpty()) null else json.encodeToString(decisionsSerializer, value))
+
+    var smartArmingExamples: List<SmartArmingExample>
+        get() = store.getString(SmartArming.KEY_EXAMPLES)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(SmartArmingExample.serializer()), it) }.getOrNull() }
+            ?: emptyList()
+        set(value) = store.putString(SmartArming.KEY_EXAMPLES, json.encodeToString(ListSerializer(SmartArmingExample.serializer()), value))
+
+    /** The model's reason, only while its arm is what actually rings. */
+    fun smartArmReason(occurrenceId: String, isDeclined: Boolean): String? {
+        val decision = smartArmingDecisions[occurrenceId]
+        val applies = SmartArming.applies(
+            baseOffsetsEmpty = baseAlarmOffsets(occurrenceId, isDeclined).isEmpty(),
+            hasUserChoice = hasOverride(occurrenceId),
+            isDeclined = isDeclined,
+            enabled = smartArmingEnabled,
+            decision = decision,
+        )
+        return if (applies) decision?.reason else null
+    }
+
+    fun isArmedWithoutModel(occurrenceId: String, isDeclined: Boolean): Boolean =
+        baseAlarmOffsets(occurrenceId, isDeclined).isNotEmpty()
+
+    fun recordSmartArmingChoice(title: String, armed: Boolean) {
+        if (!smartArmingEnabled) return
+        smartArmingExamples = SmartArming.recording(SmartArmingExample(title, armed), smartArmingExamples)
+    }
+
     fun setAlarmOffsets(offsets: List<AlarmOffset>, occurrenceId: String) {
         val unique = offsets.filter { it.isSchedulable }.distinct()
         update(occurrenceId) { it.copy(alarmOffsets = unique.map(AlarmOffset::rawValue)) }
     }
-
-    fun addAlarmOffset(offset: AlarmOffset, occurrenceId: String) {
-        val current = alarmOffsets(occurrenceId)
-        if (offset !in current) setAlarmOffsets(current + offset, occurrenceId)
-    }
-
-    fun removeAlarmOffset(offset: AlarmOffset, occurrenceId: String) =
-        setAlarmOffsets(alarmOffsets(occurrenceId) - offset, occurrenceId)
 
     fun markArmedByHandWhileDeclined(occurrenceId: String) = update(occurrenceId) { it.copy(ringWhenDeclined = true) }
 
@@ -208,5 +271,9 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         const val KEY_TIPS_DONE = "tipsDone"
         const val KEY_TIPS_SEEDED = "tipsSeeded"
         const val KEY_LAST_SYNCED = "lastSyncedOccurrences"
+        /** Same key as iOS; epoch milliseconds here, seconds there. */
+        const val KEY_PAUSED_UNTIL = "calarm.alarm.pausedUntil"
+        const val KEY_NOTIFY_ALARM_CHANGES = "calarm.alarm.notifyAlarmChanges"
+        const val KEY_ALARM_CHANGE_BASELINE = "alarmChangeBaseline"
     }
 }

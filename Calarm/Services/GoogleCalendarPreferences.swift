@@ -12,7 +12,6 @@ final class GoogleCalendarPreferences {
         /// Legacy allow-list, migrated into `disabledCalendarIDs` then removed.
         static let enabledCalendarIDs = "calarm.google.enabledCalendarIDs"
         static let disabledCalendarIDs = "calarm.google.disabledCalendarIDs"
-        static let lastSyncCheck = "calarm.google.lastSyncCheck"
         static let syncTokens = "calarm.google.syncTokens"
     }
 
@@ -22,21 +21,6 @@ final class GoogleCalendarPreferences {
     }
 
     var isConnected: Bool { connectedEmail != nil }
-
-    var lastSyncCheck: Date? {
-        get {
-            let raw = CalarmPersistence.string(forKey: Key.lastSyncCheck)
-            guard let raw, let interval = TimeInterval(raw) else { return nil }
-            return Date(timeIntervalSince1970: interval)
-        }
-        set {
-            if let newValue {
-                CalarmPersistence.setString(String(newValue.timeIntervalSince1970), forKey: Key.lastSyncCheck)
-            } else {
-                CalarmPersistence.remove(forKey: Key.lastSyncCheck)
-            }
-        }
-    }
 
     /// The Google calendars the user switched **off**. A deny-list for the same reason as
     /// `CalendarFilterPreferences`: an allow-list silently hid every calendar subscribed
@@ -101,7 +85,6 @@ final class GoogleCalendarPreferences {
 
     func disconnect() {
         connectedEmail = nil
-        lastSyncCheck = nil
         disabledCalendarIDs = []
         CalarmPersistence.remove(forKey: Key.enabledCalendarIDs)
         clearSyncTokens()

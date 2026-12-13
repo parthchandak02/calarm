@@ -37,6 +37,26 @@ final class DepartureBoardTests: XCTestCase {
         XCTAssertNil(DepartureBoard.nextRing([today], now: now.addingTimeInterval(41)))
     }
 
+    func testBoardSaysPausedInsteadOfCountingToAWithheldRing() {
+        let ring = DepartureBoard.Ring(eventID: "meet", title: "Meet", fireDate: now.addingTimeInterval(3_600))
+        let until = now.addingTimeInterval(86_400)
+        XCTAssertEqual(DepartureBoard.board([ring], pausedUntil: until, now: now), .paused(until: until))
+        XCTAssertEqual(DepartureBoard.board([], pausedUntil: until, now: now), .paused(until: until))
+        XCTAssertEqual(DepartureBoard.board([ring], pausedUntil: nil, now: now), .ring(ring))
+        XCTAssertEqual(DepartureBoard.board([ring], pausedUntil: now, now: now), .ring(ring), "a pause that ended counts down again")
+        XCTAssertEqual(DepartureBoard.board([], pausedUntil: nil, now: now), .idle)
+    }
+
+    func testPausedDetailNamesTheResumeDay() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let day = utc.date(from: DateComponents(year: 2026, month: 12, day: 14))!
+        XCTAssertEqual(
+            DepartureBoard.pausedDetail(until: day, calendar: utc, locale: Locale(identifier: "en_US")),
+            "Alarms ring again from Mon 14 Dec."
+        )
+    }
+
     func testCountdownDaysCapAtNinetyNine() {
         XCTAssertEqual(DepartureBoard.countdownGroups(until: now.addingTimeInterval(200 * 86_400), now: now).first, "99")
     }

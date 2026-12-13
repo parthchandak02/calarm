@@ -61,15 +61,79 @@ final class EventAlarmPreferences {
         set { CalarmPersistence.setBool(newValue, forKey: CalarmPersistence.Key.ringDeclinedEvents) }
     }
 
+    /// Settings → Alarms → Pause all alarms. Withholds rings only; per-event settings stay.
+    var pausedUntil: Date? {
+        get { AlarmPause.persistedUntil }
+        set { AlarmPause.persistedUntil = newValue }
+    }
+
     /// What actually rings for an event: its stored or default offsets after the
     /// declined-meeting rule. `alarmOffsets(for:)` stays the raw stored value.
     func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {
+        SmartArming.offsets(
+            baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined),
+            hasUserChoice: hasOverride(for: occurrenceID),
+            isDeclined: isDeclined,
+            enabled: smartArmingEnabled,
+            decision: smartArmingDecisions[occurrenceID],
+            autoOffset: defaultAlarmOffset.enablingFallback
+        )
+    }
+
+    /// What rings without the model: stored or default offsets after the declined rule.
+    private func baseAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {
         DeclinedEventPolicy.offsets(
             alarmOffsets(for: occurrenceID),
             isDeclined: isDeclined,
             ringDeclinedEvents: ringDeclinedEvents,
             armedByHand: overrides(for: occurrenceID).ringWhenDeclined == true
         )
+    }
+
+    // MARK: Smart arming
+
+    var smartArmingEnabled: Bool {
+        get { CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled) }
+        set { CalarmPersistence.setBool(newValue, forKey: CalarmPersistence.Key.smartArmingEnabled) }
+    }
+
+    var smartArmingDecisions: [String: SmartArmingDecision] {
+        get { CalarmPersistence.decode([String: SmartArmingDecision].self, forKey: CalarmPersistence.Key.smartArmingDecisions) ?? [:] }
+        set {
+            if newValue.isEmpty {
+                CalarmPersistence.remove(forKey: CalarmPersistence.Key.smartArmingDecisions)
+            } else {
+                CalarmPersistence.encode(newValue, forKey: CalarmPersistence.Key.smartArmingDecisions)
+            }
+        }
+    }
+
+    var smartArmingExamples: [SmartArmingExample] {
+        get { CalarmPersistence.decode([SmartArmingExample].self, forKey: CalarmPersistence.Key.smartArmingExamples) ?? [] }
+        set { CalarmPersistence.encode(newValue, forKey: CalarmPersistence.Key.smartArmingExamples) }
+    }
+
+    /// The model's reason, only while its arm is what actually rings.
+    func smartArmReason(for occurrenceID: String, isDeclined: Bool) -> String? {
+        let decision = smartArmingDecisions[occurrenceID]
+        guard SmartArming.applies(
+            baseOffsetsEmpty: baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined).isEmpty,
+            hasUserChoice: hasOverride(for: occurrenceID),
+            isDeclined: isDeclined,
+            enabled: smartArmingEnabled,
+            decision: decision
+        ) else { return nil }
+        return decision?.reason
+    }
+
+    /// Whether the event rings without the model, for choosing what to ask it about.
+    func isArmedWithoutModel(_ occurrenceID: String, isDeclined: Bool) -> Bool {
+        !baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined).isEmpty
+    }
+
+    func recordSmartArmingChoice(title: String, armed: Bool) {
+        guard smartArmingEnabled else { return }
+        smartArmingExamples = SmartArming.recording(SmartArmingExample(title: title, armed: armed), into: smartArmingExamples)
     }
 
     func markArmedByHandWhileDeclined(_ occurrenceID: String) {

@@ -46,6 +46,10 @@ struct EventAlarmEditor {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
         guard !events[index].alarmOffsets.contains(offset) else { return false }
 
+        // A smart-armed alarm is not stored as the user's; keep it beside the one they add.
+        if preferences.smartArmReason(for: eventID, isDeclined: events[index].isDeclined) != nil {
+            preferences.setAlarmOffsets(events[index].alarmOffsets, for: eventID)
+        }
         preferences.addAlarmOffset(offset, for: eventID)
         if events[index].isDeclined {
             preferences.markArmedByHandWhileDeclined(eventID)

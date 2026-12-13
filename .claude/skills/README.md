@@ -23,7 +23,7 @@ never through a symlink, because Claude Code refuses to write into one. See
 | [calarm-app-icon-alpha](calarm-app-icon-alpha/SKILL.md) | App icon transparency rejection, logo processing |
 | [calarm-ios-ui-design](calarm-ios-ui-design/SKILL.md) | View polish, HIG alignment, design tokens, UI consistency |
 | [calarm-site-sync](calarm-site-sync/SKILL.md) | Website or App Store text out of date, release review of `docs/` |
-| [herdr-remote-build](herdr-remote-build/SKILL.md) | Run and monitor any long remote job in a persistent herdr pane, no password |
+| [herdr-remote-build](herdr-remote-build/SKILL.md) | Run and monitor any long remote job in a persistent `hc` (herdr-core) terminal |
 
 ## Agents (delegation)
 

@@ -399,6 +399,31 @@ because the platform differs (evidence: Android API reference reading, not devic
 
 [NotificationManager reference](https://developer.android.com/reference/android/app/NotificationManager)
 
+## On-device model for Android smart arming (researched 2026-12-12)
+
+- **Gemini Nano (ML Kit GenAI) only exists on AICore phones** (Pixel 9+, recent flagships), so
+  the owner's Galaxy S10e never saw the setting. Replaced by Gemma 3 1B on LiteRT-LM, which
+  runs on the CPU of any arm64 phone. *Verified (docs).*
+- **LiteRT-LM Kotlin:** `com.google.ai.edge.litertlm:litertlm-android`; 0.17.0 to 0.18.1 carry
+  Kotlin metadata 2.4.0 (needs Kotlin 2.3+). In the v0.18.1 sources: `Engine(EngineConfig(modelPath,
+  backend = Backend.CPU(), cacheDir))`, `initialize()` (seconds; off the main thread), `close()`
+  (throws if a conversation is still open), `createConversation(ConversationConfig(systemInstruction
+  = Contents.of(..), samplerConfig = SamplerConfig(topK, topP, temperature), maxOutputToken))`,
+  `sendMessage` (blocking), `sendMessageAsync(text, MessageCallback)`, `cancelProcess()`. Newer
+  sources rename the streaming call `sendMessageStream` and deprecate `sendMessageAsync`.
+  *Verified (source at tag v0.18.1 and main).*
+  [Kotlin guide](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md),
+  [Android page](https://developers.google.com/edge/litert-lm/android)
+- **Gemma 3 1B int4 `.litertlm`:** 529 MB, context 2,048, about 1 GB RSS on CPU (Galaxy S24
+  Ultra: 379 tokens/s prefill, 55 decode). The Hugging Face repo `litert-community/Gemma3-1B-IT`
+  is **gated** (accept the Gemma licence, signed in), so an app cannot fetch it anonymously; the
+  file has to be re-hosted. *Verified (model card).*
+  [Model card](https://huggingface.co/litert-community/Gemma3-1B-IT)
+  **What the app ships instead (2026-12-12):** CALarm's own fine-tune, converted from the
+  ungated `unsloth/gemma-3-1b-it` copy (same byte size and tokenizer as Google's), int4, 576 MB,
+  re-hosted with the Gemma terms on the repo's prerelease `model-gemma3-1b-calarm-v1`. GitHub
+  release downloads support HTTP range requests, which the resumable download relies on.
+
 ## App Store Connect API (observed 2026-09-26)
 
 - **Build numbers come back with leading zeros stripped per dotted part**: `20260926.0204`
@@ -696,6 +721,16 @@ iOS 26, because the mechanism did not. **CONFIRMED** via App Store metadata.
 | **Fantastical** | — | 4.1.11, 2026-03 | "Urgent Alarms" on AlarmKit. The most important datapoint here |
 | **OnTimer** | 18.0 | 2025 | OAuth + server-held APNs tokens. Already shipping our architecture |
 | **CalendarWake** | — | — | Asks users to add a **widget** so timeline refreshes act as a background-execution proxy (INFERRED) |
+| **Go Time** | — | 2026 | Pause for 1 hr / until tomorrow / until Monday; rules for accepted meetings, set hours, keyword mute; Watch complication |
+| **Muster** | — | 2026 | Each morning flags events that look like they need alarms; arm one or all |
+| **Auto Alarm: Accepted Meetings** | — | 2026 | RSVP rules, back-to-back warning, wrap-up alert before the end; fixed "an hour off around DST" |
+
+**2026-12-12 scout (CONFIRMED from listings and version histories):** 7 of 13 iOS apps arm by
+rules (keyword, RSVP, calendar); Beacon notifies when sync changes an alarm (1.0.4, 1.1.4);
+Calendar Alarms (UK) 2.7 fixed ringing at the old time after a time-zone change. Android
+equivalents (Business Calendar 2, Alarmy, Google Clock) all document battery optimisation as
+the main cause of missed alarms, and Google Clock warns on volume, DND and Battery Saver. Most
+iOS apps have under 35 ratings, so version histories are better evidence than reviews.
 
 **There is already an App Store app called `Calarm`** — squishLogic LLC, id509840570,
 shipping since ~2012, minOS 18.0. Pre-AlarmKit; a review states its limitation plainly:
@@ -940,6 +975,17 @@ smarter" idea returns.
   `similarityMatch` semantic-retrieval flag and `SearchReply.Content` cases `.count` and
   `.statistic`, so the *index* does arithmetic the model would get wrong.
 
+**Measured for smart arming (2026-12-12, Mac mini, `scripts/smart-arming-eval/`).** On 63
+holdout events: Apple Foundation Models 88% with the concrete shared rules (68% with vague ones:
+it skipped dentists and weddings as "personal"); stock Gemma 3 1B 70% and rings for almost
+everything; Gemma 3 270M and Qwen3 0.6B unusable (empty answers / ring everything). Fine-tuning
+Gemma 3 1B with LoRA on 3,000 synthetic events labelled by Gemma 3 4B lifted it to 89% and 84%
+agreement with Apple (kappa 0.56), surviving int4 `.litertlm` conversion. Laya (open "System
+1" decision model, ModernBERT-large, Apache 2.0) scored 70% as multiple choice but 37% as
+yes/no, and int8 ONNX dropped it to 56%: wording-sensitive and not phone-sized. TypeSafe's
+Jev is closed and cloud-only. Apple's model on macOS refused everything with error 1013 for
+~20 min under concurrent load, then recovered. INFERRED: don't run it alongside heavy jobs.
+
 **`NLEmbedding` is measurably unfit for this app.** Run against the live framework —
 English sentence embeddings, distance 0–2, lower is more similar:
 
@@ -1057,10 +1103,7 @@ and **nobody has ever seen the diagnostic**. Pure helpers and DTOs need explicit
 - **`CalendarSummary.colorHex` holds `cgColor?.components?.description`** — the Swift debug
   description of an array, e.g. `"[1.0, 0.5, 0.0, 1.0]"`. Never rendered, so harmless;
   `CalarmShared/CalendarColor.hexString` is the correct implementation.
-- **Dead code**, confirmed zero call sites: `AlarmScheduler.managedAlarmIDs(for:)`,
-  `hasActiveCountdown()`, `hasActiveUpcomingCountdown()`, `SchedulerLog.errorDetail`,
-  `OpenAlarmApp`, `PauseAlarmIntent`, `ResumeAlarmIntent`,
-  `CalarmDeepLink.occurrenceID(from:)`, `GoogleCalendarPreferences.lastSyncCheck`.
+- **Dead code**, confirmed zero call sites: `CalarmDeepLink.occurrenceID(from:)`.
 - **Tests mutate `UserDefaults.standard`** with no suite isolation, so running the suite
   changes the app's stored state on that machine.
 - **`CalarmTests` compiles `CalarmShared/` directly into itself** *and* does

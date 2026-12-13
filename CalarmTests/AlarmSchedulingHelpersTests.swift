@@ -134,13 +134,6 @@ final class AlarmSchedulingHelpersTests: XCTestCase {
         XCTAssertTrue(AlarmSchedulingHelpers.isStaleAlarm(fireDate: fire, now: afterGrace, graceAfterFire: AlarmSchedulingHelpers.countdownCleanupGrace))
     }
 
-    func testUpcomingFireDateDetection() {
-        let past = Date().addingTimeInterval(-60)
-        let future = Date().addingTimeInterval(300)
-        XCTAssertFalse(AlarmSchedulingHelpers.hasUpcomingFireDate(past))
-        XCTAssertTrue(AlarmSchedulingHelpers.hasUpcomingFireDate(future))
-    }
-
     func testEventEndedDetection() {
         let ended = Date().addingTimeInterval(-60)
         let ongoing = Date().addingTimeInterval(300)

@@ -1,0 +1,203 @@
+package com.calarmapp.calarm.core
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** Smart arming may only add alarms; mirrors CalarmTests/SmartArmingTests.swift. */
+class SmartArmingTest {
+    private val prefs = EventAlarmPreferences(InMemoryStore())
+    private val now = Instant.ofEpochSecond(1_800_000_000)
+
+    private fun input(id: String, title: String = "Design review", hours: Long = 3, facts: MeetingFacts = MeetingFacts()) =
+        SmartArmingInput(id, title, "Personal", now.plusSeconds(hours * 3600), 30, facts)
+
+    private fun candidate(id: String, hours: Long = 3, userChoice: Boolean = false, declined: Boolean = false, armed: Boolean = false) =
+        SmartArmingCandidate(input(id, hours = hours), userChoice, declined, armed)
+
+    private fun arm(id: String, reason: String = "weekly 1:1") {
+        prefs.smartArmingDecisions = prefs.smartArmingDecisions + (id to SmartArmingDecision(true, reason, "k"))
+    }
+
+    @Test fun aModelArmRingsTheDefaultOrTenMinutes() {
+        prefs.smartArmingEnabled = true
+        arm("a_1")
+        assertEquals(listOf(AlarmOffset.TEN_MINUTES), prefs.effectiveAlarmOffsets("a_1", false))
+        assertEquals("weekly 1:1", prefs.smartArmReason("a_1", false))
+    }
+
+    @Test fun nothingIsArmedWhileTheSettingIsOff() {
+        arm("a_1")
+        assertEquals(emptyList<AlarmOffset>(), prefs.effectiveAlarmOffsets("a_1", false))
+        assertNull(prefs.smartArmReason("a_1", false))
+    }
+
+    @Test fun aSkipNeverDisarmsTheDefaultAlarm() {
+        prefs.smartArmingEnabled = true
+        prefs.defaultOffset = AlarmOffset.FIVE_MINUTES
+        prefs.smartArmingDecisions = mapOf("a_1" to SmartArmingDecision(false, "lunch", "k"))
+        assertEquals(listOf(AlarmOffset.FIVE_MINUTES), prefs.effectiveAlarmOffsets("a_1", false))
+    }
+
+    @Test fun declinedMeetingsStaySilent() {
+        prefs.smartArmingEnabled = true
+        arm("a_1")
+        assertEquals(emptyList<AlarmOffset>(), prefs.effectiveAlarmOffsets("a_1", true))
+    }
+
+    @Test fun disarmingByHandBeatsTheModel() {
+        prefs.smartArmingEnabled = true
+        arm("a_1")
+        prefs.toggleArmed("a_1", isDeclined = false)
+        assertEquals(emptyList<AlarmOffset>(), prefs.effectiveAlarmOffsets("a_1", false))
+        assertNull(prefs.smartArmReason("a_1", false))
+    }
+
+    @Test fun onlyUntouchedUnarmedUpcomingEventsInTheHorizonAreAsked() {
+        val eligible = SmartArming.eligible(
+            listOf(
+                candidate("later", hours = 5),
+                candidate("soon", hours = 1),
+                candidate("past", hours = -1),
+                candidate("far", hours = 24L * 8),
+                candidate("mine", userChoice = true),
+                candidate("declined", declined = true),
+                candidate("ringing", armed = true),
+            ),
+            now,
+        )
+        assertEquals(listOf("soon", "later"), eligible.map { it.occurrenceId })
+    }
+
+    @Test fun anArmIsFinalAndASkipIsAskedAgainWhenTheEventChanges() {
+        val key = SmartArming.inputKey(input("a"))
+        assertTrue(SmartArming.needsClassification(null, key))
+        assertFalse(SmartArming.needsClassification(SmartArmingDecision(true, "", "old"), key))
+        assertFalse(SmartArming.needsClassification(SmartArmingDecision(false, "", key), key))
+        assertTrue(SmartArming.needsClassification(SmartArmingDecision(false, "", "old"), key))
+    }
+
+    @Test fun mergeNeverReplacesAStoredArmAndDropsGoneEvents() {
+        val stored = mapOf("a" to SmartArmingDecision(true, "1:1", "x"), "gone" to SmartArmingDecision(true, "", "x"))
+        val fresh = mapOf("a" to SmartArmingDecision(false, "lunch", "y"), "b" to SmartArmingDecision(true, "interview", "y"))
+        val merged = SmartArming.merged(stored, fresh, setOf("a", "b"))
+        assertEquals(true, merged["a"]?.arm)
+        assertEquals("interview", merged["b"]?.reason)
+        assertNull(merged["gone"])
+    }
+
+    @Test fun inputKeyIsStableAndFollowsTheEvent() {
+        assertEquals(SmartArming.inputKey(input("a")), SmartArming.inputKey(input("a")))
+        assertTrue(SmartArming.inputKey(input("a")) != SmartArming.inputKey(input("a", hours = 4)))
+        assertTrue(SmartArming.inputKey(input("a")) != SmartArming.inputKey(input("a", facts = MeetingFacts(attendeeCount = 4))))
+    }
+
+    @Test fun inputKeyMatchesIos() {
+        // The same value is pinned in CalarmTests/SmartArmingTests.swift.
+        assertEquals("d07158a013637e02", SmartArming.inputKey(input("a")))
+    }
+
+    @Test fun promptCarriesOnlyTheEventFactsAndPastChoices() {
+        val prompt = SmartArming.prompt(
+            input("a", title = "1:1 with Sam", facts = MeetingFacts(2, false, "accepted", true, false)),
+            listOf(SmartArmingExample("Standup", true), SmartArmingExample("Lunch", false)),
+            ZoneOffset.UTC,
+        )
+        assertTrue(prompt.contains("Event: \"1:1 with Sam\""))
+        assertTrue(prompt.contains("30 min"))
+        assertTrue(prompt.contains("People invited: 2"))
+        assertTrue(prompt.contains("Their answer: accepted"))
+        assertTrue(prompt.contains("It repeats."))
+        assertTrue(prompt.contains("- armed: \"Standup\""))
+        assertTrue(prompt.contains("- no alarm: \"Lunch\""))
+        assertFalse(prompt.contains("Shown as free"))
+        assertFalse(prompt.lowercase().contains("confiden"))
+    }
+
+    @Test fun instructionsLeadThePromptOnlyForAModelWithoutASystemTurn() = runBlocking {
+        val withInstructions = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC)
+        assertTrue(withInstructions.startsWith(SmartArming.INSTRUCTIONS))
+        val bare = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC, includeInstructions = false)
+        assertTrue(bare.startsWith("Event: "))
+        assertEquals(withInstructions, SmartArming.INSTRUCTIONS + "\n\n" + bare)
+
+        val seen = mutableListOf<String>()
+        val systemTurn = object : SmartArmingModel {
+            override val hasInstructions = true
+            override suspend fun respond(prompt: String): String { seen += prompt; return "ARM|x" }
+        }
+        SmartArming.run(listOf(input("a")), emptyList(), systemTurn)
+        assertFalse(seen.single().contains(SmartArming.INSTRUCTIONS))
+    }
+
+    @Test fun parseReadsArmAndSkipDefensively() {
+        assertEquals(SmartArmingVerdict(true, "weekly 1:1"), SmartArming.parse("ARM|weekly 1:1"))
+        assertEquals(SmartArmingVerdict(false, "lunch alone"), SmartArming.parse("  skip | lunch alone. "))
+        assertEquals(SmartArmingVerdict(true, "interview"), SmartArming.parse("Sure! Here is my answer:\n**ARM**|interview"))
+        assertEquals(SmartArmingVerdict(true, SmartArming.FALLBACK_REASON), SmartArming.parse("`ARM|`"))
+        assertNull(SmartArming.parse("I think you should arm it"))
+        assertNull(SmartArming.parse("MAYBE|not sure"))
+        assertNull(SmartArming.parse(""))
+        assertEquals(SmartArmingVerdict(true, "team meeting"), SmartArming.parse("team meeting|ARM"))
+        assertEquals(SmartArmingVerdict(false, "personal reminder"), SmartArming.parse("personal reminder | **SKIP**."))
+    }
+
+    @Test fun exampleCountShrinksWithTheContextWindow() {
+        assertEquals(10, SmartArming.exampleCount(4_000))
+        assertEquals(0, SmartArming.exampleCount(1_000))
+    }
+
+    @Test fun examplesKeepTheNewestChoicePerTitle() {
+        var examples = emptyList<SmartArmingExample>()
+        repeat(12) { examples = SmartArming.recording(SmartArmingExample("Meeting $it", true), examples) }
+        examples = SmartArming.recording(SmartArmingExample("meeting 11", false), examples)
+        assertEquals(10, examples.size)
+        assertEquals(SmartArmingExample("meeting 11", false), examples.last())
+        assertFalse(examples.any { it.title == "Meeting 0" })
+    }
+
+    @Test fun choicesAreOnlyRecordedWhileEnabled() {
+        prefs.recordSmartArmingChoice("Standup", true)
+        assertEquals(emptyList<SmartArmingExample>(), prefs.smartArmingExamples)
+        prefs.smartArmingEnabled = true
+        prefs.recordSmartArmingChoice("Standup", true)
+        assertEquals(listOf(SmartArmingExample("Standup", true)), prefs.smartArmingExamples)
+    }
+
+    @Test fun runRecordsAnswersAndSkipsFailures() = runBlocking {
+        val model = SmartArmingModel { prompt ->
+            when {
+                "Refused" in prompt -> throw IllegalStateException("refused")
+                "Garbled" in prompt -> "yes please"
+                "Interview" in prompt -> "ARM|an interview."
+                else -> "SKIP|gym"
+            }
+        }
+        val decisions = SmartArming.run(
+            listOf(input("a", "Interview"), input("b", "Refused"), input("c", "Gym"), input("d", "Garbled")),
+            emptyList(),
+            model,
+        )
+        assertEquals(true, decisions["a"]?.arm)
+        assertEquals("an interview", decisions["a"]?.reason)
+        assertNull(decisions["b"])
+        assertEquals(false, decisions["c"]?.arm)
+        assertNull(decisions["d"])
+    }
+
+    @Test fun runGivesUpOnASlowModel() = runBlocking {
+        val model = SmartArmingModel { delay(30_000); "ARM|late" }
+        assertTrue(SmartArming.run(listOf(input("a")), emptyList(), model, timeoutMillis = 50).isEmpty())
+    }
+
+    @Test fun runStopsAtTheLimit() = runBlocking {
+        val model = SmartArmingModel { "ARM|x" }
+        assertEquals(2, SmartArming.run((0 until 5).map { input("e$it") }, emptyList(), model, limit = 2).size)
+    }
+}

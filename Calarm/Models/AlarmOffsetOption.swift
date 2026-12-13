@@ -64,13 +64,6 @@ enum AlarmOffsetOption: String, Codable, CaseIterable, Identifiable, Hashable {
         eventStart.addingTimeInterval(-leadTime)
     }
 
-    func summaryLabel(relativeTo eventStart: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        let time = formatter.string(from: fireDate(for: eventStart))
-        return "\(title) · \(time)"
-    }
-
     /// Migrate legacy minute values from older app versions.
     static func nearest(toMinutes minutes: Int) -> AlarmOffsetOption {
         let candidates: [(AlarmOffsetOption, Int)] = [

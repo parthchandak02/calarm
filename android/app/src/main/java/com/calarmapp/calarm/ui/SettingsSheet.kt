@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,9 @@ import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.SmartArmingModelState
+import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.alarm.AlarmRingService
@@ -81,7 +85,16 @@ private enum class Page(val title: String) { ROOT("Settings"), ALARMS("Alarms"),
 /** iOS `SettingsSheet`: an accent-washed board with pushed pages, all inside one sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit, onClose: () -> Unit) {
+fun SettingsSheet(
+    state: ScheduleUiState,
+    setup: List<SetupStep>,
+    now: Instant,
+    viewModel: ScheduleViewModel,
+    onFix: (SetupStep) -> Unit,
+    onClose: () -> Unit,
+    health: List<RingHealth.Warning> = emptyList(),
+    onFixHealth: (RingHealth.Fix) -> Unit = {},
+) {
     val c = LocalCalarm.current
     var page by remember { mutableStateOf(Page.ROOT) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -146,11 +159,11 @@ fun SettingsSheet(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, 
             ) { target ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (target) {
-                        Page.ROOT -> RootPage(state, setup, now, viewModel, onClose) { page = it }
+                        Page.ROOT -> RootPage(state, setup, health, now, viewModel, onClose) { page = it }
                         Page.ALARMS -> AlarmsPage(state, viewModel)
                         Page.CALENDARS -> CalendarsPage(state, viewModel)
                         Page.LOOK -> LookPage(state, viewModel)
-                        Page.STATUS -> StatusPage(state, setup, viewModel, onFix)
+                        Page.STATUS -> StatusPage(state, setup, health, viewModel, onFix, onFixHealth)
                     }
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
@@ -163,7 +176,7 @@ private fun alarmsSummary(s: ScheduleUiState) =
     "${if (s.defaultOffset == AlarmOffset.NO_ALARM) "off" else s.defaultOffset.shortLabel} · ${s.snooze.minutes}m · ${if (s.vibrate) "vibrate" else "ring"}"
 
 @Composable
-private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
+private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: List<RingHealth.Warning>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
     val c = LocalCalarm.current
     BoardSectionLabel("System")
     BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
@@ -180,7 +193,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
         }
     }
     BoardLine("Status", onClick = { open(Page.STATUS) }) {
-        val issues = setup.size + state.failures.size
+        val issues = setup.size + state.failures.size + health.size
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusLight(issues == 0)
             BoardValue(
@@ -190,8 +203,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, now: Instan
             )
         }
     }
-    val rings = state.events.flatMap { e -> e.scheduledAlarms(now).map { DepartureBoard.Ring(e.id, e.title, it.fireTime) } }
-    val next = DepartureBoard.nextRing(rings, now)
+    val next = DepartureBoard.nextRing(state.upcomingRings(now), now)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoardSectionLabel("Next ring")
         if (next == null) {
@@ -275,6 +287,11 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Declined meetings")
     FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
     Footnote("Meetings you declined get no alarm unless you arm one yourself.")
+    SmartArmingSection(state, viewModel)
+    PauseSection(state, viewModel)
+    BoardSectionLabel("Tell me when an alarm moves")
+    FlapPicker(listOf("OFF", "ON"), if (state.notifyAlarmChanges) 1 else 0, { viewModel.setNotifyAlarmChanges(it == 1) })
+    Footnote("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
@@ -291,6 +308,73 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
         Footnote("Vibrating now because Do Not Disturb is on.", color = c.accent)
     }
     Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
+}
+
+/**
+ * Settings → Alarms → Smart arming. Shown on any phone with the RAM to run Gemma 3 1B; the
+ * model is downloaded once, on Wi-Fi, when the setting is first turned on.
+ */
+@Composable
+private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    if (!state.smartArmingOffered) return
+    LaunchedEffect(Unit) { viewModel.checkSmartArming() }
+    val c = LocalCalarm.current
+    val model = state.smartArmingModel
+    BoardSectionLabel("Smart arming · experimental")
+    FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
+    Footnote("An on-device model (Google's Gemma 3 1B, tuned for CALarm) arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
+    if (!state.smartArming && model is SmartArmingModelState.Absent) return
+    Footnote(
+        ModelDownload.describe(model),
+        color = if (state.smartArming && model != SmartArmingModelState.Ready) c.accent else null,
+    )
+    when (model) {
+        SmartArmingModelState.Absent, is SmartArmingModelState.Failed ->
+            if (state.smartArming) BoardButton("Download model", viewModel::downloadSmartArmingModel)
+        SmartArmingModelState.Ready, is SmartArmingModelState.Waiting, is SmartArmingModelState.Downloading ->
+            BoardButton("Delete model", viewModel::deleteSmartArmingModel)
+        SmartArmingModelState.Unconfigured -> Unit
+    }
+}
+
+/** Settings → Alarms → Pause all alarms: the day alarms resume, at local midnight starting it. */
+@Composable
+private fun PauseSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    val context = LocalContext.current
+    val zone = java.time.ZoneId.systemDefault()
+    val now = java.time.Instant.now()
+    val activeUntil = com.calarmapp.calarm.core.AlarmPause.activeUntil(state.pausedUntil, now)
+    val earliest = com.calarmapp.calarm.core.AlarmPause.earliestResumeDay(now, zone)
+    var draft by remember { mutableStateOf(earliest) }
+    val shown = activeUntil?.atZone(zone)?.toLocalDate() ?: draft
+    val pick = {
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val chosen = java.time.LocalDate.of(year, month + 1, day)
+                if (activeUntil == null) draft = chosen else viewModel.pauseAlarms(chosen)
+            },
+            shown.year,
+            shown.monthValue - 1,
+            shown.dayOfMonth,
+        ).apply { datePicker.minDate = earliest.atStartOfDay(zone).toInstant().toEpochMilli() }.show()
+    }
+    BoardSectionLabel("Pause all alarms")
+    BoardLine(if (activeUntil == null) "Resume on" else "Paused · resume on", onClick = pick) {
+        BoardValue(com.calarmapp.calarm.core.AlarmPause.dayText(shown.atStartOfDay(zone).toInstant(), zone), c.accent, chevron = true)
+    }
+    Spacer(Modifier.height(10.dp))
+    if (activeUntil == null) {
+        BoardButton("Pause alarms", { viewModel.pauseAlarms(draft) }, icon = R.drawable.ic_pause)
+    } else {
+        BoardButton("Resume now", viewModel::resumeAlarms, icon = R.drawable.ic_play, prominent = true)
+    }
+    Footnote(
+        activeUntil?.let { "No calendar alarm rings before ${com.calarmapp.calarm.core.AlarmPause.dayText(it, zone)}. Your alarms stay set and come back by themselves." }
+            ?: "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.",
+        color = if (activeUntil == null) null else c.accent,
+    )
 }
 
 @Composable
@@ -389,7 +473,14 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
 }
 
 @Composable
-private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel: ScheduleViewModel, onFix: (SetupStep) -> Unit) {
+private fun StatusPage(
+    state: ScheduleUiState,
+    setup: List<SetupStep>,
+    health: List<RingHealth.Warning>,
+    viewModel: ScheduleViewModel,
+    onFix: (SetupStep) -> Unit,
+    onFixHealth: (RingHealth.Fix) -> Unit,
+) {
     val c = LocalCalarm.current
     val context = LocalContext.current
     val now = Instant.now()
@@ -397,11 +488,19 @@ private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel
     val dndOn = AlarmRingService.isDoNotDisturbOn(context)
     val soundNow = SoundPolicy.label(state.vibrate, state.vibrateDuringDnd, dndOn)
     val vibratesNow = SoundPolicy.vibrates(state.vibrate, state.vibrateDuringDnd, dndOn)
-    if (setup.isNotEmpty() || state.failures.isNotEmpty()) {
+    if (setup.isNotEmpty() || state.failures.isNotEmpty() || health.isNotEmpty()) {
         BoardSectionLabel("Now")
         setup.forEach { step ->
             LogLine("NOW", "FAIL", c.destructive, step.title) {
                 Text(step.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFix(step) })
+            }
+        }
+        health.forEach { warning ->
+            val critical = warning.severity == RingHealth.Severity.CRITICAL
+            LogLine("NOW", if (critical) "FAIL" else "WARN", if (critical) c.destructive else c.accent, "${warning.title}. ${warning.detail}") {
+                warning.fix?.let { fix ->
+                    Text(fix.action, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { onFixHealth(fix) })
+                }
             }
         }
         state.failures.forEach { failure ->
@@ -432,7 +531,7 @@ private fun StatusPage(state: ScheduleUiState, setup: List<SetupStep>, viewModel
             day.entries.forEach { entry ->
                 val color = when (entry.kind) {
                     com.calarmapp.calarm.core.ActivityLog.Kind.FAIL -> c.destructive
-                    com.calarmapp.calarm.core.ActivityLog.Kind.SYNC, com.calarmapp.calarm.core.ActivityLog.Kind.FOCUS -> c.textSecondary
+                    com.calarmapp.calarm.core.ActivityLog.Kind.SYNC, com.calarmapp.calarm.core.ActivityLog.Kind.FOCUS, com.calarmapp.calarm.core.ActivityLog.Kind.PAUSE -> c.textSecondary
                     else -> c.accent
                 }
                 LogLine(entry.time.shortTimeText(), entry.kind.label, color, entry.text)

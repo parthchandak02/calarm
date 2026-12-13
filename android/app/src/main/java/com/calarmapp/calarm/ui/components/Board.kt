@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -292,7 +291,4 @@ fun DateTile(text: String, lit: Boolean, style: TextStyle = CalarmType.flapTile,
         contentAlignment = Alignment.Center,
     ) { Text(text, style = style, color = if (lit) c.onAccent else c.textPrimary, maxLines = 1) }
 }
-
-@Composable
-fun WidthBox(width: Dp, content: @Composable () -> Unit) = Box(Modifier.width(width)) { content() }
 

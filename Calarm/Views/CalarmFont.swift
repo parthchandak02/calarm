@@ -10,8 +10,6 @@ enum CalarmFont {
 
     /// App wordmark — Geist Pixel has one weight; size gives the bold presence.
     static let appTitle = Font.custom(pixel, size: 34, relativeTo: .largeTitle)
-    /// Inline nav-bar wordmark — always visible, top-leading.
-    static let navBarWordmark = Font.custom(pixel, size: 28, relativeTo: .title2)
 
     static let largeTitle = Font.custom(pixel, size: 34, relativeTo: .largeTitle)
     static let title = Font.custom(pixel, size: 28, relativeTo: .title)

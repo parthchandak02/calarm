@@ -160,11 +160,12 @@ bundle exec fastlane ios upload_metadata screenshots:true
 ## Phase 4 — Submit for review
 
 ```bash
-bundle exec fastlane ios precheck_metadata
-bundle exec fastlane ios release submit:true screenshots:true
+./scripts/ship.sh release            # STATUS.md's latest TestFlight build
+RELEASE_SCREENSHOTS=1 ./scripts/ship.sh release   # also replace the screenshots
 ```
 
-Or in App Store Connect: select the TestFlight build → **Submit for Review**.
+`release` uploads metadata, attaches the build, validates, asks you to type the version,
+submits and records it. Run `./scripts/ship.sh version x.y.z` first for a new version.
 
 **Export compliance:** `ITSAppUsesNonExemptEncryption = false` is set in Info.plist — answer **No** to custom encryption in ASC if asked.
 
@@ -179,9 +180,8 @@ Or in App Store Connect: select the TestFlight build → **Submit for Review**.
 | TestFlight (archive + upload) | `./scripts/ship.sh beta` |
 | Metadata | `bundle exec fastlane ios upload_metadata` |
 | Metadata + screenshots | `bundle exec fastlane ios upload_metadata screenshots:true` |
-| Precheck | `bundle exec fastlane ios precheck_metadata` |
-| Submit | `bundle exec fastlane ios release submit:true screenshots:true` |
-| Bump build | `bundle exec fastlane ios bump_build` |
+| New App Store version | `./scripts/ship.sh version x.y.z` |
+| Submit for review | `./scripts/ship.sh release` |
 
 ---
 

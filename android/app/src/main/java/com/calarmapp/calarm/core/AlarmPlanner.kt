@@ -9,12 +9,13 @@ object AlarmPlanner {
     /** A ring under this far away is skipped: the OS cannot be trusted to deliver it on time. */
     const val MIN_LEAD_SECONDS = 2L
 
-    fun plan(events: List<ScheduleEvent>, now: Instant): Plan {
+    /** A ring inside a pause is left out, neither set nor reported too soon. */
+    fun plan(events: List<ScheduleEvent>, now: Instant, pausedUntil: Instant? = null): Plan {
         val members = events.flatMap { event ->
             event.alarmOffsets.map { offset ->
                 AlarmGrouping.Member(event.id, offset, offset.fireTime(event.start), event.title, event.start, event.isBusyOnly, event.calendarColor)
             }
-        }.filter { it.fireTime.isAfter(now) }
+        }.filter { it.fireTime.isAfter(now) && !AlarmPause.withholds(it.fireTime, pausedUntil, now) }
         val (tooSoon, schedulable) = members.partition { it.fireTime.epochSecond - now.epochSecond < MIN_LEAD_SECONDS }
         return Plan(AlarmGrouping.groups(schedulable), tooSoon)
     }

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.DepartureBoard
+import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
@@ -77,17 +78,25 @@ fun ScheduleScreen(
     onOpenEvent: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onFix: (SetupStep) -> Unit,
+    health: List<RingHealth.Warning> = emptyList(),
+    onFixHealth: (RingHealth.Fix) -> Unit = {},
 ) {
     val c = LocalCalarm.current
     val zone = ZoneId.systemDefault()
-    val nextRingEventId = remember(state.events, now.epochSecond) {
-        val rings = state.events.flatMap { e -> e.scheduledAlarms(now).map { DepartureBoard.Ring(e.id, e.title, it.fireTime) } }
-        DepartureBoard.nextRing(rings, now)
+    val nextRingEventId = remember(state.events, state.pausedUntil, now.epochSecond) {
+        DepartureBoard.nextRing(state.upcomingRings(now), now)
+    }
+    val board = remember(state.events, state.pausedUntil, now.epochSecond) {
+        DepartureBoard.board(state.upcomingRings(now), state.pausedUntil, now)
     }
 
     Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.statusBars)) {
         HeaderBar(state, viewModel, onOpenSettings)
         setup.forEach { Banner(it.title, it.detail, it.action) { onFix(it) } }
+        health.filter { it.severity == RingHealth.Severity.CRITICAL }.forEach { warning ->
+            val fix = warning.fix
+            Banner(warning.title, warning.detail, fix?.action ?: "") { fix?.let(onFixHealth) }
+        }
         state.failures.firstOrNull()?.let { first ->
             Banner(
                 if (state.failures.size > 1) "Couldn’t schedule ${state.failures.size} alarms" else "Couldn’t schedule an alarm",
@@ -100,7 +109,7 @@ fun ScheduleScreen(
             TipCard(tip) { viewModel.markTipDone(tip) }
         }
         if (SetupStep.CALENDAR !in setup) {
-            NextAlarmBoard(nextRingEventId, now) { nextRingEventId?.let { onOpenEvent(it.eventId) } }
+            NextAlarmBoard(board, now, zone) { (board as? DepartureBoard.Board.Next)?.let { onOpenEvent(it.ring.eventId) } }
         }
         PullToRefreshBox(isRefreshing = state.loading && state.loaded, onRefresh = viewModel::refresh, modifier = Modifier.weight(1f)) {
             when {
@@ -245,8 +254,9 @@ fun EventUnavailableDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NextAlarmBoard(next: DepartureBoard.Ring?, now: Instant, onOpen: () -> Unit) {
+private fun NextAlarmBoard(board: DepartureBoard.Board, now: Instant, zone: ZoneId, onOpen: () -> Unit) {
     val c = LocalCalarm.current
+    val next = (board as? DepartureBoard.Board.Next)?.ring
     val groups = next?.let { DepartureBoard.countdownGroups(it.fireTime, now) } ?: List(4) { "--" }
     Column(
         Modifier
@@ -254,13 +264,26 @@ private fun NextAlarmBoard(next: DepartureBoard.Ring?, now: Instant, onOpen: () 
             .clickable(enabled = next != null, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = next?.let { "Next alarm: ${it.title}, rings at ${it.fireTime.shortTimeText()}" } ?: "No alarm set"
+                contentDescription = when (board) {
+                    is DepartureBoard.Board.Next -> "Next alarm: ${board.ring.title}, rings at ${board.ring.fireTime.shortTimeText()}"
+                    is DepartureBoard.Board.Paused -> "Alarms paused. ${DepartureBoard.pausedDetail(board.until, zone)}"
+                    DepartureBoard.Board.Idle -> "No alarm set"
+                }
             },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(if (next != null) "NEXT ALARM" else "NO ALARM SET", style = CalarmType.boardLabel, color = if (next != null) c.accent else c.textSecondary)
+        val title = when (board) {
+            is DepartureBoard.Board.Next -> "NEXT ALARM"
+            is DepartureBoard.Board.Paused -> DepartureBoard.PAUSED_TITLE
+            DepartureBoard.Board.Idle -> "NO ALARM SET"
+        }
+        Text(title, style = CalarmType.boardLabel, color = if (next != null) c.accent else c.textSecondary)
         FlapCountdown(groups, DepartureBoard.countdownUnits, lit = next != null)
-        if (next == null) Text("Tap a square to arm an event.", style = CalarmType.boardDetail, color = c.textSecondary)
+        when (board) {
+            is DepartureBoard.Board.Paused -> Text(DepartureBoard.pausedDetail(board.until, zone), style = CalarmType.boardDetail, color = c.textSecondary)
+            DepartureBoard.Board.Idle -> Text("Tap a square to arm an event.", style = CalarmType.boardDetail, color = c.textSecondary)
+            is DepartureBoard.Board.Next -> Unit
+        }
     }
 }
 
@@ -300,12 +323,17 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
                     .heightIn(min = 44.dp)
                     .clickable(onClick = onOpen)
                     .padding(vertical = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}" },
+                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}${event.smartReason?.let { ", armed by smart arming: $it" }.orEmpty()}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(event.start.shortTimeText(), style = CalarmType.time, color = ink, maxLines = 1, modifier = Modifier.width(78.dp))
-                Text(event.title, style = CalarmType.boardTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(event.title, style = CalarmType.boardTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    event.smartReason?.let {
+                        Text("AI · $it", style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 Text(label, style = CalarmType.boardDetail, color = labelColor, maxLines = 1)
             }
             ArmSquareToggle(on = event.alarmEnabled, label = "Alarm for ${event.title}", onToggle = onToggle)

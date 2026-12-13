@@ -1,0 +1,126 @@
+{"id": "e001", "arm": true, "reason": "SKIP It repeats", "latency_ms": 473, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats."}
+{"id": "e002", "arm": true, "reason": "REPEAT It’s a work event", "latency_ms": 600, "error": null, "refusal": false, "raw": "ARM|REPEAT|It’s a work event."}
+{"id": "e003", "arm": false, "reason": "Requires confirmation", "latency_ms": 405, "error": null, "refusal": false, "raw": "SKIP|Requires confirmation."}
+{"id": "e004", "arm": false, "reason": "Repeat event", "latency_ms": 440, "error": null, "refusal": false, "raw": "SKIP|Repeat event."}
+{"id": "e005", "arm": false, "reason": "Repeat event", "latency_ms": 439, "error": null, "refusal": false, "raw": "SKIP|Repeat event."}
+{"id": "e006", "arm": false, "reason": "Repeat event", "latency_ms": 426, "error": null, "refusal": false, "raw": "SKIP|Repeat event."}
+{"id": "e007", "arm": true, "reason": "REPEAT It’s a scheduled event", "latency_ms": 574, "error": null, "refusal": false, "raw": "ARM|REPEAT|It’s a scheduled event."}
+{"id": "e008", "arm": false, "reason": "Repeat event", "latency_ms": 443, "error": null, "refusal": false, "raw": "SKIP|Repeat event."}
+{"id": "e009", "arm": true, "reason": "PERSON Scheduling overlap", "latency_ms": 440, "error": null, "refusal": false, "raw": "ARM|PERSON|Scheduling overlap."}
+{"id": "e010", "arm": true, "reason": "Maybe, scheduling conflict", "latency_ms": 452, "error": null, "refusal": false, "raw": "ARM|Maybe, scheduling conflict."}
+{"id": "e011", "arm": true, "reason": "PERSON organised, 14 attendees", "latency_ms": 525, "error": null, "refusal": false, "raw": "ARM|PERSON organised, 14 attendees"}
+{"id": "e012", "arm": false, "reason": "Requires confirmation", "latency_ms": 408, "error": null, "refusal": false, "raw": "SKIP|Requires confirmation."}
+{"id": "e013", "arm": false, "reason": "Repeat event", "latency_ms": 424, "error": null, "refusal": false, "raw": "SKIP|Repeat event."}
+{"id": "e014", "arm": true, "reason": "PERSON Need to confirm attendance", "latency_ms": 539, "error": null, "refusal": false, "raw": "ARM|PERSON|Need to confirm attendance."}
+{"id": "e015", "arm": false, "reason": "Scheduled, repeat event", "latency_ms": 450, "error": null, "refusal": false, "raw": "SKIP|Scheduled, repeat event."}
+{"id": "e016", "arm": true, "reason": "Possible It’s a crucial interview", "latency_ms": 526, "error": null, "refusal": false, "raw": "ARM|Possible|It’s a crucial interview."}
+{"id": "e017", "arm": true, "reason": "PERSON organised, 5 attendees", "latency_ms": 502, "error": null, "refusal": false, "raw": "ARM|PERSON organised, 5 attendees."}
+{"id": "e018", "arm": true, "reason": "SKIP Northwind renewal - scheduled", "latency_ms": 567, "error": null, "refusal": false, "raw": "ARM|SKIP|Northwind renewal - scheduled."}
+{"id": "e019", "arm": true, "reason": "PERSON organised, 60 min", "latency_ms": 519, "error": null, "refusal": false, "raw": "ARM|PERSON organised, 60 min\n"}
+{"id": "e020", "arm": true, "reason": "Possible conflict, repeat", "latency_ms": 476, "error": null, "refusal": false, "raw": "ARM|Possible conflict, repeat."}
+{"id": "e021", "arm": true, "reason": "SKIP It repeats", "latency_ms": 479, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats."}
+{"id": "e022", "arm": true, "reason": "Possible conflict, 30 min", "latency_ms": 517, "error": null, "refusal": false, "raw": "ARM|Possible conflict, 30 min."}
+{"id": "e023", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 550, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e024", "arm": true, "reason": "Reason: Hard deadline", "latency_ms": 419, "error": null, "refusal": false, "raw": "ARM|Reason: Hard deadline"}
+{"id": "e025", "arm": true, "reason": "SKIP Veterinary appointment repeats", "latency_ms": 506, "error": null, "refusal": false, "raw": "ARM|SKIP|Veterinary appointment repeats."}
+{"id": "e026", "arm": true, "reason": "REPEAT Physical therapy repeats", "latency_ms": 482, "error": null, "refusal": false, "raw": "ARM|REPEAT|Physical therapy repeats."}
+{"id": "e027", "arm": true, "reason": "SKIP Personal appointment, repeats", "latency_ms": 495, "error": null, "refusal": false, "raw": "ARM|SKIP|Personal appointment, repeats."}
+{"id": "e028", "arm": true, "reason": "Personal reminder", "latency_ms": 409, "error": null, "refusal": false, "raw": "ARM|Personal reminder."}
+{"id": "e029", "arm": true, "reason": "SKIP Need to confirm details", "latency_ms": 503, "error": null, "refusal": false, "raw": "ARM|SKIP|Need to confirm details."}
+{"id": "e030", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 553, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e031", "arm": true, "reason": "Reason: Repeat event", "latency_ms": 424, "error": null, "refusal": false, "raw": "ARM|Reason: Repeat event"}
+{"id": "e032", "arm": true, "reason": "SKIP It’s a parent-teacher conference", "latency_ms": 604, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a parent-teacher conference."}
+{"id": "e033", "arm": false, "reason": "Traffic likely", "latency_ms": 414, "error": null, "refusal": false, "raw": "SKIP|Traffic likely."}
+{"id": "e034", "arm": true, "reason": "Personal reminder", "latency_ms": 406, "error": null, "refusal": false, "raw": "ARM|Personal reminder."}
+{"id": "e035", "arm": false, "reason": "Travel departure", "latency_ms": 380, "error": null, "refusal": false, "raw": "SKIP|Travel departure."}
+{"id": "e036", "arm": false, "reason": "Travel departure", "latency_ms": 412, "error": null, "refusal": false, "raw": "SKIP|Travel departure."}
+{"id": "e037", "arm": true, "reason": "TRAIN Schedule repeats", "latency_ms": 467, "error": null, "refusal": false, "raw": "ARM|TRAIN|Schedule repeats."}
+{"id": "e038", "arm": true, "reason": "SKIP It’s a travel event", "latency_ms": 540, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a travel event."}
+{"id": "e039", "arm": false, "reason": "Travel - scheduled event", "latency_ms": 463, "error": null, "refusal": false, "raw": "SKIP|Travel - scheduled event."}
+{"id": "e040", "arm": false, "reason": "Travel departure", "latency_ms": 409, "error": null, "refusal": false, "raw": "SKIP|Travel departure\n"}
+{"id": "e041", "arm": true, "reason": "SKIP It’s a repeat event", "latency_ms": 549, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a repeat event."}
+{"id": "e042", "arm": true, "reason": "SKIP Mia’s soccer pickup", "latency_ms": 531, "error": null, "refusal": false, "raw": "ARM|SKIP|Mia’s soccer pickup."}
+{"id": "e043", "arm": false, "reason": "Personal reminder", "latency_ms": 407, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e044", "arm": true, "reason": "SKIP It’s a family event", "latency_ms": 538, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a family event."}
+{"id": "e045", "arm": true, "reason": "Personal reminder", "latency_ms": 400, "error": null, "refusal": false, "raw": "ARM|Personal reminder."}
+{"id": "e046", "arm": true, "reason": "WORK Deadline reminder", "latency_ms": 459, "error": null, "refusal": false, "raw": "ARM|WORK|Deadline reminder\n"}
+{"id": "e047", "arm": true, "reason": "Personal reminder", "latency_ms": 399, "error": null, "refusal": false, "raw": "ARM|Personal reminder."}
+{"id": "e048", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 556, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e049", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 554, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e050", "arm": true, "reason": "SKIP It’s a scheduled event", "latency_ms": 555, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a scheduled event."}
+{"id": "e051", "arm": true, "reason": "PERSON Need to attend", "latency_ms": 484, "error": null, "refusal": false, "raw": "ARM|PERSON|Need to attend."}
+{"id": "e052", "arm": true, "reason": "SKIP It’s a gym workout, skip", "latency_ms": 591, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a gym workout, skip."}
+{"id": "e053", "arm": true, "reason": "SKIP It repeats, avoid missing", "latency_ms": 534, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats, avoid missing."}
+{"id": "e054", "arm": true, "reason": "YES It’s a personal event", "latency_ms": 562, "error": null, "refusal": false, "raw": "ARM|YES|It’s a personal event."}
+{"id": "e055", "arm": false, "reason": "Repeat event, free time", "latency_ms": 483, "error": null, "refusal": false, "raw": "SKIP|Repeat event, free time."}
+{"id": "e056", "arm": true, "reason": "SKIP It’s a work event", "latency_ms": 554, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a work event."}
+{"id": "e057", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 549, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e058", "arm": false, "reason": "Unclear purpose, needs more detail", "latency_ms": 533, "error": null, "refusal": false, "raw": "SKIP|Unclear purpose, needs more detail."}
+{"id": "e059", "arm": true, "reason": "可能，free event", "latency_ms": 450, "error": null, "refusal": false, "raw": "ARM|可能，free event."}
+{"id": "e060", "arm": false, "reason": "Unclear purpose, needs more detail", "latency_ms": 521, "error": null, "refusal": false, "raw": "SKIP|Unclear purpose, needs more detail."}
+{"id": "e061", "arm": true, "reason": "Possible, unclear details", "latency_ms": 447, "error": null, "refusal": false, "raw": "ARM|Possible, unclear details."}
+{"id": "e062", "arm": true, "reason": "PERSON Need to prepare for interview", "latency_ms": 516, "error": null, "refusal": false, "raw": "ARM|PERSON|Need to prepare for interview."}
+{"id": "e063", "arm": true, "reason": "SKIP It’s a work event, repeat", "latency_ms": 608, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a work event, repeat."}
+{"id": "e064", "arm": true, "reason": "SKIP It repeats, avoid", "latency_ms": 494, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats, avoid."}
+{"id": "e065", "arm": true, "reason": "Possible overlap with past events", "latency_ms": 474, "error": null, "refusal": false, "raw": "ARM|Possible overlap with past events."}
+{"id": "e066", "arm": false, "reason": "Free time, repeats", "latency_ms": 452, "error": null, "refusal": false, "raw": "SKIP|Free time, repeats."}
+{"id": "e067", "arm": false, "reason": "Personal reminder", "latency_ms": 395, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e068", "arm": false, "reason": "Personal reminder", "latency_ms": 399, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e069", "arm": false, "reason": "Organized event, free time", "latency_ms": 545, "error": null, "refusal": false, "raw": "SKIP|Organized event, free time."}
+{"id": "e070", "arm": true, "reason": "Holiday, free time", "latency_ms": 450, "error": null, "refusal": false, "raw": "ARM|Holiday, free time."}
+{"id": "e071", "arm": true, "reason": "Repeat It’s a work event", "latency_ms": 540, "error": null, "refusal": false, "raw": "ARM|Repeat|It’s a work event."}
+{"id": "e072", "arm": true, "reason": "SKIP It’s a birthday, free time", "latency_ms": 607, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a birthday, free time."}
+{"id": "e073", "arm": false, "reason": "Repeats, birthday reminder", "latency_ms": 447, "error": null, "refusal": false, "raw": "SKIP|Repeats, birthday reminder"}
+{"id": "e074", "arm": true, "reason": "SKIP It’s a personal appointment", "latency_ms": 558, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a personal appointment."}
+{"id": "e075", "arm": true, "reason": "SKIP It’s a repeat event", "latency_ms": 558, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a repeat event."}
+{"id": "e076", "arm": true, "reason": "SKIP It’s a repeat event", "latency_ms": 561, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a repeat event."}
+{"id": "e077", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 553, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e078", "arm": true, "reason": "SKIP It’s a commute, unnecessary alarm", "latency_ms": 592, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a commute, unnecessary alarm."}
+{"id": "e079", "arm": true, "reason": "SKIP It’s a repeat event", "latency_ms": 543, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a repeat event."}
+{"id": "e080", "arm": false, "reason": "Shared event, unclear title", "latency_ms": 492, "error": null, "refusal": false, "raw": "SKIP|Shared event, unclear title."}
+{"id": "e081", "arm": false, "reason": "Shared event, unclear title", "latency_ms": 488, "error": null, "refusal": false, "raw": "SKIP|Shared event, unclear title."}
+{"id": "e082", "arm": false, "reason": "Busy, unclear title", "latency_ms": 447, "error": null, "refusal": false, "raw": "SKIP|Busy, unclear title."}
+{"id": "e083", "arm": false, "reason": "Repeats, free time", "latency_ms": 521, "error": null, "refusal": false, "raw": "SKIP|Repeats, free time."}
+{"id": "e084", "arm": false, "reason": "Organised by someone else", "latency_ms": 495, "error": null, "refusal": false, "raw": "SKIP|Organised by someone else."}
+{"id": "e085", "arm": false, "reason": "Potential repeat event", "latency_ms": 447, "error": null, "refusal": false, "raw": "SKIP|Potential repeat event."}
+{"id": "e086", "arm": true, "reason": "SKIP It repeats", "latency_ms": 483, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats."}
+{"id": "e087", "arm": false, "reason": "Scheduling conflict", "latency_ms": 430, "error": null, "refusal": false, "raw": "SKIP|Scheduling conflict."}
+{"id": "e088", "arm": false, "reason": "Unclear purpose, needs more detail", "latency_ms": 541, "error": null, "refusal": false, "raw": "SKIP|Unclear purpose, needs more detail."}
+{"id": "e089", "arm": true, "reason": "Maybe, repeats event", "latency_ms": 485, "error": null, "refusal": false, "raw": "ARM|Maybe, repeats event."}
+{"id": "e090", "arm": false, "reason": "Not answered", "latency_ms": 416, "error": null, "refusal": false, "raw": "SKIP|Not answered."}
+{"id": "e091", "arm": true, "reason": "Maybe, scheduling conflict", "latency_ms": 450, "error": null, "refusal": false, "raw": "ARM|Maybe, scheduling conflict."}
+{"id": "e092", "arm": false, "reason": "Repeats, free time", "latency_ms": 493, "error": null, "refusal": false, "raw": "SKIP|Repeats, free time"}
+{"id": "e093", "arm": true, "reason": "Maybe, repeats event", "latency_ms": 496, "error": null, "refusal": false, "raw": "ARM|Maybe, repeats event."}
+{"id": "e094", "arm": true, "reason": "可能，需要提醒", "latency_ms": 491, "error": null, "refusal": false, "raw": "ARM|可能，需要提醒\n"}
+{"id": "e095", "arm": true, "reason": "Personal appointment, 45 min", "latency_ms": 522, "error": null, "refusal": false, "raw": "ARM|Personal appointment, 45 min."}
+{"id": "e096", "arm": true, "reason": "SKIP It’s a meeting, no alarm needed", "latency_ms": 619, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a meeting, no alarm needed."}
+{"id": "e097", "arm": true, "reason": "PERSON Need to schedule", "latency_ms": 481, "error": null, "refusal": false, "raw": "ARM|PERSON|Need to schedule."}
+{"id": "e098", "arm": true, "reason": "SKIP It’s a repeat event", "latency_ms": 543, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a repeat event."}
+{"id": "e099", "arm": true, "reason": "SKIP It’s a hard deadline", "latency_ms": 558, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a hard deadline."}
+{"id": "e100", "arm": true, "reason": "EVENT Travel departure", "latency_ms": 457, "error": null, "refusal": false, "raw": "ARM|EVENT|Travel departure\n"}
+{"id": "e101", "arm": false, "reason": "Organised by someone else", "latency_ms": 515, "error": null, "refusal": false, "raw": "SKIP|Organised by someone else."}
+{"id": "e102", "arm": false, "reason": "Dentst appt 🦷 Reminder", "latency_ms": 515, "error": null, "refusal": false, "raw": "SKIP|Dentst appt 🦷|Reminder"}
+{"id": "e103", "arm": true, "reason": "SKIP repeat event", "latency_ms": 494, "error": null, "refusal": false, "raw": "ARM|SKIP|repeat event."}
+{"id": "e104", "arm": false, "reason": "Potential conflict", "latency_ms": 430, "error": null, "refusal": false, "raw": "SKIP|Potential conflict."}
+{"id": "e105", "arm": false, "reason": "Requires confirmation", "latency_ms": 414, "error": null, "refusal": false, "raw": "SKIP|Requires confirmation."}
+{"id": "e106", "arm": false, "reason": "Personal reminder", "latency_ms": 382, "error": null, "refusal": false, "raw": "SKIP|Personal reminder"}
+{"id": "e107", "arm": false, "reason": "Unclear purpose", "latency_ms": 436, "error": null, "refusal": false, "raw": "SKIP|Unclear purpose."}
+{"id": "e108", "arm": false, "reason": "Work meeting, reminder", "latency_ms": 475, "error": null, "refusal": false, "raw": "SKIP|Work meeting, reminder."}
+{"id": "e109", "arm": true, "reason": "Personal appointment", "latency_ms": 408, "error": null, "refusal": false, "raw": "ARM|Personal appointment."}
+{"id": "e110", "arm": false, "reason": "Not a hard deadline", "latency_ms": 459, "error": null, "refusal": false, "raw": "SKIP|Not a hard deadline."}
+{"id": "e111", "arm": false, "reason": "Personal reminder", "latency_ms": 408, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e112", "arm": true, "reason": "Personal reminder", "latency_ms": 391, "error": null, "refusal": false, "raw": "ARM|Personal reminder."}
+{"id": "e113", "arm": false, "reason": "Personal reminder", "latency_ms": 411, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e114", "arm": false, "reason": "Personal reminder", "latency_ms": 407, "error": null, "refusal": false, "raw": "SKIP|Personal reminder."}
+{"id": "e115", "arm": false, "reason": "Repeat event, no alarm", "latency_ms": 516, "error": null, "refusal": false, "raw": "SKIP|Repeat event, no alarm."}
+{"id": "e116", "arm": true, "reason": "ACCEPT Dana lunch, 60 min", "latency_ms": 588, "error": null, "refusal": false, "raw": "ARM|ACCEPT|Dana lunch, 60 min."}
+{"id": "e117", "arm": true, "reason": "Repeat event, focus time", "latency_ms": 479, "error": null, "refusal": false, "raw": "ARM|Repeat event, focus time"}
+{"id": "e118", "arm": true, "reason": "Repeat event, reason: Sprint retro", "latency_ms": 542, "error": null, "refusal": false, "raw": "ARM|Repeat event, reason: Sprint retro"}
+{"id": "e119", "arm": true, "reason": "Repeat It’s a personal event", "latency_ms": 575, "error": null, "refusal": false, "raw": "ARM|Repeat|It’s a personal event."}
+{"id": "e120", "arm": true, "reason": "SKIP It repeats, reason: Commute", "latency_ms": 585, "error": null, "refusal": false, "raw": "ARM|SKIP|It repeats, reason: Commute"}
+{"id": "e121", "arm": false, "reason": "Organized by someone else", "latency_ms": 506, "error": null, "refusal": false, "raw": "SKIP|Organized by someone else."}
+{"id": "e122", "arm": true, "reason": "Reason: New hire event", "latency_ms": 521, "error": null, "refusal": false, "raw": "ARM|Reason: New hire event\n"}
+{"id": "e123", "arm": true, "reason": "REPEAT It’s a personal appointment", "latency_ms": 569, "error": null, "refusal": false, "raw": "ARM|REPEAT|It’s a personal appointment."}
+{"id": "e124", "arm": true, "reason": "SKIP It’s a work interview", "latency_ms": 589, "error": null, "refusal": false, "raw": "ARM|SKIP|It’s a work interview."}
+{"id": "e125", "arm": true, "reason": "Repeat event, reason: 8 people", "latency_ms": 592, "error": null, "refusal": false, "raw": "ARM|Repeat event, reason: 8 people\n"}
+{"id": "e126", "arm": true, "reason": "Repeat Gym class repeats", "latency_ms": 509, "error": null, "refusal": false, "raw": "ARM|Repeat|Gym class repeats."}

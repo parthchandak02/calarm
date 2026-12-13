@@ -61,7 +61,6 @@ final class GoogleCalendarService: ObservableObject {
     /// half is `connect(presenting:)`, next to the UIKit sheet in `GoogleAuthManager.swift`.
     func completeConnect() async throws {
         preferences.connectedEmail = authManager.userEmail
-        preferences.lastSyncCheck = nil
         preferences.clearSyncTokens()
         try await refreshCalendarList()
     }
@@ -202,8 +201,6 @@ final class GoogleCalendarService: ObservableObject {
                 }
             }
 
-            preferences.lastSyncCheck = clock()
-
             guard needsWindowFetch else {
                 // Steady state: one cheap request per calendar and no expansion work.
                 commit(pendingTokens)
@@ -307,7 +304,8 @@ final class GoogleCalendarService: ObservableObject {
                 googleEventID: googleEventID,
                 startDate: dates.start
             ),
-            isDeclined: event.isDeclinedBySelf
+            isDeclined: event.isDeclinedBySelf,
+            facts: event.meetingFacts
         )
     }
 }

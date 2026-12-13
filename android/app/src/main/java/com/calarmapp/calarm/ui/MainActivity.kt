@@ -1,14 +1,17 @@
 package com.calarmapp.calarm.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -36,7 +39,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calarmapp.calarm.alarm.AlarmNotifications
+import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.SyncWorker
+import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.theme.CalarmTheme
 import com.calarmapp.calarm.ui.theme.LocalCalarm
@@ -87,6 +92,7 @@ class MainActivity : ComponentActivity() {
                     viewModel.refresh()
                 }
                 val setup = setupState(permissionTick)
+                val health = ringHealth(permissionTick, state.vibrate, state.vibrateDuringDnd)
                 val fix: (SetupStep) -> Unit = { step -> fix(step) { permissions.launch(it) } }
                 var unavailable by remember { mutableStateOf(false) }
                 LaunchedEffect(pendingEventId, state.loaded, state.events) {
@@ -118,13 +124,13 @@ class MainActivity : ComponentActivity() {
                     label = "nav",
                 ) { shown ->
                     if (shown == null) {
-                        ScheduleScreen(state, setup, now, viewModel, onOpenEvent = { openEventId = it }, onOpenSettings = { showSettings = true }, onFix = fix)
+                        ScheduleScreen(state, setup, now, viewModel, onOpenEvent = { openEventId = it }, onOpenSettings = { showSettings = true }, onFix = fix, health = health, onFixHealth = { fixHealth(it) })
                     } else {
                         EventScreen(shown, now, viewModel, onBack = { openEventId = null })
                     }
                 }
                 if (showSettings) {
-                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false })
+                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) })
                 }
             }
         }
@@ -140,6 +146,37 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
             add(SetupStep.FULL_SCREEN)
         }
+    }
+
+    /** Read on resume with the setup steps, since the user changes these in system settings. */
+    @Composable
+    private fun ringHealth(@Suppress("UNUSED_PARAMETER") tick: Int, vibrate: Boolean, vibrateDuringDnd: Boolean): List<RingHealth.Warning> {
+        val audio = getSystemService(AudioManager::class.java)
+        val power = getSystemService(PowerManager::class.java)
+        return RingHealth.warnings(
+            RingHealth.Inputs(
+                alarmVolume = audio?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 1,
+                maxAlarmVolume = audio?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 1,
+                dndOn = AlarmRingService.isDoNotDisturbOn(this),
+                vibrateInsteadOfRinging = vibrate,
+                vibrateDuringDnd = vibrateDuringDnd,
+                ignoringBatteryOptimizations = power?.isIgnoringBatteryOptimizations(packageName) ?: true,
+                manufacturer = Build.MANUFACTURER.orEmpty(),
+            ),
+        )
+    }
+
+    // Alarm apps are an accepted use of the direct request under Play's battery policy.
+    @SuppressLint("BatteryLife")
+    private fun fixHealth(fix: RingHealth.Fix) {
+        val intents = when (fix) {
+            RingHealth.Fix.ALARM_VOLUME -> listOf(Intent(Settings.ACTION_SOUND_SETTINGS))
+            RingHealth.Fix.BATTERY -> listOf(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            )
+        }
+        intents.firstOrNull { runCatching { startActivity(it) }.isSuccess }
     }
 
     companion object {

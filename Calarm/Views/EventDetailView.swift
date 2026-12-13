@@ -101,6 +101,13 @@ struct EventDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             SettingsSectionHeader(title: "Alarms", theme: theme)
 
+            if let reason = store.smartArmReason(for: event.id) {
+                Text("Armed by smart arming: \(reason). Turn it off and it stays off.")
+                    .font(CalarmFont.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if sortedOffsets.isEmpty {
                 Text("No alarms for this event. Add one to get reminded before it starts.")
                     .font(CalarmFont.subheadline)

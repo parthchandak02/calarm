@@ -14,7 +14,6 @@ import SwiftUI
 @MainActor
 final class AlarmScheduler {
     typealias RescheduleResult = AlarmEngine.RescheduleResult
-    typealias DesiredInstance = AlarmEngine.DesiredInstance
     typealias ArmedAlarm = AlarmEngine.ArmedAlarm
 
     private let engine = AlarmEngine(controller: Controller.shared)
@@ -27,15 +26,6 @@ final class AlarmScheduler {
         await engine.cancelRemoved(eventIDs: eventIDs)
     }
 
-    func cancelAll(for occurrenceID: String) async {
-        await engine.cancelAll(for: occurrenceID)
-    }
-
-    @discardableResult
-    func cancel(occurrenceID: String, offset: AlarmOffsetOption) async -> Bool {
-        await engine.cancel(occurrenceID: occurrenceID, offset: offset)
-    }
-
     nonisolated static func testAlarmExpectedRing(lead: LiveActivityLead) -> TimeInterval {
         AlarmEngine.testAlarmExpectedRing(lead: lead)
     }
@@ -43,12 +33,6 @@ final class AlarmScheduler {
     func scheduleTestAlarm(snoozeSeconds: TimeInterval, lead: LiveActivityLead) async -> String? {
         await engine.scheduleTestAlarm(snoozeSeconds: snoozeSeconds, lead: lead)
     }
-
-    func hasAlertingAlarms() -> Bool { engine.hasAlertingAlarms() }
-
-    func hasActiveCountdown() -> Bool { engine.hasActiveCountdown() }
-
-    func hasActiveUpcomingCountdown() -> Bool { engine.hasActiveUpcomingCountdown() }
 
     @discardableResult
     func reconcileAlarmLifecycle(events: [ScheduleEvent]) async -> Int {
@@ -59,26 +43,8 @@ final class AlarmScheduler {
         engine.schedulingFingerprint(for: events, snoozeSeconds: snoozeSeconds)
     }
 
-    static func desiredInstances(
-        events: [ScheduleEvent],
-        vibrates: Bool,
-        lead: LiveActivityLead,
-        rangFireDates: [UUID: Date],
-        now: Date
-    ) -> [DesiredInstance] {
-        AlarmEngine.desiredInstances(events: events, vibrates: vibrates, lead: lead, rangFireDates: rangFireDates, now: now)
-    }
-
-    static func intendedFireDate(for alarm: Alarm) -> Date? {
-        AlarmEngine.intendedFireDate(for: Controller.snapshot(alarm))
-    }
-
     static func recordRang(_ alarm: Alarm, now: Date = Date()) {
         AlarmEngine.recordRang(Controller.snapshot(alarm), now: now)
-    }
-
-    static func clearSnooze(id: UUID) {
-        AlarmEngine.clearSnooze(id: id)
     }
 
     static func armedAlarms() -> [ArmedAlarm] {

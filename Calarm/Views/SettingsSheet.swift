@@ -168,7 +168,8 @@ struct NextRingBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             BoardSectionLabel(title: "Next ring")
-            if let next = store.nextUpcomingAlarm, let fire = next.nextAlarmDate {
+            if let next = store.nextRing {
+                let fire = next.fireDate
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(CalarmTheme.eventTimeString(fire))
                         .font(CalarmFont.title)

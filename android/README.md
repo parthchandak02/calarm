@@ -52,7 +52,8 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
 
 ## Not done yet
 
-- On-device checks still open: unlocked heads-up, Snooze, Do Not Disturb, after reboot. Locked
+- On-device checks still open: unlocked heads-up, Snooze, Do Not Disturb, after reboot (now
+  re-armed before the first unlock, from a plan in device-protected storage: `LockedBootReceiver`). Locked
   ring, sound in silent mode, Stop and the countdown card passed on a Galaxy S10e (Android 12),
   see RESEARCH.md § Android alarms.
 - A Play Console listing (`USE_EXACT_ALARM` and full-screen intent need

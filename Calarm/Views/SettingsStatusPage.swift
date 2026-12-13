@@ -188,8 +188,8 @@ struct SettingsStatusPage: View {
     private func color(for kind: ActivityLog.Kind) -> Color {
         switch kind {
         case .fail: theme.destructive
-        case .resched, .rang, .snoozed, .dismissed, .test: theme.accent
-        case .sync, .focus: theme.textSecondary
+        case .resched, .rang, .snoozed, .dismissed, .test, .smart: theme.accent
+        case .sync, .focus, .pause: theme.textSecondary
         }
     }
 

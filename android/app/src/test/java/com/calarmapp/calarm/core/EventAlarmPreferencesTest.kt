@@ -94,4 +94,17 @@ class EventAlarmPreferencesTest {
         p.defaultOffset = AlarmOffset.ONE_MINUTE
         assertEquals(listOf(AlarmOffset.ONE_MINUTE), p.alarmOffsets("a_1"))
     }
+
+    @Test fun alarmChangeNoticesAreOnUntilTurnedOff() {
+        assertTrue(prefs.notifyAlarmChanges)
+        prefs.notifyAlarmChanges = false
+        assertFalse(prefs.notifyAlarmChanges)
+    }
+
+    @Test fun alarmChangeBaselineRoundTrips() {
+        assertEquals(null, prefs.alarmChangeBaseline)
+        val rings = listOf(AlarmChangeSummary.Ring("a_1", "Standup", 1_800_000_000))
+        prefs.alarmChangeBaseline = rings
+        assertEquals(rings, prefs.alarmChangeBaseline)
+    }
 }

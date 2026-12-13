@@ -65,7 +65,7 @@ nothing. The owner types the password; do not handle it.
 ssh -t <signing-mac> '<repo>/scripts/ship.sh beta'   # over SSH; owner's exact command is in AGENTS.md § Owner's setup
 ```
 
-One command; the owner types only the keychain password (or nothing, through the herdr pane in
+One command; the owner types only the keychain password (or nothing, through the `hc` terminal in
 AGENTS.md § Owner's setup). `ship.sh beta` refuses if anything but the build stamp is
 uncommitted → `git pull --ff-only` → re-runs its updated self → keychain → doctor → tests →
 stamp → archive + upload → `finish`: wait for Apple to process that exact build → add it to

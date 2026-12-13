@@ -37,13 +37,14 @@ class AlarmReceiver : BroadcastReceiver() {
 
         fun snooze(context: Context, ring: RingInfo) {
             AlarmNotifications.dismiss(context)
-            val minutes = SharedPrefsStore.preferences(context).snooze.minutes
+            val minutes = SharedPrefsStore.preferencesOrDefaults(context).snooze.minutes
             AlarmScheduler(context).snooze(ring, minutes)
             answer(context, ring, AlarmJournal.Kind.SNOOZED, ActivityLog.Kind.SNOOZED)
         }
 
+        /** Skipped before the first unlock after a reboot: the journal is credential-protected. */
         private fun answer(context: Context, ring: RingInfo, kind: AlarmJournal.Kind, log: ActivityLog.Kind) {
-            val store = SharedPrefsStore(context)
+            val store = SharedPrefsStore.storeIfUnlocked(context) ?: return
             val now = Instant.now()
             if (ring.key.isNotEmpty()) AlarmJournal.record(store, listOf(AlarmJournal.Entry(kind, ring.key, now.toEpochMilli())), now)
             ActivityLog.record(store, log, ring.title, now)

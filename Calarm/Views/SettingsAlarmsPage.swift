@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsAlarmsPage: View {
     @EnvironmentObject private var store: ScheduleStore
     @Environment(\.calarmTheme) private var theme
+    @State private var draftResumeDay = AlarmPause.earliestResumeDay(now: .now)
 
     var body: some View {
         ScrollView {
@@ -43,6 +44,25 @@ struct SettingsAlarmsPage: View {
                 .accessibilityIdentifier("settings.alarms.ringDeclinedEvents")
 
                 Text("Meetings you declined get no alarm unless you arm one yourself.")
+                    .font(CalarmFont.boardDetail)
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                smartArmingSection
+                pauseSection
+                BoardSectionLabel(title: "Tell me when an alarm moves")
+                FlapPicker(
+                    options: [false, true],
+                    selection: store.notifyAlarmChanges,
+                    columns: 2,
+                    tileLabel: { $0 ? "ON" : "OFF" },
+                    accessibilityLabel: { $0 ? "Notify when a calendar change moves an alarm" : "No notification when an alarm moves" },
+                    onSelect: store.setNotifyAlarmChanges
+                )
+                .accessibilityIdentifier("settings.alarms.notifyAlarmChanges")
+
+                Text("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
@@ -126,6 +146,80 @@ struct SettingsAlarmsPage: View {
         } message: { offer in
             Text("\(offer.eventCount) armed event\(offer.eventCount == 1 ? " has" : "s have") a different alarm. Set \(offer.eventCount == 1 ? "it" : "all") to \(offer.offset.title)?")
         }
+    }
+
+    /// Offered only where Apple Intelligence can run; elsewhere it says why not.
+    @ViewBuilder
+    private var smartArmingSection: some View {
+        BoardSectionLabel(title: "Smart arming · experimental")
+        if store.smartArmingAvailability.isAvailable {
+            FlapPicker(
+                options: [false, true],
+                selection: store.smartArmingEnabled,
+                columns: 2,
+                tileLabel: { $0 ? "ON" : "OFF" },
+                accessibilityLabel: { $0 ? "Smart arming on" : "Smart arming off" },
+                onSelect: store.setSmartArmingEnabled
+            )
+            .accessibilityIdentifier("settings.alarms.smartArming")
+        }
+
+        Text(store.smartArmingAvailability.isAvailable
+            ? "The on-device model arms upcoming meetings it thinks you shouldn’t miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. \(store.smartArmingAvailability.note)"
+            : store.smartArmingAvailability.note)
+            .font(CalarmFont.boardDetail)
+            .foregroundStyle(theme.textSecondary)
+            .padding(.top, 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .onAppear { store.refreshSmartArmingAvailability() }
+    }
+
+    /// The day alarms resume: the pause ends at local midnight starting it.
+    @ViewBuilder
+    private var pauseSection: some View {
+        let activeUntil = AlarmPause.activeUntil(store.pausedUntil, now: .now)
+        BoardSectionLabel(title: "Pause all alarms")
+        BoardLine(title: activeUntil == nil ? "Resume on" : "Paused · resume on") {
+            DatePicker(
+                "Resume on",
+                selection: Binding(
+                    get: { activeUntil ?? draftResumeDay },
+                    set: { day in
+                        if activeUntil == nil {
+                            draftResumeDay = day
+                        } else {
+                            store.pauseAlarms(resumingOn: day)
+                        }
+                    }
+                ),
+                in: AlarmPause.earliestResumeDay(now: .now)...,
+                displayedComponents: .date
+            )
+            .labelsHidden()
+            .tint(theme.accent)
+        }
+        .accessibilityIdentifier("settings.alarms.pauseUntil")
+
+        Group {
+            if activeUntil == nil {
+                BoardButton(title: "Pause alarms", systemImage: "pause.fill") {
+                    store.pauseAlarms(resumingOn: draftResumeDay)
+                }
+            } else {
+                BoardButton(title: "Resume now", systemImage: "play.fill", isProminent: true) {
+                    store.resumeAllAlarms()
+                }
+            }
+        }
+        .padding(.top, 10)
+        .accessibilityIdentifier("settings.alarms.pauseAction")
+
+        Text(activeUntil.map { "No calendar alarm rings before \(AlarmPause.dayText($0)). Your alarms stay set and come back by themselves." }
+            ?? "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.")
+            .font(CalarmFont.boardDetail)
+            .foregroundStyle(activeUntil == nil ? theme.textSecondary : theme.accent)
+            .padding(.top, 10)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var alignmentTitle: String {

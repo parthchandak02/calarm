@@ -68,32 +68,6 @@ platform :ios do
     UI.message("Next: enable GitHub Pages (docs/), complete App Privacy in ASC, then run ./scripts/ship.sh beta")
   end
 
-  desc "Archive Release build and export App Store IPA"
-  lane :build_release do
-    clear_derived_data(derived_data_path: "build/DerivedData")
-
-    build_app(
-      project: "Calarm.xcodeproj",
-      scheme: "Calarm",
-      configuration: "Release",
-      export_method: "app-store",
-      output_directory: "build/export",
-      output_name: "Calarm.ipa",
-      export_options: {
-        method: "app-store-connect",
-        teamID: CredentialsManager::AppfileConfig.try_fetch_value(:team_id),
-        uploadSymbols: true,
-        signingStyle: "automatic"
-      },
-      xcargs: "-allowProvisioningUpdates",
-      export_xcargs: "-allowProvisioningUpdates",
-      skip_package_ipa: false,
-      clean: true
-    )
-
-    UI.success("IPA ready at build/export/Calarm.ipa")
-  end
-
   desc "Upload metadata only (no binary) — descriptions, keywords, URLs"
   lane :upload_metadata do |options|
     api_key = asc_api_key
@@ -106,38 +80,6 @@ platform :ios do
     )
   end
 
-  desc "Upload IPA + metadata and optionally submit for review"
-  lane :release do |options|
-    api_key = asc_api_key
-    build_release unless File.exist?("build/export/Calarm.ipa")
-
-    submit = options[:submit] == true
-    skip_screenshots = options[:screenshots] != true
-
-    upload_to_app_store(
-      api_key: api_key,
-      app_identifier: "com.calarmapp.calarm",
-      apple_id: ENV["ASC_APP_APPLE_ID"],
-      ipa: "build/export/Calarm.ipa",
-      skip_metadata: false,
-      skip_screenshots: skip_screenshots,
-      submit_for_review: submit,
-      automatic_release: false,
-      force: true,
-      precheck_include_in_app_purchases: false
-    )
-  end
-
-  desc "Run fastlane precheck against metadata"
-  lane :precheck_metadata do
-    api_key = asc_api_key
-    precheck(
-      api_key: api_key,
-      app_identifier: "com.calarmapp.calarm",
-      include_in_app_purchases: false
-    )
-  end
-
   desc "Generate App Store screenshots via fastlane snapshot (simulator + demo data)"
   lane :screenshots do |options|
     snapshot
@@ -145,20 +87,5 @@ platform :ios do
       frameit(silver: true, path: "fastlane/screenshots")
     end
     UI.success("Screenshots saved to fastlane/screenshots/en-US/")
-  end
-
-  desc "Bump build number to App Store Connect latest + 1"
-  lane :bump_build do
-    api_key = asc_api_key
-    latest = app_store_build_number(
-      api_key: api_key,
-      app_identifier: "com.calarmapp.calarm",
-      live: false
-    )
-    increment_build_number(
-      build_number: (latest + 1).to_s,
-      xcodeproj: "Calarm.xcodeproj"
-    )
-    UI.success("Build number set to #{latest + 1}")
   end
 end

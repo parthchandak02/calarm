@@ -61,6 +61,29 @@ nonisolated struct OutlookCalendarEvent: Decodable {
     let location: OutlookLocation?
     let responseStatus: OutlookResponseStatus?
     let isOrganizer: Bool?
+    let attendees: [OutlookAttendee]?
+    /// `singleInstance`, `occurrence`, `exception` or `seriesMaster`.
+    let type: String?
+
+    /// For smart arming.
+    var meetingFacts: MeetingFacts {
+        MeetingFacts(
+            attendeeCount: attendees?.count,
+            isOrganizer: isOrganizer,
+            response: Self.responseText(responseStatus?.response),
+            isRecurring: type.map { $0 == "occurrence" || $0 == "exception" },
+            showsAsFree: showAs.map { $0 == "free" }
+        )
+    }
+
+    static func responseText(_ response: String?) -> String? {
+        switch response {
+        case "accepted": "accepted"
+        case "tentativelyAccepted": "maybe"
+        case "notResponded": "not answered"
+        default: nil
+        }
+    }
 
     /// Graph reports the signed-in user's own RSVP directly, unlike Google's attendee list.
     var isDeclinedBySelf: Bool {
@@ -77,6 +100,9 @@ nonisolated struct OutlookLocation: Decodable {
     let displayName: String?
 }
 
+/// Only counted, so no field is decoded.
+nonisolated struct OutlookAttendee: Decodable {}
+
 nonisolated struct OutlookResponseStatus: Decodable {
     let response: String?
 }
@@ -92,6 +118,7 @@ nonisolated struct OutlookCalendarFetchedEvent: Equatable, Sendable {
     let calendarColorHex: String?
     let occurrenceID: String
     var isDeclined: Bool = false
+    var facts = MeetingFacts()
 
     static func occurrenceID(outlookEventID: String, startDate: Date) -> String {
         EventOccurrenceID(eventIdentifier: "outlook.\(outlookEventID)", startDate: startDate).rawValue
@@ -158,7 +185,8 @@ nonisolated enum OutlookEventMapping {
             calendarTitle: calendar.title,
             calendarColorHex: calendar.colorHex,
             occurrenceID: OutlookCalendarFetchedEvent.occurrenceID(outlookEventID: eventID, startDate: start),
-            isDeclined: event.isDeclinedBySelf
+            isDeclined: event.isDeclinedBySelf,
+            facts: event.meetingFacts
         )
     }
 }

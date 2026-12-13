@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.edit
 import com.calarmapp.calarm.core.AlarmGrouping
 import com.calarmapp.calarm.core.AlarmJournal
+import com.calarmapp.calarm.core.BootPlan
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.RingPlan
 import com.calarmapp.calarm.data.SharedPrefsStore
@@ -22,8 +23,9 @@ import java.time.Instant
  */
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
-    private val ledger = context.getSharedPreferences("calarm-alarms", Context.MODE_PRIVATE)
-    private val store = SharedPrefsStore(context)
+    // Lazy: both are credential-protected, and restore() runs before the first unlock.
+    private val ledger by lazy { context.getSharedPreferences("calarm-alarms", Context.MODE_PRIVATE) }
+    private val store by lazy { SharedPrefsStore(context) }
 
     data class Result(val scheduled: Int, val failures: List<String>, val changed: Boolean)
 
@@ -40,17 +42,20 @@ class AlarmScheduler(private val context: Context) {
         }.toMutableList()
         if (!canScheduleExact()) {
             ledger.edit { putStringSet(KEY_SCHEDULED, emptySet()) }
+            DirectBootPlan.save(context, emptyList())
             AlarmNotifications.dismissCountdown(context)
             AlarmJournal.record(store, journal, now)
             return Result(0, if (plan.rings.isEmpty()) emptyList() else listOf("Alarm permission is off"), previous.isNotEmpty())
         }
         var count = 0
         val failures = mutableListOf<String>()
+        val armed = mutableListOf<RingInfo>()
         for ((key, group) in plan.rings) {
             val info = ringInfo(key, group)
             runCatching { setRing(info) }
                 .onSuccess {
                     count++
+                    armed += info
                     if (key !in previous) {
                         journal += AlarmJournal.Entry(
                             AlarmJournal.Kind.SCHEDULED, key, now.toEpochMilli(), group.fireTime.toEpochMilli(),
@@ -70,28 +75,43 @@ class AlarmScheduler(private val context: Context) {
             runCatching { setCard(card.key, ringInfo(card.group.primary.key, card.group), card.start) }
         }
         ledger.edit { putStringSet(KEY_SCHEDULED, plan.wanted) }
+        DirectBootPlan.save(context, BootPlan.replacingPlan(armed.map(RingInfo::toBootRing), DirectBootPlan.load(context), now))
         AlarmJournal.record(store, journal, now)
         return Result(count, failures, plan.toCancel.isNotEmpty() || (plan.wanted - previous).isNotEmpty())
     }
 
+    /** May run before the first unlock (snoozed from the lock screen), so the journal is optional. */
     fun snooze(ring: RingInfo, minutes: Int, now: Instant = Instant.now()) {
         if (!canScheduleExact()) return
-        val info = ring.copy(key = "snooze|${now.toEpochMilli()}", fireTime = now.plusSeconds(minutes * 60L))
+        val info = ring.copy(key = "${BootPlan.SNOOZE_PREFIX}${now.toEpochMilli()}", fireTime = now.plusSeconds(minutes * 60L))
         setRing(info)
-        AlarmJournal.record(
-            store,
-            listOf(AlarmJournal.Entry(AlarmJournal.Kind.SCHEDULED, info.key, now.toEpochMilli(), info.fireTime.toEpochMilli(), info.title, info.occurrenceIds)),
-            now,
-        )
+        DirectBootPlan.add(context, info.toBootRing(), now)
+        SharedPrefsStore.storeIfUnlocked(context)?.let { journal ->
+            AlarmJournal.record(
+                journal,
+                listOf(AlarmJournal.Entry(AlarmJournal.Kind.SCHEDULED, info.key, now.toEpochMilli(), info.fireTime.toEpochMilli(), info.title, info.occurrenceIds)),
+                now,
+            )
+        }
+    }
+
+    /**
+     * Before the first unlock after a reboot: re-sets the saved rings. Touches only AlarmManager,
+     * never credential-protected storage. Countdown cards wait for the sync after unlock.
+     */
+    fun restore(rings: List<RingInfo>) {
+        if (!canScheduleExact()) return
+        rings.forEach { runCatching { setRing(it) } }
     }
 
     /** Rings in [TEST_RING_SECONDS]; the button label reads the same constant. Returns why it could not, if it could not. */
     fun testRing(now: Instant = Instant.now()): String? {
         if (!canScheduleExact()) return "Turn on alarm permission for CALarm first."
         val fire = now.plusSeconds(TEST_RING_SECONDS)
-        val info = RingInfo("test|${now.toEpochMilli()}", "Test alarm", fire, fire)
+        val info = RingInfo("${BootPlan.TEST_PREFIX}${now.toEpochMilli()}", "Test alarm", fire, fire)
         return runCatching { setRing(info) }.fold(
             onSuccess = {
+                DirectBootPlan.add(context, info.toBootRing(), now)
                 AlarmJournal.record(
                     store,
                     listOf(AlarmJournal.Entry(AlarmJournal.Kind.SCHEDULED, info.key, now.toEpochMilli(), fire.toEpochMilli(), info.title)),

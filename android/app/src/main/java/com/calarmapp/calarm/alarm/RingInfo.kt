@@ -1,6 +1,7 @@
 package com.calarmapp.calarm.alarm
 
 import android.content.Intent
+import com.calarmapp.calarm.core.BootPlan
 import java.time.Instant
 
 /**
@@ -26,6 +27,9 @@ data class RingInfo(
         .putExtra(EXTRA_CALENDAR_COLOR, calendarColor ?: 0)
         .putExtra(EXTRA_HAS_COLOR, calendarColor != null)
 
+    /** The calendar colour is left out: before unlock the setting that uses it cannot be read. */
+    fun toBootRing() = BootPlan.Ring(key, title, eventStart, fireTime, eventId, occurrenceIds)
+
     companion object {
         const val EXTRA_KEY = "ringKey"
         const val EXTRA_TITLE = "title"
@@ -35,6 +39,8 @@ data class RingInfo(
         const val EXTRA_OCCURRENCES = "occurrenceIds"
         const val EXTRA_CALENDAR_COLOR = "calendarColor"
         const val EXTRA_HAS_COLOR = "hasCalendarColor"
+
+        fun fromBoot(ring: BootPlan.Ring) = RingInfo(ring.key, ring.title, ring.eventStart, ring.fireTime, ring.eventId, ring.occurrenceIds)
 
         fun from(intent: Intent?): RingInfo = RingInfo(
             key = intent?.getStringExtra(EXTRA_KEY) ?: intent?.data?.lastPathSegment.orEmpty(),

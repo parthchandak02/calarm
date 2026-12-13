@@ -22,6 +22,26 @@ nonisolated enum DepartureBoard {
         rings.filter { $0.fireDate > now }.min { $0.fireDate < $1.fireDate }
     }
 
+    /// What the next-alarm board shows: a countdown, a running pause, or nothing armed.
+    enum Board: Equatable {
+        case ring(Ring)
+        case paused(until: Date)
+        case idle
+    }
+
+    /// While alarms are paused the board says so instead of counting to a ring that will not
+    /// sound. Once the pause is over it counts to the next ring as usual.
+    static func board(_ rings: [Ring], pausedUntil: Date?, now: Date) -> Board {
+        if let until = AlarmPause.activeUntil(pausedUntil, now: now) { return .paused(until: until) }
+        return nextRing(rings, now: now).map(Board.ring) ?? .idle
+    }
+
+    static let pausedTitle = "ALARMS PAUSED"
+
+    static func pausedDetail(until: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        "Alarms ring again from \(AlarmPause.dayText(until, calendar: calendar, locale: locale))."
+    }
+
     /// Flight-board countdown groups, `DD HH MM SS`, each two digits. Days cap at 99.
     static func countdownGroups(until fireDate: Date, now: Date) -> [String] {
         let seconds = max(0, Int(fireDate.timeIntervalSince(now)))

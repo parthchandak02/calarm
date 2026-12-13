@@ -119,7 +119,7 @@ object AlarmNotifications {
 
     /** The accent, or the event's calendar colour when Settings → Look asks for it (iOS: the Island's tint). */
     fun tint(context: Context, ring: RingInfo): Int {
-        val prefs = SharedPrefsStore.preferences(context)
+        val prefs = SharedPrefsStore.preferencesOrDefaults(context)
         val calendar = ring.calendarColor
         return if (prefs.useCalendarColor && calendar != null) calendar else CalarmAccent.from(prefs.accent).color.toArgb()
     }

@@ -51,7 +51,6 @@ printed a successful upload while the build reached nobody.
 
 | Lane | Purpose |
 |------|---------|
-| `build_release` | Release archive → `build/export/Calarm.ipa`. Superseded by `ship.sh beta`'s `archive_and_upload` |
 | `upload_metadata` | Descriptions, keywords, screenshots |
 | `bootstrap_asc` | First-time app record (Apple ID + 2FA, not API key) |
 
