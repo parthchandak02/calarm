@@ -19,6 +19,17 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Next alarm widget (iOS and Android).** Shows the next armed ring (title, ring time, a
+  countdown in the system's own ticking timer), "Paused until …" while alarms are paused, and
+  "No alarms armed" otherwise; tapping opens the app at that event. Board look, like the Live
+  Activity. iPhone (`ba373fa`): WidgetKit, Home Screen small and medium (medium also lists the
+  next two rings) and Lock Screen rectangular and inline. After every reschedule the app writes
+  the upcoming rings (up to 16) and any pause to the new App Group `group.com.calarmapp.calarm`
+  (`NextAlarmSnapshot`) and reloads the widget only if that changed; the widget's timeline has an
+  entry at each ring, so it moves on with the app closed. Further than a day out it shows the
+  ring's day instead of a timer. Android (`6c3fe4e`): Jetpack Glance 1.2.0, small and medium,
+  published after every sync and refreshed at each ring; the countdown is a system
+  Chronometer.
 - **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
   default. An on-device language model reads each upcoming event you have not touched (title,
   calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand
