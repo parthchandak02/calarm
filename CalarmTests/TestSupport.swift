@@ -122,6 +122,7 @@ enum TestPersistence {
             CalarmPersistence.Key.defaultSnoozeMinutes,
             CalarmPersistence.Key.defaultAlarmOffset,
             CalarmPersistence.Key.eventOverrides,
+            CalarmPersistence.Key.seriesOverrides,
             CalarmPersistence.Key.ringDeclinedEvents,
             CalarmPersistence.Key.activityLog,
             CalarmPersistence.Key.useCalendarColorInLiveActivity,

@@ -163,6 +163,7 @@ nonisolated struct GoogleCalendarFetchedEvent: Equatable, Sendable {
     let occurrenceID: String
     var isDeclined: Bool = false
     var facts = MeetingFacts()
+    var seriesID: String? = nil
 
     static func occurrenceID(googleEventID: String, startDate: Date) -> String {
         EventOccurrenceID(eventIdentifier: "google.\(googleEventID)", startDate: startDate).rawValue

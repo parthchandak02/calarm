@@ -64,6 +64,8 @@ nonisolated struct OutlookCalendarEvent: Decodable {
     let attendees: [OutlookAttendee]?
     /// `singleInstance`, `occurrence`, `exception` or `seriesMaster`.
     let type: String?
+    /// The series an `occurrence` or `exception` belongs to.
+    let seriesMasterId: String?
 
     /// For smart arming.
     var meetingFacts: MeetingFacts {
@@ -119,6 +121,7 @@ nonisolated struct OutlookCalendarFetchedEvent: Equatable, Sendable {
     let occurrenceID: String
     var isDeclined: Bool = false
     var facts = MeetingFacts()
+    var seriesID: String? = nil
 
     static func occurrenceID(outlookEventID: String, startDate: Date) -> String {
         EventOccurrenceID(eventIdentifier: "outlook.\(outlookEventID)", startDate: startDate).rawValue
@@ -186,7 +189,8 @@ nonisolated enum OutlookEventMapping {
             calendarColorHex: calendar.colorHex,
             occurrenceID: OutlookCalendarFetchedEvent.occurrenceID(outlookEventID: eventID, startDate: start),
             isDeclined: event.isDeclinedBySelf,
-            facts: event.meetingFacts
+            facts: event.meetingFacts,
+            seriesID: SeriesArming.outlookSeriesID(seriesMasterID: event.seriesMasterId)
         )
     }
 }

@@ -305,7 +305,8 @@ final class GoogleCalendarService: ObservableObject {
                 startDate: dates.start
             ),
             isDeclined: event.isDeclinedBySelf,
-            facts: event.meetingFacts
+            facts: event.meetingFacts,
+            seriesID: SeriesArming.googleSeriesID(recurringEventID: event.recurringEventId)
         )
     }
 }

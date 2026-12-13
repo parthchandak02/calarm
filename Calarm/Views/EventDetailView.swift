@@ -32,6 +32,9 @@ struct EventDetailView: View {
                 if let event {
                     header(for: event)
                     alarmsSection(for: event)
+                    if event.seriesID != nil {
+                        repeatsSection(for: event)
+                    }
                 } else {
                     ContentUnavailableView("Event not found", systemImage: "calendar.badge.exclamationmark")
                 }
@@ -137,6 +140,60 @@ struct EventDetailView: View {
                 }
             }
         }
+    }
+
+    /// "Every occurrence" arms the whole series with this event's alarms; "Only this one"
+    /// disarms the series and keeps them on this occurrence alone.
+    @ViewBuilder
+    private func repeatsSection(for event: ScheduleEvent) -> some View {
+        let seriesArmed = store.isSeriesArmed(for: event.id)
+        let skipped = !event.alarmEnabled && store.isSkippedInSeries(event.id)
+
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsSectionHeader(title: "Repeats", theme: theme)
+
+            FlapPicker(
+                options: [false, true],
+                selection: seriesArmed,
+                columns: 2,
+                tileLabel: { $0 ? "EVERY ONE" : "ONLY THIS" },
+                accessibilityLabel: { $0 ? "Every occurrence" : "Only this one" },
+                onSelect: { store.setEveryOccurrence($0, for: event.id) }
+            )
+            .accessibilityIdentifier("event.detail.everyOccurrence")
+
+            Text(repeatsDetail(for: event, seriesArmed: seriesArmed, skipped: skipped))
+                .font(CalarmFont.subheadline)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if skipped {
+                Button {
+                    store.toggleAlarm(for: event.id)
+                } label: {
+                    Label("Ring for this one again", systemImage: "arrow.uturn.backward.circle.fill")
+                        .font(CalarmFont.subheadlineSemibold)
+                        .foregroundStyle(theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: CalarmTheme.bellTapSize, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("event.detail.rearmOccurrence")
+            }
+        }
+    }
+
+    private func repeatsDetail(for event: ScheduleEvent, seriesArmed: Bool, skipped: Bool) -> String {
+        guard seriesArmed else {
+            return "Alarms here apply to this occurrence only. Every occurrence arms the whole series with them."
+        }
+        if skipped {
+            return "Skipped. The rest of the series still rings."
+        }
+        if event.isDeclined, !event.alarmEnabled {
+            return "You declined this one, so it stays silent. Add an alarm to ring anyway."
+        }
+        return "Every occurrence rings. Turn this one off to skip it alone."
     }
 
     private func alarmRow(offset: AlarmOffsetOption, event: ScheduleEvent) -> some View {
