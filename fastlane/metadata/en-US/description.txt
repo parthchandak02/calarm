@@ -4,6 +4,10 @@ FEATURES
 • Your upcoming week, grouped by day
 • One or more alarms per event, from 1 minute to 1 day before
 • A default alarm time and snooze length you choose
+• Arm every occurrence of a repeating meeting, and skip just one when you need to
+• Rings once more if nobody stops the alarm
+• Five original alarm sounds
+• A next-alarm widget for the Home Screen and Lock Screen
 • Pause all alarms until a date, for a holiday; they come back by themselves
 • A quiet notice when a calendar change moves or removes an alarm you armed
 • Experimental: on-device Apple Intelligence suggests which meetings need an alarm, and only ever adds alarms

@@ -253,7 +253,7 @@ More, with reasoning:
 
 ```
 Calarm/                  Main app — AlarmKit, EventKit, Google client, views
-CalarmWidgetExtension/   Live Activity + Dynamic Island views
+CalarmWidgetExtension/   Live Activity + Dynamic Island views, Next alarm widget (App Group snapshot)
 CalarmShared/            Types compiled into both targets (not a module)
 CalarmTests/             Unit tests      CalarmUITests/   Screenshot automation
 android/                 Android app: Kotlin + Compose, its own Gradle build (see android/README.md)

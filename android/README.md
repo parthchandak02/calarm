@@ -15,6 +15,7 @@ the loudest alarm the platform allows. First build, not on Play yet.
 | Focus filter (vibrate during a Focus) | Alarms → Do Not Disturb: read at ring time from `NotificationManager.currentInterruptionFilter`. Android gives other apps no per-mode filter |
 | Live Activity tap (`calarm://` deep link) | Countdown notification and `AlarmClockInfo` show intent open `MainActivity` with the occurrence ID |
 | Google / Outlook sign-in | None needed: accounts added to the phone (Calendars → *Add a calendar account*) sync into the provider |
+| WidgetKit Next alarm widget (App Group `group.com.calarmapp.calarm` snapshot) | Glance app widget (`widget/NextAlarmWidget.kt`), fed by `NextAlarmSnapshot` after each sync and ring |
 | Siri App Shortcut | Static launcher shortcut, `res/xml/shortcuts.xml` |
 | `AlarmJournal` + `ActivityLog` | Same names in `core/`; ring, stop, snooze and an unanswered timeout are recorded by the receiver and ring service |
 

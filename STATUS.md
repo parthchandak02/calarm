@@ -213,8 +213,15 @@ features or redesign until Gate 1 has data.
   To check on device: turn it on, confirm the download on Android, AI rows read "AI · …", a
   hand disarm sticks, S10e speed (1.6 s/event on the Mac CPU). Retrain with
   `scripts/smart-arming-eval/finetune.sh` when the shared rules change.
-- **Later:** re-ring an unanswered alarm, arm a whole series, next-alarm widget, custom sounds
-  (see the scout page), Siri `ClockIntent` wiring, board-style pass on event detail and Settings
+- **Built 2026-12-13 (not yet on a phone):** ring again if unanswered (iOS: a backup alarm at
+  ring + 3 + N min for the 8 soonest rings, cancelled by Stop/Snooze; Android: 3-min ring then one
+  re-ring), arm every occurrence (`calarm.seriesOverrides`), Next alarm widget (iOS adds the App
+  Group `group.com.calarmapp.calarm` to the app and widget: the first release archive must register
+  it; if `-allowProvisioningUpdates` with the API key can't, add it once in the developer portal),
+  five original alarm sounds (`scripts/generate-alarm-sounds.py`). Check on device: a custom `.caf`
+  plays through AlarmKit, the backup ring never fires after Stop, the widget advances while the app
+  is closed.
+- **Later:** Siri `ClockIntent` wiring, board-style pass on event detail and Settings
   de-duplication. Owner decisions pending: delete `apps-script/` + `backend/`, pre-1.0 storage
   migrations, the vibrate-fallback cleanup.
 
