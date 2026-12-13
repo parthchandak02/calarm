@@ -24,6 +24,7 @@ object BootPlan {
     private const val FIXED_FIELDS = 5
     const val SNOOZE_PREFIX = "snooze|"
     const val TEST_PREFIX = "test|"
+    const val RERING_PREFIX = "rering|"
 
     fun encode(rings: List<Ring>): String = rings.joinToString("\n") { ring ->
         (listOf(ring.key, ring.title, ring.eventStart.toEpochMilli().toString(), ring.fireTime.toEpochMilli().toString(), ring.eventId.orEmpty()) + ring.occurrenceIds)
@@ -57,14 +58,17 @@ object BootPlan {
         upcoming(rings.filter { it.key != ring.key }, now) + ring
 
     /**
-     * A new calendar plan replaces the saved one, but snoozes and test rings are not part of
-     * the calendar plan, so any still to come are kept.
+     * A new calendar plan replaces the saved one, but snoozes, test rings and re-rings are not
+     * part of the calendar plan, so any still to come are kept.
      */
     fun replacingPlan(planned: List<Ring>, saved: List<Ring>, now: Instant): List<Ring> {
         val keys = planned.map { it.key }.toSet()
-        val extras = upcoming(saved, now).filter { (it.key.startsWith(SNOOZE_PREFIX) || it.key.startsWith(TEST_PREFIX)) && it.key !in keys }
+        val extras = upcoming(saved, now).filter { isExtra(it.key) && it.key !in keys }
         return extras + planned
     }
+
+    private fun isExtra(key: String): Boolean =
+        key.startsWith(SNOOZE_PREFIX) || key.startsWith(TEST_PREFIX) || key.startsWith(RERING_PREFIX)
 
     private fun escape(value: String): String = buildString {
         for (ch in value) {

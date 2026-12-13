@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmTone
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.data.SharedPrefsStore
 import java.time.Instant
@@ -46,12 +47,18 @@ class AlarmRingService : Service() {
     private var ring: RingInfo? = null
     private val timeout = Runnable {
         ring?.let { unanswered ->
-            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
             val now = Instant.now()
+            // Before the first unlock the setting cannot be read and the default applies, so a
+            // ring after an overnight reboot still re-rings.
+            val option = SharedPrefsStore.preferencesOrDefaults(this).reRing
+            if (ReRing.reRings(unanswered.key, option)) {
+                runCatching { AlarmScheduler(this).reRing(unanswered, option, now) }
+            }
+            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
             if (unanswered.key.isNotEmpty()) {
                 AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.TIMED_OUT, unanswered.key, now.toEpochMilli())), now)
             }
-            ActivityLog.record(store, ActivityLog.Kind.FAIL, "${unanswered.title}: rang unanswered", now)
+            ActivityLog.record(store, ActivityLog.Kind.FAIL, ReRing.unansweredText(unanswered.title, unanswered.key, option), now)
         }
         stopRinging()
     }
@@ -80,10 +87,11 @@ class AlarmRingService : Service() {
         SharedPrefsStore.storeIfUnlocked(this)?.let { store ->
             val now = Instant.now()
             if (info.key.isNotEmpty()) AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.RANG, info.key, now.toEpochMilli())), now)
-            ActivityLog.record(store, ActivityLog.Kind.RANG, "${info.title} · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
+            val title = if (ReRing.isReRing(info.key)) ReRing.logText(info.title) else info.title
+            ActivityLog.record(store, ActivityLog.Kind.RANG, "$title · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
         }
         handler.removeCallbacks(timeout)
-        handler.postDelayed(timeout, MAX_RING_MILLIS)
+        handler.postDelayed(timeout, ReRing.ringDuration(info.key, prefs.reRing).toMillis())
         return START_NOT_STICKY
     }
 
@@ -217,8 +225,6 @@ class AlarmRingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.calarmapp.calarm.STOP_RINGING"
-        /** An unattended alarm stops after ten minutes rather than draining the battery. */
-        private const val MAX_RING_MILLIS = 10 * 60 * 1000L
         private const val ON_CALL_VOLUME = 0.15f
 
         fun start(context: Context, ring: RingInfo) {

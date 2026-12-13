@@ -43,6 +43,11 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = store.getString(KEY_SNOOZE)?.toIntOrNull()?.let(SnoozeDuration::fromMinutes) ?: SnoozeDuration.FIVE
         set(value) = store.putString(KEY_SNOOZE, value.minutes.toString())
 
+    /** Settings → Alarms → Ring again if unanswered. */
+    var reRing: ReRing.Option
+        get() = store.getString(ReRing.KEY)?.toIntOrNull()?.let(ReRing.Option::fromMinutes) ?: ReRing.Option.DEFAULT
+        set(value) = store.putString(ReRing.KEY, value.minutes.toString())
+
     var countdownLead: CountdownLead
         get() = store.getString(KEY_COUNTDOWN)?.toIntOrNull()?.let(CountdownLead::fromMinutes) ?: CountdownLead.DEFAULT
         set(value) = store.putString(KEY_COUNTDOWN, value.minutes.toString())
