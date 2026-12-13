@@ -861,6 +861,7 @@ final class ScheduleStore: ObservableObject {
 
         if !shouldForce, fingerprint == lastScheduledFingerprint {
             SchedulerLog.info("reschedule skipped - schedule unchanged")
+            publishWidgetSnapshot()
             return lastRescheduleSummary ?? RescheduleSummary(
                 finishedAt: Date(),
                 scheduledCount: 0,
@@ -904,7 +905,14 @@ final class ScheduleStore: ObservableObject {
                 snoozeSeconds: defaultSnooze.seconds
             )
         }
+        publishWidgetSnapshot()
         return summary
+    }
+
+    /// The Next alarm widget shows what the schedule's board shows: the same rings, with a
+    /// pause's withheld rings already left out.
+    private func publishWidgetSnapshot() {
+        WidgetSnapshotPublisher.publish(rings: upcomingRings, pausedUntil: pausedUntil)
     }
 
     @discardableResult
