@@ -11,6 +11,7 @@ import com.calarmapp.calarm.core.AlarmGrouping
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.BootPlan
 import com.calarmapp.calarm.core.CountdownLead
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.RingPlan
 import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.ui.MainActivity
@@ -83,7 +84,21 @@ class AlarmScheduler(private val context: Context) {
     /** May run before the first unlock (snoozed from the lock screen), so the journal is optional. */
     fun snooze(ring: RingInfo, minutes: Int, now: Instant = Instant.now()) {
         if (!canScheduleExact()) return
-        val info = ring.copy(key = "${BootPlan.SNOOZE_PREFIX}${now.toEpochMilli()}", fireTime = now.plusSeconds(minutes * 60L))
+        setExtraRing(ring.copy(key = "${BootPlan.SNOOZE_PREFIX}${now.toEpochMilli()}", fireTime = now.plusSeconds(minutes * 60L)), now)
+    }
+
+    /**
+     * Settings → Ring again if unanswered: one more ring for [ring], which just rang out. Set
+     * like a snooze, so it survives a reboot and a calendar resync. May run before the first
+     * unlock, so the journal is optional.
+     */
+    fun reRing(ring: RingInfo, option: ReRing.Option, now: Instant = Instant.now()) {
+        if (!canScheduleExact()) return
+        setExtraRing(ring.copy(key = ReRing.reRingKey(now), fireTime = ReRing.reRingTime(now, option)), now)
+    }
+
+    /** A ring outside the calendar plan (snooze, re-ring): kept across reboots, journaled once unlocked. */
+    private fun setExtraRing(info: RingInfo, now: Instant) {
         setRing(info)
         DirectBootPlan.add(context, info.toBootRing(), now)
         SharedPrefsStore.storeIfUnlocked(context)?.let { journal ->

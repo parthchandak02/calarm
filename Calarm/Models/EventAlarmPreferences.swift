@@ -69,10 +69,10 @@ final class EventAlarmPreferences {
 
     /// What actually rings for an event: its stored or default offsets after the
     /// declined-meeting rule. `alarmOffsets(for:)` stays the raw stored value.
-    func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {
+    func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> [AlarmOffsetOption] {
         SmartArming.offsets(
-            baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined),
-            hasUserChoice: hasOverride(for: occurrenceID),
+            baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID),
+            hasUserChoice: hasUserChoice(for: occurrenceID, seriesID: seriesID),
             isDeclined: isDeclined,
             enabled: smartArmingEnabled,
             decision: smartArmingDecisions[occurrenceID],
@@ -81,9 +81,9 @@ final class EventAlarmPreferences {
     }
 
     /// What rings without the model: stored or default offsets after the declined rule.
-    private func baseAlarmOffsets(for occurrenceID: String, isDeclined: Bool) -> [AlarmOffsetOption] {
+    private func baseAlarmOffsets(for occurrenceID: String, isDeclined: Bool, seriesID: String?) -> [AlarmOffsetOption] {
         DeclinedEventPolicy.offsets(
-            alarmOffsets(for: occurrenceID),
+            alarmOffsets(for: occurrenceID, seriesID: seriesID),
             isDeclined: isDeclined,
             ringDeclinedEvents: ringDeclinedEvents,
             armedByHand: overrides(for: occurrenceID).ringWhenDeclined == true
@@ -114,11 +114,11 @@ final class EventAlarmPreferences {
     }
 
     /// The model's reason, only while its arm is what actually rings.
-    func smartArmReason(for occurrenceID: String, isDeclined: Bool) -> String? {
+    func smartArmReason(for occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> String? {
         let decision = smartArmingDecisions[occurrenceID]
         guard SmartArming.applies(
-            baseOffsetsEmpty: baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined).isEmpty,
-            hasUserChoice: hasOverride(for: occurrenceID),
+            baseOffsetsEmpty: baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty,
+            hasUserChoice: hasUserChoice(for: occurrenceID, seriesID: seriesID),
             isDeclined: isDeclined,
             enabled: smartArmingEnabled,
             decision: decision
@@ -127,8 +127,13 @@ final class EventAlarmPreferences {
     }
 
     /// Whether the event rings without the model, for choosing what to ask it about.
-    func isArmedWithoutModel(_ occurrenceID: String, isDeclined: Bool) -> Bool {
-        !baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined).isEmpty
+    func isArmedWithoutModel(_ occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> Bool {
+        !baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty
+    }
+
+    /// Arming a series is the user's choice for each occurrence in it, so smart arming stays out.
+    func hasUserChoice(for occurrenceID: String, seriesID: String?) -> Bool {
+        hasOverride(for: occurrenceID) || seriesOffsets(for: seriesID) != nil
     }
 
     func recordSmartArmingChoice(title: String, armed: Bool) {
@@ -177,11 +182,20 @@ final class EventAlarmPreferences {
         persist(all)
     }
 
-    func alarmOffsets(for occurrenceID: String) -> [AlarmOffsetOption] {
-        let override = overrides(for: occurrenceID)
+    /// The stored choice: the occurrence's own, else its armed series', else the default.
+    func alarmOffsets(for occurrenceID: String, seriesID: String? = nil) -> [AlarmOffsetOption] {
+        SeriesArming.offsets(
+            own: ownAlarmOffsets(for: occurrenceID),
+            series: seriesOffsets(for: seriesID),
+            fallback: defaultOffsetsForNewEvents
+        )
+    }
+
+    /// Nil when the occurrence follows its series or the default; `[]` when turned off.
+    private func ownAlarmOffsets(for occurrenceID: String) -> [AlarmOffsetOption]? {
+        guard let override = allOverrides()[occurrenceID] else { return nil }
         var flagsOnly = override
         flagsOnly.ringWhenDeclined = nil
-        let hasStoredOverride = allOverrides()[occurrenceID] != nil && flagsOnly != EventOverride()
 
         if let rawValues = override.alarmOffsets {
             return rawValues.compactMap(AlarmOffsetOption.init(rawValue:))
@@ -190,12 +204,86 @@ final class EventAlarmPreferences {
             return [AlarmOffsetOption.nearest(toMinutes: minutes)]
         }
         if override.legacyEnabled == true {
-            return defaultOffsetsForNewEvents
+            return nil
         }
-        if hasStoredOverride {
-            return []
+        return flagsOnly != EventOverride() ? [] : nil
+    }
+
+    // MARK: Every occurrence
+
+    /// The armed series' offsets, or nil when the series is not armed.
+    func seriesOffsets(for seriesID: String?) -> [AlarmOffsetOption]? {
+        guard let seriesID, let stored = allSeriesOverrides()[seriesID] else { return nil }
+        let offsets = stored.alarmOffsets.compactMap(AlarmOffsetOption.init(rawValue:))
+        return offsets.isEmpty ? nil : offsets
+    }
+
+    func isSkippedInSeries(_ occurrenceID: String, seriesID: String?) -> Bool {
+        SeriesArming.isSkipped(own: ownAlarmOffsets(for: occurrenceID), series: seriesOffsets(for: seriesID))
+    }
+
+    /// "Every occurrence" on arms the series with `current` (the default when empty) and has
+    /// this occurrence follow it. Off ("Only this one") disarms the series and keeps this
+    /// occurrence's alarms as its own.
+    func setSeriesArmed(_ armed: Bool, occurrenceID: String, seriesID: String, current: [AlarmOffsetOption], now: Date = Date()) {
+        var all = allSeriesOverrides()
+        if armed {
+            let offsets = current.filter(\.isSchedulable).reduce(into: [AlarmOffsetOption]()) { result, offset in
+                if !result.contains(offset) { result.append(offset) }
+            }
+            let stored = offsets.isEmpty ? [defaultAlarmOffset.enablingFallback] : offsets
+            all[seriesID] = SeriesOverride(alarmOffsets: stored.map(\.rawValue), lastSeen: now.timeIntervalSince1970)
+            persistSeries(all)
+            followSeries(occurrenceID)
+        } else {
+            let following = ownAlarmOffsets(for: occurrenceID) == nil
+            all.removeValue(forKey: seriesID)
+            persistSeries(all)
+            if following, !current.isEmpty {
+                setAlarmOffsets(current, for: occurrenceID)
+            }
         }
-        return defaultOffsetsForNewEvents
+    }
+
+    /// Re-arms a skipped occurrence of an armed series by handing it back to the series.
+    /// Returns false when the series is not armed or the occurrence has alarms of its own.
+    @discardableResult
+    func rearmInSeries(_ occurrenceID: String, seriesID: String?) -> Bool {
+        guard seriesOffsets(for: seriesID) != nil else { return false }
+        let own = ownAlarmOffsets(for: occurrenceID)
+        guard own == nil || own?.isEmpty == true else { return false }
+        followSeries(occurrenceID)
+        return true
+    }
+
+    /// Clears the occurrence's own alarms so it follows its series; the declined flag stays.
+    func followSeries(_ occurrenceID: String) {
+        var override = overrides(for: occurrenceID)
+        override.alarmOffsets = nil
+        override.pausedAlarmOffsets = nil
+        override.legacyEnabled = nil
+        override.legacyOffsetMinutes = nil
+        save(override, for: occurrenceID)
+    }
+
+    /// Called after every sync with the series it returned. See `SeriesArming.refreshed`.
+    func recordSeenSeries(_ seen: Set<String>, now: Date = Date()) {
+        let stored = allSeriesOverrides()
+        guard !stored.isEmpty else { return }
+        let refreshed = SeriesArming.refreshed(stored, seen: seen, now: now)
+        if refreshed != stored { persistSeries(refreshed) }
+    }
+
+    private func allSeriesOverrides() -> [String: SeriesOverride] {
+        CalarmPersistence.decode([String: SeriesOverride].self, forKey: CalarmPersistence.Key.seriesOverrides) ?? [:]
+    }
+
+    private func persistSeries(_ overrides: [String: SeriesOverride]) {
+        if overrides.isEmpty {
+            CalarmPersistence.remove(forKey: CalarmPersistence.Key.seriesOverrides)
+        } else {
+            CalarmPersistence.encode(overrides, forKey: CalarmPersistence.Key.seriesOverrides)
+        }
     }
 
     private var defaultOffsetsForNewEvents: [AlarmOffsetOption] {
@@ -218,15 +306,15 @@ final class EventAlarmPreferences {
         save(override, for: occurrenceID)
     }
 
-    func addAlarmOffset(_ offset: AlarmOffsetOption, for occurrenceID: String) {
-        var current = alarmOffsets(for: occurrenceID)
+    func addAlarmOffset(_ offset: AlarmOffsetOption, for occurrenceID: String, seriesID: String? = nil) {
+        var current = alarmOffsets(for: occurrenceID, seriesID: seriesID)
         guard !current.contains(offset) else { return }
         current.append(offset)
         setAlarmOffsets(current, for: occurrenceID)
     }
 
-    func removeAlarmOffset(_ offset: AlarmOffsetOption, for occurrenceID: String) {
-        let current = alarmOffsets(for: occurrenceID).filter { $0 != offset }
+    func removeAlarmOffset(_ offset: AlarmOffsetOption, for occurrenceID: String, seriesID: String? = nil) {
+        let current = alarmOffsets(for: occurrenceID, seriesID: seriesID).filter { $0 != offset }
         setAlarmOffsets(current, for: occurrenceID)
     }
 
@@ -236,8 +324,8 @@ final class EventAlarmPreferences {
     }
 
     /// Pause alarms but preserve configured offsets for a later resume.
-    func pauseAlarms(for occurrenceID: String) {
-        let current = alarmOffsets(for: occurrenceID)
+    func pauseAlarms(for occurrenceID: String, seriesID: String? = nil) {
+        let current = alarmOffsets(for: occurrenceID, seriesID: seriesID)
         var override = overrides(for: occurrenceID)
         override.legacyEnabled = nil
         override.legacyOffsetMinutes = nil

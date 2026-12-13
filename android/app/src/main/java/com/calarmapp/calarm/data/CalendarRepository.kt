@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.CalendarRows
 import com.calarmapp.calarm.core.MeetingFacts
 import com.calarmapp.calarm.core.OccurrenceId
+import com.calarmapp.calarm.core.SeriesArming
 import java.time.Duration
 import java.time.Instant
 
@@ -25,6 +26,7 @@ data class RawEvent(
     val calendarColor: Int?,
     val isDeclined: Boolean,
     val facts: MeetingFacts = MeetingFacts(),
+    val seriesId: String? = null,
 )
 
 /**
@@ -115,6 +117,7 @@ class CalendarRepository(private val context: Context) {
                         isRecurring = !c.isNull(11) || !c.isNull(12),
                         showsAsFree = if (c.isNull(13)) null else c.getInt(13) == CalendarContract.Events.AVAILABILITY_FREE,
                     ),
+                    seriesId = SeriesArming.androidSeriesId(calendarId, c.getLong(0), hasRule = !c.isNull(11), originalId = c.getString(12)),
                 )
             }
         }

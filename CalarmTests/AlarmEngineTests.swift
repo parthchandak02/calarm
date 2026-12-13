@@ -12,6 +12,8 @@ final class AlarmEngineTests: XCTestCase {
 
     override func setUp() async throws {
         TestPersistence.reset()
+        // These tests count every AlarmKit call; re-ring backups are covered in ReRingTests.
+        CalarmPersistence.setInteger(ReRingOption.off.rawValue, forKey: CalarmPersistence.Key.reRingMinutes)
         controller = FakeAlarmController()
         // Real time: the journal stamps entries with the wall clock.
         clock = TestClock(Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)))

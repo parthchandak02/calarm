@@ -14,29 +14,34 @@ struct EventAlarmEditor {
     let preferences: EventAlarmPreferences
 
     /// The bell button. Off pauses a multi-alarm event (so turning it back on restores the
-    /// same alarms) and clears a single one. On restores paused alarms, else arms the default
-    /// (ten minutes when the default is "No alarm"). Returns false for an unknown event.
+    /// same alarms) and clears a single one; in an armed series either skips this occurrence.
+    /// On hands a skipped occurrence back to its series, else restores paused alarms, else
+    /// arms the default (ten minutes when the default is "No alarm"). Returns false for an unknown event.
     @discardableResult
     func toggle(_ eventID: String, in events: inout [ScheduleEvent], defaultOffset: AlarmOffsetOption) -> Bool {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        let seriesID = events[index].seriesID
 
         if events[index].alarmEnabled {
             if events[index].alarmOffsets.count > 1 {
-                preferences.pauseAlarms(for: eventID)
+                preferences.pauseAlarms(for: eventID, seriesID: seriesID)
             } else {
                 preferences.setAlarmOffsets([], for: eventID)
             }
             events[index].alarmOffsets = []
         } else {
-            if preferences.hasPausedAlarms(for: eventID) {
-                preferences.resumeAlarms(for: eventID, defaultOffset: defaultOffset)
-            } else {
-                preferences.addAlarmOffset(defaultOffset.enablingFallback, for: eventID)
+            // In an armed series, on means "ring with the rest of the series again".
+            if !preferences.rearmInSeries(eventID, seriesID: seriesID) {
+                if preferences.hasPausedAlarms(for: eventID) {
+                    preferences.resumeAlarms(for: eventID, defaultOffset: defaultOffset)
+                } else {
+                    preferences.addAlarmOffset(defaultOffset.enablingFallback, for: eventID)
+                }
             }
             if events[index].isDeclined {
                 preferences.markArmedByHandWhileDeclined(eventID)
             }
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+            refresh(index, in: &events)
         }
         return true
     }
@@ -46,38 +51,62 @@ struct EventAlarmEditor {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
         guard !events[index].alarmOffsets.contains(offset) else { return false }
 
-        // A smart-armed alarm is not stored as the user's; keep it beside the one they add.
-        if preferences.smartArmReason(for: eventID, isDeclined: events[index].isDeclined) != nil {
+        let seriesID = events[index].seriesID
+        // A smart-armed alarm, or one the series gives, is not stored as this occurrence's
+        // own; keep what rings now beside the one they add.
+        if preferences.smartArmReason(for: eventID, isDeclined: events[index].isDeclined, seriesID: seriesID) != nil
+            || (!preferences.hasOverride(for: eventID) && preferences.seriesOffsets(for: seriesID) != nil) {
             preferences.setAlarmOffsets(events[index].alarmOffsets, for: eventID)
         }
-        preferences.addAlarmOffset(offset, for: eventID)
+        preferences.addAlarmOffset(offset, for: eventID, seriesID: seriesID)
         if events[index].isDeclined {
             preferences.markArmedByHandWhileDeclined(eventID)
         }
-        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        refresh(index, in: &events)
         return true
     }
 
     @discardableResult
     func removeOffset(_ offset: AlarmOffsetOption, for eventID: String, in events: inout [ScheduleEvent]) -> Bool {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
-        preferences.removeAlarmOffset(offset, for: eventID)
-        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: eventID, isDeclined: events[index].isDeclined)
+        preferences.removeAlarmOffset(offset, for: eventID, seriesID: events[index].seriesID)
+        refresh(index, in: &events)
         return true
+    }
+
+    /// "Every occurrence" on or off from one occurrence; every occurrence of the series is
+    /// re-read. Returns false for an unknown event or one that does not repeat.
+    @discardableResult
+    func setSeriesArmed(_ armed: Bool, for eventID: String, in events: inout [ScheduleEvent]) -> Bool {
+        guard let index = events.firstIndex(where: { $0.id == eventID }),
+              let seriesID = events[index].seriesID else { return false }
+        preferences.setSeriesArmed(armed, occurrenceID: eventID, seriesID: seriesID, current: events[index].alarmOffsets)
+        for other in events.indices where events[other].seriesID == seriesID {
+            refresh(other, in: &events)
+        }
+        return true
+    }
+
+    private func refresh(_ index: Int, in events: inout [ScheduleEvent]) {
+        events[index].alarmOffsets = preferences.effectiveAlarmOffsets(
+            for: events[index].id,
+            isDeclined: events[index].isDeclined,
+            seriesID: events[index].seriesID
+        )
     }
 
     /// Re-reads every event's alarms after a setting that feeds `effectiveAlarmOffsets`
     /// changed, such as the default alarm.
     func refreshAll(_ events: inout [ScheduleEvent]) {
         for index in events.indices {
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+            refresh(index, in: &events)
         }
     }
 
     /// After "Ring declined meetings" changes.
     func refreshDeclined(_ events: inout [ScheduleEvent]) {
         for index in events.indices where events[index].isDeclined {
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: true)
+            refresh(index, in: &events)
         }
     }
 
@@ -87,7 +116,7 @@ struct EventAlarmEditor {
         guard !ids.isEmpty else { return false }
         for index in events.indices where ids.contains(events[index].id) {
             preferences.setAlarmOffsets([offset], for: events[index].id)
-            events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+            refresh(index, in: &events)
         }
         return true
     }
@@ -102,7 +131,7 @@ struct EventAlarmEditor {
             for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty
                 && (!events[index].isDeclined || ringDeclined) {
                 preferences.addAlarmOffset(offset, for: events[index].id)
-                events[index].alarmOffsets = preferences.effectiveAlarmOffsets(for: events[index].id, isDeclined: events[index].isDeclined)
+                refresh(index, in: &events)
                 changed = true
             }
         } else {

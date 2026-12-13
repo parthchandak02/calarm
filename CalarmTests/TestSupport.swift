@@ -122,6 +122,7 @@ enum TestPersistence {
             CalarmPersistence.Key.defaultSnoozeMinutes,
             CalarmPersistence.Key.defaultAlarmOffset,
             CalarmPersistence.Key.eventOverrides,
+            CalarmPersistence.Key.seriesOverrides,
             CalarmPersistence.Key.ringDeclinedEvents,
             CalarmPersistence.Key.activityLog,
             CalarmPersistence.Key.useCalendarColorInLiveActivity,
@@ -130,6 +131,8 @@ enum TestPersistence {
             CalarmPersistence.Key.smartArmingEnabled,
             CalarmPersistence.Key.smartArmingDecisions,
             CalarmPersistence.Key.smartArmingExamples,
+            CalarmPersistence.Key.reRingMinutes,
+            CalarmPersistence.Key.reRingBackups,
         ]
         keys.forEach(CalarmPersistence.remove(forKey:))
         AlarmJournalStore.reset()

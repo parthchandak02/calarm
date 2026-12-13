@@ -1,6 +1,12 @@
 package com.calarmapp.calarm.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -34,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,15 +61,19 @@ import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.alarm.AlarmScheduler
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ModelDownload
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.core.RingHealth
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.alarm.AlarmRingService
+import com.calarmapp.calarm.alarm.AlarmSoundPreview
+import androidx.core.content.IntentCompat
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.BoardLine
@@ -295,13 +306,21 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
+    BoardSectionLabel("Ring again if unanswered · min")
+    val reRings = ReRing.Option.entries
+    FlapPicker(reRings.map { it.label }, reRings.indexOf(state.reRing), { viewModel.setReRing(reRings[it]) })
+    Footnote(
+        if (state.reRing == ReRing.Option.OFF) "An alarm nobody stops or snoozes rings for 10 minutes, then stops."
+        else "An alarm nobody stops or snoozes rings for 3 minutes, then once more ${state.reRing.minutes} minutes later.",
+    )
     BoardSectionLabel("Countdown · min before ring")
     val leads = listOf(CountdownLead.OFF, CountdownLead.ALWAYS, CountdownLead.TEN, CountdownLead.FIVE, CountdownLead.TWO)
     FlapPicker(listOf("OFF", "ALL", "10", "5", "2"), leads.indexOf(state.countdownLead), { viewModel.setCountdownLead(leads[it]) })
     Footnote("The countdown notification appears this long before the alarm rings.")
     BoardSectionLabel("Sound")
     FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrate) 1 else 0, { viewModel.setVibrate(it == 1) })
-    Footnote("Alarms ring on the alarm volume, even with the phone on silent.")
+    AlarmSoundSection(state, viewModel)
+    Footnote("Alarms ring on the alarm volume, even with the phone on silent. SYSTEM is the phone's alarm tone; PHONE picks another of its tones. Vibrate plays no sound, whichever is chosen.")
     BoardSectionLabel("Do Not Disturb")
     FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrateDuringDnd) 1 else 0, { viewModel.setVibrateDuringDnd(it == 1) })
     if (!state.vibrate && state.vibrateDuringDnd && AlarmRingService.isDoNotDisturbOn(LocalContext.current)) {
@@ -309,6 +328,44 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     }
     Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
 }
+
+/** Settings → Alarms → Sound: which sound rings, with a short preview. */
+@Composable
+private fun AlarmSoundSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
+    val context = LocalContext.current
+    val preview = remember { AlarmSoundPreview(context) }
+    DisposableEffect(Unit) { onDispose { preview.stop() } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val picked = result.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
+        if (picked != null) viewModel.setPickedAlarmSound(picked.toString())
+    }
+    val sounds = AlarmSound.entries
+    Spacer(Modifier.height(8.dp))
+    FlapPicker(sounds.map { it.tile }, sounds.indexOf(state.alarmSound), { i ->
+        preview.stop()
+        val sound = sounds[i]
+        if (sound == AlarmSound.PHONE) {
+            runCatching { picker.launch(alarmTonePicker(state.alarmSoundUri)) }
+        } else {
+            viewModel.setAlarmSound(sound)
+        }
+    }, columns = 4)
+    Spacer(Modifier.height(10.dp))
+    BoardButton(
+        "Preview ${state.alarmSound.title.removeSuffix("…")}",
+        { preview.play(state.alarmSound, state.alarmSoundUri) },
+        icon = R.drawable.ic_play,
+    )
+}
+
+private fun alarmTonePicker(currentUri: String?): Intent =
+    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound")
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+        .apply { currentUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) } }
 
 /**
  * Settings → Alarms → Smart arming. Shown on any phone with the RAM to run Gemma 3 1B; the

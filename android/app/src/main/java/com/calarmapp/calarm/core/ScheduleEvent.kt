@@ -20,6 +20,12 @@ data class ScheduleEvent(
     val facts: MeetingFacts = MeetingFacts(),
     /** Why smart arming armed it, while that alarm still stands. */
     val smartReason: String? = null,
+    /** Names the series when the event repeats ([SeriesArming]), null for a one-off. */
+    val seriesId: String? = null,
+    /** Every occurrence of the series is armed. */
+    val seriesArmed: Boolean = false,
+    /** Turned off for this occurrence while its series is armed. */
+    val skippedInSeries: Boolean = false,
 ) {
     val alarmEnabled: Boolean get() = alarmOffsets.isNotEmpty()
 

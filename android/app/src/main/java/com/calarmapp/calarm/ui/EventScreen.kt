@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.ui.components.FlapPicker
 import com.calarmapp.calarm.ui.components.GlassIconButton
 import com.calarmapp.calarm.ui.theme.CalarmType
 import com.calarmapp.calarm.ui.theme.LocalCalarm
@@ -124,6 +125,7 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                     }
                 }
             }
+            if (event.seriesId != null) RepeatsSection(event, viewModel)
         }
     }
 
@@ -147,6 +149,34 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                         ) { Text(offset.title, style = CalarmType.body, color = c.textPrimary) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** iOS `repeatsSection`: "Every occurrence" arms the series with this event's alarms; "Only this one" disarms it. */
+@Composable
+private fun RepeatsSection(event: ScheduleEvent, viewModel: ScheduleViewModel) {
+    val c = LocalCalarm.current
+    val skipped = !event.alarmEnabled && event.skippedInSeries
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("REPEATS", style = CalarmType.sectionHeader, color = c.textSecondary)
+        FlapPicker(listOf("ONLY THIS", "EVERY ONE"), if (event.seriesArmed) 1 else 0, { viewModel.setEveryOccurrence(event, it == 1) })
+        val detail = when {
+            !event.seriesArmed -> "Alarms here apply to this occurrence only. Every occurrence arms the whole series with them."
+            skipped -> "Skipped. The rest of the series still rings."
+            event.isDeclined && !event.alarmEnabled -> "You declined this one, so it stays silent. Add an alarm to ring anyway."
+            else -> "Every occurrence rings. Turn this one off to skip it alone."
+        }
+        Text(detail, style = CalarmType.subheadline, color = c.textSecondary)
+        if (skipped) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { viewModel.toggleArmed(event) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_add_circle), null, Modifier.size(22.dp), tint = c.accent)
+                Text("Ring for this one again", style = CalarmType.subheadline, color = c.accent)
             }
         }
     }

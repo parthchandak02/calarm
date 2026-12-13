@@ -57,4 +57,11 @@ class BootPlanTest {
         val planned = listOf(ring("e1_100|0", 30))
         assertEquals(listOf(snooze, test) + planned, BootPlan.replacingPlan(planned, listOf(oldEvent, snooze, oldSnooze, test), NOW))
     }
+
+    @Test fun replacingPlanKeepsUpcomingReRings() {
+        val reRing = ring("${BootPlan.RERING_PREFIX}1", 4)
+        val spent = ring("${BootPlan.RERING_PREFIX}0", -1)
+        val planned = listOf(ring("e1_100|0", 30))
+        assertEquals(listOf(reRing) + planned, BootPlan.replacingPlan(planned, listOf(spent, reRing), NOW))
+    }
 }

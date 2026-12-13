@@ -2,4 +2,5 @@
     <string name="app_name">CALarm</string>
     <string name="shortcut_schedule_short">Schedule</string>
     <string name="shortcut_schedule_long">Today\'s schedule</string>
+    <string name="widget_next_alarm_description">Counts down to the next alarm CALarm will ring.</string>
 </resources>

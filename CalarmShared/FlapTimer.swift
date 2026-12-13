@@ -19,6 +19,9 @@ struct FlapTimer: View {
     static let fontName = "GeistPixel-Square"
 
     let fireDate: Date?
+    /// When the timer's range starts. A widget renders entries ahead of their date, so it
+    /// passes the entry's date rather than the moment of rendering.
+    let timerStart: Date
     let staticText: String?
     let remaining: TimeInterval
     let fontSize: CGFloat
@@ -27,10 +30,11 @@ struct FlapTimer: View {
     var showsTiles = true
 
     /// Ticks to `fireDate`.
-    init(fireDate: Date, fontSize: CGFloat, tint: Color, showsUnits: Bool = false, showsTiles: Bool = true) {
+    init(fireDate: Date, now: Date = Date(), fontSize: CGFloat, tint: Color, showsUnits: Bool = false, showsTiles: Bool = true) {
         self.fireDate = fireDate
+        timerStart = min(now, fireDate)
         staticText = nil
-        remaining = fireDate.timeIntervalSinceNow
+        remaining = fireDate.timeIntervalSince(now)
         self.fontSize = fontSize
         self.tint = tint
         self.showsUnits = showsUnits
@@ -40,6 +44,7 @@ struct FlapTimer: View {
     /// A frozen value, for a paused countdown.
     init(text: String, remaining: TimeInterval, fontSize: CGFloat, tint: Color, showsUnits: Bool = false, showsTiles: Bool = true) {
         fireDate = nil
+        timerStart = Date()
         staticText = text
         self.remaining = remaining
         self.fontSize = fontSize
@@ -129,7 +134,7 @@ struct FlapTimer: View {
     @ViewBuilder
     private var timerText: some View {
         if let fireDate {
-            Text(timerInterval: Date.now...fireDate, countsDown: true, showsHours: remaining >= 3_600)
+            Text(timerInterval: timerStart...fireDate, countsDown: true, showsHours: remaining >= 3_600)
         } else {
             Text(staticText ?? "")
         }

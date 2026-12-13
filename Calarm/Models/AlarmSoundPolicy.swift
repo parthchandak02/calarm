@@ -33,12 +33,27 @@ nonisolated enum AlarmSoundPolicy {
         }
     }
 
-    /// The sound an alarm was scheduled with, read from its stored `title|ring` or
-    /// `title|vibrate` signature. Nil for an alarm scheduled without one, like the test alarm.
+    /// The file AlarmKit plays, or nil for the system sound. Vibrating wins over any chosen
+    /// sound: the silent file is the only way AlarmKit vibrates without ringing.
+    static func soundFileName(vibrates: Bool, sound: AlarmSound) -> String? {
+        vibrates ? silentSoundName : sound.fileName
+    }
+
+    /// The sound part of a stored signature: `ring` for the system sound, so alarms armed
+    /// before sounds could be chosen need no reschedule; `ring:<id>` for a bundled sound.
+    static func signatureSuffix(vibrates: Bool, sound: AlarmSound) -> String {
+        if vibrates { return "vibrate" }
+        return sound == .system ? "ring" : "ring:\(sound.rawValue)"
+    }
+
+    /// The sound an alarm was scheduled with, read from its stored `title|ring`,
+    /// `title|ring:<id>` or `title|vibrate` signature. Nil for an alarm scheduled without
+    /// one, like the test alarm.
     static func vibrates(signature: String?) -> Bool? {
-        guard let signature else { return nil }
-        if signature.hasSuffix("|vibrate") { return true }
-        if signature.hasSuffix("|ring") { return false }
+        guard let signature, let bar = signature.lastIndex(of: "|") else { return nil }
+        let suffix = signature[signature.index(after: bar)...]
+        if suffix == "vibrate" { return true }
+        if suffix == "ring" || suffix.hasPrefix("ring:") { return false }
         return nil
     }
 
@@ -46,8 +61,17 @@ nonisolated enum AlarmSoundPolicy {
         vibrates(manualSetting: manualSetting, focusActive: focusActive)
     }
 
+    @MainActor static var soundNow: AlarmSound {
+        AlarmSound.resolved(from: CalarmPersistence.string(forKey: CalarmPersistence.Key.alarmSound))
+    }
+
+    @MainActor static var signatureSuffixNow: String {
+        signatureSuffix(vibrates: vibratesNow, sound: soundNow)
+    }
+
     @MainActor static var labelNow: String {
-        label(manualSetting: manualSetting, focusActive: focusActive)
+        let base = label(manualSetting: manualSetting, focusActive: focusActive)
+        return vibratesNow || soundNow == .system ? base : "\(base) · \(soundNow.title)"
     }
 
     @MainActor private static var manualSetting: Bool {
@@ -56,5 +80,44 @@ nonisolated enum AlarmSoundPolicy {
 
     @MainActor private static var focusActive: Bool {
         CalarmPersistence.bool(forKey: CalarmPersistence.Key.focusVibrate)
+    }
+}
+
+/// Settings → Alarms → Sound. Raw values are stored under `calarm.alarm.sound`, the same key
+/// and ids as Android. The bundled files come from `scripts/generate-alarm-sounds.py`.
+nonisolated enum AlarmSound: String, CaseIterable, Identifiable, Sendable {
+    case system
+    case beacon
+    case klaxon
+    case chime
+    case pulse
+    case rise
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System default"
+        case .beacon: "Beacon"
+        case .klaxon: "Klaxon"
+        case .chime: "Chime"
+        case .pulse: "Pulse"
+        case .rise: "Rise"
+        }
+    }
+
+    var tileLabel: String {
+        self == .system ? "SYSTEM" : rawValue.uppercased()
+    }
+
+    /// The bundle file, or nil for the system sound.
+    var fileName: String? {
+        self == .system ? nil : "calarm-\(rawValue).caf"
+    }
+
+    /// An unknown or missing id, such as Android's picked phone tone, rings the system sound:
+    /// a setting that cannot be honoured must still ring.
+    static func resolved(from rawValue: String?) -> AlarmSound {
+        rawValue.flatMap(AlarmSound.init(rawValue:)) ?? .system
     }
 }

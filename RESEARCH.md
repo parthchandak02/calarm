@@ -424,6 +424,16 @@ because the platform differs (evidence: Android API reference reading, not devic
   re-hosted with the Gemma terms on the repo's prerelease `model-gemma3-1b-calarm-v1`. GitHub
   release downloads support HTTP range requests, which the resumable download relies on.
 
+## Android widgets (Glance, checked 2026-12-13)
+
+- `androidx.glance:glance-appwidget` 1.2.0 is the current stable. Glance has no Chronometer:
+  a live countdown needs `AndroidRemoteViews` with a RemoteViews Chronometer. `update()` does
+  not re-run `provideGlance`, so the widget must read its data from Glance state. *Verified
+  (developer.android.com, Google Maven).*
+- AlarmKit has no ring timeout and gives the app no "unanswered" signal: an alerting alarm
+  waits for the user (WWDR reply, https://developer.apple.com/forums/thread/852856). Re-ring on
+  iOS is therefore a pre-armed backup alarm.
+
 ## App Store Connect API (observed 2026-09-26)
 
 - **Build numbers come back with leading zeros stripped per dotted part**: `20260926.0204`

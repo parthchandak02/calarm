@@ -19,6 +19,59 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Choose the alarm sound (iOS and Android).** Settings → Alarms → *Sound* now offers System
+  default plus five sounds made for CALarm (Beacon, Klaxon, Chime, Pulse, Rise), with a
+  Preview button that plays the choice quietly for at most 3 s. Android also offers PHONE,
+  which opens the phone's alarm-tone picker. The sounds are original, synthesized by
+  `scripts/generate-alarm-sounds.py` (stdlib Python; 44.1 kHz 16-bit mono loops, 14–15 s), so
+  they carry no third-party licence: bundle `.caf` (linear PCM) on iOS, played through
+  AlarmKit `.named(...)`; `res/raw` `.wav` on Android. Both store the id under
+  `calarm.alarm.sound`. Vibrate still plays nothing, whatever is chosen. On iOS a change
+  reschedules armed alarms (the stored signature becomes `ring:<id>`; the system sound keeps
+  `ring`, so existing alarms are not churned). On Android the sound is read at ring time and
+  falls back from the choice to the phone's alarm tone, the default alarm, the ringtone, then
+  the generated beep. Unverified on device: that AlarmKit plays a bundled 15 s `.caf`.
+  (c492e97, c947256, 78473c2)
+- **Ring again if unanswered (iOS and Android).** Settings → Alarms → *Ring again if
+  unanswered*: OFF / 2 / 5 / 10 min, default 5, key `calarm.alarm.reRingMinutes` on both. A
+  calendar ring nobody stops or snoozes rings once more at ring + 3 min + the gap; a snooze,
+  the test alarm and the re-ring itself never re-ring. Activity log: "rang again: <title>".
+  **Android** (f9ef4dd): with it on, a ring sounds 3 min instead of 10, then
+  `AlarmRingService` sets one `rering|` ring the gap later (like a snooze: journaled, kept
+  across reboots); off keeps the single 10-minute ring. **iPhone** (9400391): AlarmKit has no
+  ring timeout and does not tell the app a ring went unanswered (an alerting alarm waits for
+  Stop or Snooze, [forums 852856](https://developer.apple.com/forums/thread/852856)), so each
+  of the soonest 8 rings gets an alert-only backup alarm at that time, cancelled by the Stop
+  and Snooze intents and by disarming, moving or removing a ring still to come. It catches a
+  ring silenced without either intent (side button while locked, the lock-screen-touch bug
+  FB24407814) and one left ringing. Backups are armed after every ring and stood down when a
+  ring is refused, so they never take a ring's slot under AlarmKit's undocumented limit.
+  Unverified on device.
+
+- **Arm every occurrence of a repeating meeting (iOS and Android).** Event detail for a
+  repeating event has a *Repeats* section: *Every one* arms the whole series with this
+  event's alarms (the default if it has none), *Only this* disarms the series and keeps the
+  alarms on this occurrence alone. An occurrence's own choice still wins, so turning one off
+  in an armed series skips just that one (the list reads `skipped`, and *Ring for this one
+  again* or the square hands it back to the series). Declined occurrences stay silent unless
+  armed by hand or Settings rings declined meetings. Series IDs, namespaced by source:
+  EventKit `eventIdentifier` of a repeating or detached event (`eventkit:`), Google
+  `recurringEventId` (`google:`), Graph `seriesMasterId` (`outlook:`, now requested in
+  `$select`), Android `EVENT_ID`, or `ORIGINAL_ID` for an exception (`android:<calendar>:`).
+  Stored under `calarm.seriesOverrides` on both platforms, kept while the series appears and
+  30 days after it was last seen. Rules in `SeriesArming` (Swift and Kotlin) with tests on
+  both. (4d5e843, 0d4c0c4)
+- **Next alarm widget (iOS and Android).** Shows the next armed ring (title, ring time, a
+  countdown in the system's own ticking timer), "Paused until …" while alarms are paused, and
+  "No alarms armed" otherwise; tapping opens the app at that event. Board look, like the Live
+  Activity. iPhone (`ba373fa`): WidgetKit, Home Screen small and medium (medium also lists the
+  next two rings) and Lock Screen rectangular and inline. After every reschedule the app writes
+  the upcoming rings (up to 16) and any pause to the new App Group `group.com.calarmapp.calarm`
+  (`NextAlarmSnapshot`) and reloads the widget only if that changed; the widget's timeline has an
+  entry at each ring, so it moves on with the app closed. Further than a day out it shows the
+  ring's day instead of a timer. Android (`6c3fe4e`): Jetpack Glance 1.2.0, small and medium,
+  published after every sync and refreshed at each ring; the countdown is a system
+  Chronometer.
 - **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
   default. An on-device language model reads each upcoming event you have not touched (title,
   calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand

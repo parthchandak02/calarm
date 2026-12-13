@@ -27,6 +27,36 @@ final class AlarmSoundPolicyTests: XCTestCase {
         XCTAssertNil(AlarmSoundPolicy.vibrates(signature: nil))
     }
 
+    func testSignatureWithAChosenSoundStillReadsAsRinging() {
+        XCTAssertEqual(AlarmSoundPolicy.vibrates(signature: "Standup|ring:beacon"), false)
+        XCTAssertEqual(AlarmSoundPolicy.vibrates(signature: "A|B|ring:chime"), false)
+        XCTAssertNil(AlarmSoundPolicy.vibrates(signature: "Standup|ringing"))
+    }
+
+    func testSignatureSuffixKeepsTheSystemSoundAsBefore() {
+        XCTAssertEqual(AlarmSoundPolicy.signatureSuffix(vibrates: false, sound: .system), "ring")
+        XCTAssertEqual(AlarmSoundPolicy.signatureSuffix(vibrates: false, sound: .klaxon), "ring:klaxon")
+        XCTAssertEqual(AlarmSoundPolicy.signatureSuffix(vibrates: true, sound: .klaxon), "vibrate")
+    }
+
+    func testSoundIDsMapToBundledFiles() {
+        XCTAssertNil(AlarmSound.system.fileName)
+        XCTAssertEqual(AlarmSound.beacon.fileName, "calarm-beacon.caf")
+        XCTAssertEqual(AlarmSound.allCases.map(\.rawValue), ["system", "beacon", "klaxon", "chime", "pulse", "rise"])
+    }
+
+    func testVibratingPlaysTheSilentFileWhateverSoundIsChosen() {
+        XCTAssertEqual(AlarmSoundPolicy.soundFileName(vibrates: true, sound: .rise), AlarmSoundPolicy.silentSoundName)
+        XCTAssertEqual(AlarmSoundPolicy.soundFileName(vibrates: false, sound: .rise), "calarm-rise.caf")
+        XCTAssertNil(AlarmSoundPolicy.soundFileName(vibrates: false, sound: .system))
+    }
+
+    func testUnknownSoundIDRingsTheSystemSound() {
+        XCTAssertEqual(AlarmSound.resolved(from: nil), .system)
+        XCTAssertEqual(AlarmSound.resolved(from: "picked"), .system)
+        XCTAssertEqual(AlarmSound.resolved(from: "chime"), .chime)
+    }
+
     func testFallbackIDIsStableAndDistinct() {
         let id = AlarmSchedulingHelpers.stableAlarmID(occurrenceID: "evt", offsetRawValue: "oneMinute")
         XCTAssertEqual(AlarmSchedulingHelpers.fallbackAlarmID(for: id), AlarmSchedulingHelpers.fallbackAlarmID(for: id))
@@ -38,6 +68,15 @@ final class AlarmSoundPolicyTests: XCTestCase {
         throw XCTSkip("Checks the iOS app bundle; scripts/test-logic.sh runs without one.")
         #endif
         XCTAssertNotNil(Bundle.main.url(forResource: AlarmSoundPolicy.silentSoundName, withExtension: nil))
+    }
+
+    func testChosenSoundsShipInTheAppBundle() throws {
+        #if os(macOS)
+        throw XCTSkip("Checks the iOS app bundle; scripts/test-logic.sh runs without one.")
+        #endif
+        for name in AlarmSound.allCases.compactMap(\.fileName) {
+            XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: nil), name)
+        }
     }
 
     private func event(id: String, start: Date, offsets: [AlarmOffsetOption]) -> ScheduleEvent {
@@ -67,6 +106,19 @@ final class AlarmSoundPolicyTests: XCTestCase {
         XCTAssertEqual(vibrating.map(\.fireDate), [start.addingTimeInterval(-60)])
         XCTAssertEqual(vibrating.map(\.alarmID), ringing.map(\.alarmID))
         XCTAssertTrue(vibrating.allSatisfy(\.vibrates))
+    }
+
+    @MainActor
+    func testChangingTheSoundChangesTheSignatureButNotTheAlarmID() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [event(id: "standup", start: now.addingTimeInterval(3600), offsets: [.oneMinute])]
+
+        let system = AlarmEngine.desiredInstances(events: events, vibrates: false, lead: .five, rangFireDates: [:], now: now)
+        let chime = AlarmEngine.desiredInstances(events: events, vibrates: false, sound: .chime, lead: .five, rangFireDates: [:], now: now)
+
+        XCTAssertEqual(system.map(\.alarmID), chime.map(\.alarmID))
+        XCTAssertEqual(system.map(\.signature), ["standup|ring"])
+        XCTAssertEqual(chime.map(\.signature), ["standup|ring:chime"])
     }
 
     @MainActor

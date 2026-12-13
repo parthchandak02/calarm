@@ -55,6 +55,10 @@ final class AlarmScheduler {
         AlarmEngine.displayTitle(for: id)
     }
 
+    static func isReRingBackup(_ id: UUID) -> Bool {
+        AlarmEngine.isReRingBackup(id)
+    }
+
     /// What the alarm's Snooze button runs.
     @discardableResult
     static func snooze(id: UUID) -> String {
@@ -135,6 +139,9 @@ extension AlarmScheduler {
                 tintColor: tint
             )
 
+            let sound: AlertConfiguration.AlertSound = AlarmSoundPolicy
+                .soundFileName(vibrates: request.vibrates, sound: request.sound)
+                .map { AlertConfiguration.AlertSound.named($0) } ?? .default
             let configuration = AlarmConfiguration(
                 countdownDuration: request.preAlert.map {
                     Alarm.CountdownDuration(preAlert: $0, postAlert: request.postAlert)
@@ -143,7 +150,7 @@ extension AlarmScheduler {
                 attributes: attributes,
                 stopIntent: StopAlarmIntent(alarmID: request.id.uuidString),
                 secondaryIntent: SnoozeAlarmIntent(alarmID: request.id.uuidString),
-                sound: request.vibrates ? .named(AlarmSoundPolicy.silentSoundName) : .default
+                sound: sound
             )
             _ = try await AlarmManager.shared.schedule(id: request.id, configuration: configuration)
         }

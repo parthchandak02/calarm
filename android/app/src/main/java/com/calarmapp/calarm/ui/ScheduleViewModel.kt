@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
@@ -23,6 +24,7 @@ import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.data.GemmaModel
 import com.calarmapp.calarm.data.ModelDownloadWorker
 import com.calarmapp.calarm.data.SmartArmingModelFiles
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.data.ScheduleRepository
@@ -47,12 +49,15 @@ data class ScheduleUiState(
     val disabledCalendars: Set<String> = emptySet(),
     val defaultOffset: AlarmOffset = AlarmOffset.NO_ALARM,
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
+    val reRing: ReRing.Option = ReRing.Option.DEFAULT,
     val ringDeclined: Boolean = false,
     val notifyAlarmChanges: Boolean = true,
     val countdownLead: CountdownLead = CountdownLead.DEFAULT,
     val pausedUntil: Instant? = null,
     val vibrate: Boolean = false,
     val vibrateDuringDnd: Boolean = false,
+    val alarmSound: AlarmSound = AlarmSound.SYSTEM,
+    val alarmSoundUri: String? = null,
     val useCalendarColor: Boolean = false,
     val missed: List<AlarmJournal.Missed> = emptyList(),
     val failures: List<String> = emptyList(),
@@ -121,12 +126,15 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 disabledCalendars = prefs.disabledCalendarIds,
                 defaultOffset = prefs.defaultOffset,
                 snooze = prefs.snooze,
+                reRing = prefs.reRing,
                 ringDeclined = prefs.ringDeclinedEvents,
                 notifyAlarmChanges = prefs.notifyAlarmChanges,
                 countdownLead = prefs.countdownLead,
                 pausedUntil = prefs.pausedUntil,
                 vibrate = prefs.vibrateInsteadOfRinging,
                 vibrateDuringDnd = prefs.vibrateDuringDnd,
+                alarmSound = prefs.alarmSound,
+                alarmSoundUri = prefs.alarmSoundUri,
                 useCalendarColor = prefs.useCalendarColor,
                 missed = snapshot.missed,
                 failures = snapshot.failures,
@@ -243,9 +251,9 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                             facts = event.facts,
                             isBusyOnly = event.isBusyOnly,
                         ),
-                        hasUserChoice = prefs.hasOverride(event.id),
+                        hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
                         isDeclined = event.isDeclined,
-                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined),
+                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined, event.seriesId),
                     )
                 }
                 SmartArming.eligible(candidates, now).filter {
@@ -264,7 +272,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 val before = _state.value.events.filter { it.alarmEnabled }.map { it.id }.toSet()
                 val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh, keep)
                 prefs.smartArmingDecisions = decisions
-                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined).isNotEmpty() }
+                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId).isNotEmpty() }
                 added.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "armed ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
                 ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
                 added.size
@@ -284,8 +292,17 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleArmed(event: ScheduleEvent) {
         if (!event.alarmEnabled) markTipDone(Tip.ARM_ALARM)
         change {
-            prefs.toggleArmed(event.id, event.isDeclined)
+            prefs.toggleArmed(event.id, event.isDeclined, event.seriesId)
             recordSmartArmingChoice(event, !event.alarmEnabled)
+        }
+    }
+
+    /** Event detail's "Every occurrence" / "Only this one". */
+    fun setEveryOccurrence(event: ScheduleEvent, armed: Boolean) {
+        val seriesId = event.seriesId ?: return
+        change {
+            prefs.setSeriesArmed(armed, event.id, seriesId, event.alarmOffsets)
+            recordSmartArmingChoice(event, armed || event.alarmEnabled)
         }
     }
 
@@ -308,7 +325,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.resumeAlarms(event.id)
                 if (event.isDeclined) prefs.markArmedByHandWhileDeclined(event.id)
             } else {
-                prefs.pauseAlarms(event.id)
+                prefs.pauseAlarms(event.id, event.seriesId)
             }
         }
     }
@@ -335,7 +352,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val offer = withContext(Dispatchers.IO) {
                 prefs.defaultOffset = offset
-                val events = _state.value.events.map { it.copy(alarmOffsets = prefs.effectiveAlarmOffsets(it.id, it.isDeclined)) }
+                val events = _state.value.events.map { it.copy(alarmOffsets = prefs.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId)) }
                 DefaultAlarmChange.offer(events, offset, Instant.now())
             }
             _state.value = _state.value.copy(pendingAlignment = offer)
@@ -378,6 +395,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun shareLogText(header: List<String>): String = ActivityLog.exportText(header, _state.value.log, java.time.ZoneId.systemDefault())
 
     fun setSnooze(snooze: SnoozeDuration) = change { prefs.snooze = snooze }
+    fun setReRing(option: ReRing.Option) = change { prefs.reRing = option }
     fun setRingDeclined(ring: Boolean) = change { prefs.ringDeclinedEvents = ring }
     fun setCountdownLead(lead: CountdownLead) = change { prefs.countdownLead = lead }
 
@@ -402,6 +420,15 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         if (wasPaused) ActivityLog.record(repository.store, ActivityLog.Kind.PAUSE, AlarmPause.RESUMED_LOG_TEXT, now)
     }
     fun setVibrate(vibrate: Boolean) = change { prefs.vibrateInsteadOfRinging = vibrate }
+
+    /** The sound is read when an alarm rings, so nothing is rescheduled. */
+    fun setAlarmSound(sound: AlarmSound) = change { prefs.alarmSound = sound }
+
+    /** A tone from the phone's picker; a null pick (Silent) keeps the current sound. */
+    fun setPickedAlarmSound(uri: String) = change {
+        prefs.alarmSoundUri = uri
+        prefs.alarmSound = AlarmSound.PHONE
+    }
     fun setNotifyAlarmChanges(on: Boolean) {
         prefs.notifyAlarmChanges = on
         _state.value = _state.value.copy(notifyAlarmChanges = on)

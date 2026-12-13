@@ -11,7 +11,6 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.net.Uri
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,7 +23,9 @@ import android.app.NotificationManager
 import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
+import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.AlarmTone
+import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.data.SharedPrefsStore
 import java.time.Instant
@@ -46,12 +47,18 @@ class AlarmRingService : Service() {
     private var ring: RingInfo? = null
     private val timeout = Runnable {
         ring?.let { unanswered ->
-            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
             val now = Instant.now()
+            // Before the first unlock the setting cannot be read and the default applies, so a
+            // ring after an overnight reboot still re-rings.
+            val option = SharedPrefsStore.preferencesOrDefaults(this).reRing
+            if (ReRing.reRings(unanswered.key, option)) {
+                runCatching { AlarmScheduler(this).reRing(unanswered, option, now) }
+            }
+            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
             if (unanswered.key.isNotEmpty()) {
                 AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.TIMED_OUT, unanswered.key, now.toEpochMilli())), now)
             }
-            ActivityLog.record(store, ActivityLog.Kind.FAIL, "${unanswered.title}: rang unanswered", now)
+            ActivityLog.record(store, ActivityLog.Kind.FAIL, ReRing.unansweredText(unanswered.title, unanswered.key, option), now)
         }
         stopRinging()
     }
@@ -75,40 +82,42 @@ class AlarmRingService : Service() {
         val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         val dndOn = isDoNotDisturbOn(this)
         val vibrates = SoundPolicy.vibrates(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)
-        if (!vibrates) startSound()
+        if (!vibrates) startSound(prefs.alarmSound, prefs.alarmSoundUri)
         startVibration()
         SharedPrefsStore.storeIfUnlocked(this)?.let { store ->
             val now = Instant.now()
             if (info.key.isNotEmpty()) AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.RANG, info.key, now.toEpochMilli())), now)
-            ActivityLog.record(store, ActivityLog.Kind.RANG, "${info.title} · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
+            val title = if (ReRing.isReRing(info.key)) ReRing.logText(info.title) else info.title
+            ActivityLog.record(store, ActivityLog.Kind.RANG, "$title · ${SoundPolicy.label(prefs.vibrateInsteadOfRinging, prefs.vibrateDuringDnd, dndOn)}", now)
         }
         handler.removeCallbacks(timeout)
-        handler.postDelayed(timeout, MAX_RING_MILLIS)
+        handler.postDelayed(timeout, ReRing.ringDuration(info.key, prefs.reRing).toMillis())
         return START_NOT_STICKY
     }
 
     /**
-     * The chosen sound, then the system's default alarm and ringtone, then a beep made in the
-     * app. A sound that will not play must not mean a silent alarm: the chosen file may have
-     * been deleted, or live on storage that is still locked after a reboot.
+     * The chosen sound (bundled or picked), then the phone's alarm tone, the system's default
+     * alarm and ringtone, then a beep made in the app ([AlarmSound.candidates]). A sound that
+     * will not play must not mean a silent alarm: the chosen file may have been deleted, or
+     * live on storage that is still locked after a reboot.
      */
-    private fun startSound() {
+    private fun startSound(sound: AlarmSound, pickedUri: String?) {
         if (player != null || tone != null) return
         // On a call (often the meeting itself) ring quietly and leave the call its audio focus.
         val volume = if (onCall()) ON_CALL_VOLUME else 1f
         if (volume == 1f) requestFocus()
-        val chosen = runCatching { RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM) }.getOrNull()
-        val defaults = listOfNotNull(
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-        )
-        val candidates = (listOfNotNull(chosen) + defaults).distinct()
-        for ((index, uri) in candidates.withIndex()) {
+        val sources = AlarmSound.candidates(sound, pickedUri)
+        val chosenMissing = AlarmSoundSources.uri(this, sources.first()) == null
+        val tried = mutableSetOf<Uri>()
+        for ((index, source) in sources.withIndex()) {
+            val uri = AlarmSoundSources.uri(this, source) ?: continue
+            if (!tried.add(uri)) continue
             player = play(uri, volume)
             if (player != null) {
                 when {
-                    chosen == null -> logSoundFallback("no alarm sound set, played the default")
-                    index > 0 -> logSoundFallback("alarm sound failed, played the default")
+                    index == 0 -> Unit
+                    chosenMissing -> logSoundFallback("no alarm sound set, played the default")
+                    else -> logSoundFallback("alarm sound failed, played the default")
                 }
                 return
             }
@@ -217,8 +226,6 @@ class AlarmRingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.calarmapp.calarm.STOP_RINGING"
-        /** An unattended alarm stops after ten minutes rather than draining the battery. */
-        private const val MAX_RING_MILLIS = 10 * 60 * 1000L
         private const val ON_CALL_VOLUME = 0.15f
 
         fun start(context: Context, ring: RingInfo) {
