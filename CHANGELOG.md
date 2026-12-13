@@ -19,6 +19,22 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **Ring again if unanswered (iOS and Android).** Settings → Alarms → *Ring again if
+  unanswered*: OFF / 2 / 5 / 10 min, default 5, key `calarm.alarm.reRingMinutes` on both. A
+  calendar ring nobody stops or snoozes rings once more at ring + 3 min + the gap; a snooze,
+  the test alarm and the re-ring itself never re-ring. Activity log: "rang again: <title>".
+  **Android** (f9ef4dd): with it on, a ring sounds 3 min instead of 10, then
+  `AlarmRingService` sets one `rering|` ring the gap later (like a snooze: journaled, kept
+  across reboots); off keeps the single 10-minute ring. **iPhone** (9400391): AlarmKit has no
+  ring timeout and does not tell the app a ring went unanswered (an alerting alarm waits for
+  Stop or Snooze, [forums 852856](https://developer.apple.com/forums/thread/852856)), so each
+  of the soonest 8 rings gets an alert-only backup alarm at that time, cancelled by the Stop
+  and Snooze intents and by disarming, moving or removing a ring still to come. It catches a
+  ring silenced without either intent (side button while locked, the lock-screen-touch bug
+  FB24407814) and one left ringing. Backups are armed after every ring and stood down when a
+  ring is refused, so they never take a ring's slot under AlarmKit's undocumented limit.
+  Unverified on device.
+
 - **Smart arming, experimental (iOS and Android).** Settings → Alarms → *Smart arming*, off by
   default. An on-device language model reads each upcoming event you have not touched (title,
   calendar, time, length, attendees, your RSVP, repeats, free/busy, and your last ten hand
