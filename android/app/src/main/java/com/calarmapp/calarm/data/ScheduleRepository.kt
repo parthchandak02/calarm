@@ -10,9 +10,11 @@ import com.calarmapp.calarm.core.AlarmJournal
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AlarmPlanner
 import com.calarmapp.calarm.core.EventContinuity
+import com.calarmapp.calarm.core.NextAlarmSnapshot
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.core.SourcePolicy
+import com.calarmapp.calarm.widget.NextAlarmWidgets
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -83,6 +85,7 @@ class ScheduleRepository(context: Context) {
             ActivityLog.record(store, ActivityLog.Kind.RESCHED, "${result.scheduled} alarms · $sound$next", now)
         }
         result.failures.forEach { ActivityLog.record(store, ActivityLog.Kind.FAIL, it, now) }
+        NextAlarmWidgets.publish(appContext, NextAlarmSnapshot.fromPlan(plan.groups, preferences.pausedUntil, now))
 
         val keep = events.map { it.id }.toSet()
         preferences.pruneOverrides { id -> id.rawValue in keep || id.start.isAfter(now) }
