@@ -243,9 +243,9 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                             facts = event.facts,
                             isBusyOnly = event.isBusyOnly,
                         ),
-                        hasUserChoice = prefs.hasOverride(event.id),
+                        hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
                         isDeclined = event.isDeclined,
-                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined),
+                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined, event.seriesId),
                     )
                 }
                 SmartArming.eligible(candidates, now).filter {
@@ -264,7 +264,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 val before = _state.value.events.filter { it.alarmEnabled }.map { it.id }.toSet()
                 val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh, keep)
                 prefs.smartArmingDecisions = decisions
-                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined).isNotEmpty() }
+                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId).isNotEmpty() }
                 added.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "armed ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
                 ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
                 added.size
@@ -284,8 +284,17 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleArmed(event: ScheduleEvent) {
         if (!event.alarmEnabled) markTipDone(Tip.ARM_ALARM)
         change {
-            prefs.toggleArmed(event.id, event.isDeclined)
+            prefs.toggleArmed(event.id, event.isDeclined, event.seriesId)
             recordSmartArmingChoice(event, !event.alarmEnabled)
+        }
+    }
+
+    /** Event detail's "Every occurrence" / "Only this one". */
+    fun setEveryOccurrence(event: ScheduleEvent, armed: Boolean) {
+        val seriesId = event.seriesId ?: return
+        change {
+            prefs.setSeriesArmed(armed, event.id, seriesId, event.alarmOffsets)
+            recordSmartArmingChoice(event, armed || event.alarmEnabled)
         }
     }
 
@@ -308,7 +317,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.resumeAlarms(event.id)
                 if (event.isDeclined) prefs.markArmedByHandWhileDeclined(event.id)
             } else {
-                prefs.pauseAlarms(event.id)
+                prefs.pauseAlarms(event.id, event.seriesId)
             }
         }
     }
@@ -335,7 +344,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val offer = withContext(Dispatchers.IO) {
                 prefs.defaultOffset = offset
-                val events = _state.value.events.map { it.copy(alarmOffsets = prefs.effectiveAlarmOffsets(it.id, it.isDeclined)) }
+                val events = _state.value.events.map { it.copy(alarmOffsets = prefs.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId)) }
                 DefaultAlarmChange.offer(events, offset, Instant.now())
             }
             _state.value = _state.value.copy(pendingAlignment = offer)

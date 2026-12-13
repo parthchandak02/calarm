@@ -46,10 +46,13 @@ class ScheduleRepository(context: Context) {
                 calendarId = it.calendarId,
                 calendarTitle = it.calendarTitle,
                 calendarColor = it.calendarColor,
-                alarmOffsets = preferences.effectiveAlarmOffsets(it.occurrenceId, it.isDeclined),
+                alarmOffsets = preferences.effectiveAlarmOffsets(it.occurrenceId, it.isDeclined, it.seriesId),
                 isDeclined = it.isDeclined,
                 facts = it.facts,
-                smartReason = preferences.smartArmReason(it.occurrenceId, it.isDeclined),
+                smartReason = preferences.smartArmReason(it.occurrenceId, it.isDeclined, it.seriesId),
+                seriesId = it.seriesId,
+                seriesArmed = preferences.seriesOffsets(it.seriesId) != null,
+                skippedInSeries = preferences.isSkippedInSeries(it.occurrenceId, it.seriesId),
             )
         }
         return SourcePolicy.hidingBusyTwins(SourcePolicy.dedupe(events))
@@ -67,6 +70,7 @@ class ScheduleRepository(context: Context) {
         val previous = preferences.lastSyncedOccurrences
         val (events, moves) = carrySettingsAcrossIdChanges(previous, load(now), now)
         if (calendars.hasPermission()) {
+            preferences.recordSeenSeries(events.mapNotNull { it.seriesId }.toSet(), now)
             preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
             val rings = rings(events)
             val baseline = preferences.alarmChangeBaseline
@@ -102,6 +106,7 @@ class ScheduleRepository(context: Context) {
     ): Pair<List<ScheduleEvent>, Map<String, String>> {
         val currentIds = current.map { it.id }.toSet()
         val removed = previous.filter {
+            // Own settings only: a series' alarm reaches the moved occurrence through its series ID.
             it.id !in currentIds && preferences.hasOverride(it.id) && preferences.alarmOffsets(it.id).isNotEmpty()
         }
         if (removed.isEmpty()) return current to emptyMap()
@@ -112,7 +117,16 @@ class ScheduleRepository(context: Context) {
         preferences.moveOverrides(moves)
         val targets = moves.values.toSet()
         ActivityLog.record(store, ActivityLog.Kind.SYNC, "kept settings of ${moves.size} moved event${if (moves.size == 1) "" else "s"}", now)
-        return current.map { if (it.id in targets) it.copy(alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined)) else it } to moves
+        return current.map {
+            if (it.id in targets) {
+                it.copy(
+                    alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId),
+                    skippedInSeries = preferences.isSkippedInSeries(it.id, it.seriesId),
+                )
+            } else {
+                it
+            }
+        } to moves
     }
 
     private fun rings(events: List<ScheduleEvent>): List<AlarmChangeSummary.Ring> =
