@@ -63,6 +63,8 @@ nonisolated struct AlarmRequest: Equatable, Sendable {
     let preAlert: TimeInterval?
     let postAlert: TimeInterval
     let vibrates: Bool
+    /// Played unless `vibrates`, which always uses the silent file.
+    var sound: AlarmSound = .system
     let tint: Tint
 }
 
@@ -93,10 +95,11 @@ final class AlarmEngine {
         let plan: LiveActivityPlan
         let alarmID: UUID
         let vibrates: Bool
+        var sound: AlarmSound = .system
 
         /// Title plus sound: what AlarmKit will not report back, so `needsReschedule` compares
         /// the stored copy.
-        var signature: String { "\(title)|\(vibrates ? "vibrate" : "ring")" }
+        var signature: String { "\(title)|\(AlarmSoundPolicy.signatureSuffix(vibrates: vibrates, sound: sound))" }
 
         var withLiveActivity: Bool { plan.showsLiveActivity }
         var occurrenceID: String { event.id }
@@ -287,6 +290,7 @@ final class AlarmEngine {
             preAlert: testPreAlert,
             postAlert: snoozeSeconds,
             vibrates: AlarmSoundPolicy.vibratesNow,
+            sound: AlarmSoundPolicy.soundNow,
             tint: .accent
         )
         do {
@@ -457,7 +461,7 @@ final class AlarmEngine {
         return AlarmSchedulingHelpers.schedulingFingerprint(
             instances: rows,
             nextLiveActivityKey: nextKey,
-            snoozeRawValue: "\(Int(snoozeSeconds))|\(AlarmSoundPolicy.vibratesNow ? "vibrate" : "ring")",
+            snoozeRawValue: "\(Int(snoozeSeconds))|\(AlarmSoundPolicy.signatureSuffixNow)",
             accentRawValue: accentRaw,
             liveActivityTintKey: liveActivityTintKey(for: liveActivityEvent, accentRaw: accentRaw),
             liveActivityLeadMinutes: LiveActivityLead.persisted.rawValue
@@ -482,6 +486,7 @@ final class AlarmEngine {
         Self.desiredInstances(
             events: events,
             vibrates: AlarmSoundPolicy.vibratesNow,
+            sound: AlarmSoundPolicy.soundNow,
             lead: LiveActivityLead.persisted,
             rangFireDates: Self.storedDateMap(CalarmPersistence.Key.rangFireDates),
             pausedUntil: AlarmPause.persistedUntil,
@@ -495,6 +500,7 @@ final class AlarmEngine {
     static func desiredInstances(
         events: [ScheduleEvent],
         vibrates: Bool,
+        sound: AlarmSound = .system,
         lead: LiveActivityLead,
         rangFireDates: [UUID: Date],
         pausedUntil: Date? = nil,
@@ -548,7 +554,8 @@ final class AlarmEngine {
                 title: anchor.group.title,
                 plan: plan,
                 alarmID: anchor.alarmID,
-                vibrates: vibrates
+                vibrates: vibrates,
+                sound: sound
             )
         }
     }
@@ -761,7 +768,7 @@ final class AlarmEngine {
     }
 
     /// The event title an alarm was scheduled with, for the activity log. The stored value
-    /// is a signature, `title|ring` or `title|vibrate`.
+    /// is a signature, `title|ring`, `title|ring:<id>` or `title|vibrate`.
     static func displayTitle(for id: UUID) -> String {
         guard let signature = title(for: id), let bar = signature.lastIndex(of: "|") else { return "Alarm" }
         return String(signature[..<bar])
@@ -918,6 +925,7 @@ final class AlarmEngine {
             preAlert: preAlert,
             postAlert: snoozeSeconds,
             vibrates: instance.vibrates,
+            sound: instance.sound,
             tint: useCalendarTint ? event.calendarColorHex.map { .calendar(hex: $0) } ?? .accent : .accent
         )
 
@@ -931,7 +939,7 @@ final class AlarmEngine {
                 occurrenceID: event.id,
                 intendedFire: fireDate
             )
-            SchedulerLog.info("scheduled \(event.id) \(offset.rawValue) fire=\(fireDate) plan=\(plan) vibrates=\(instance.vibrates)")
+            SchedulerLog.info("scheduled \(event.id) \(offset.rawValue) fire=\(fireDate) plan=\(plan) vibrates=\(instance.vibrates) sound=\(instance.sound.rawValue)")
             return .scheduled
         } catch {
             let message = error.localizedDescription

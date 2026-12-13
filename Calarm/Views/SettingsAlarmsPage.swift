@@ -111,6 +111,30 @@ struct SettingsAlarmsPage: View {
                 )
                 .accessibilityIdentifier("settings.alarms.vibrateInsteadOfRinging")
 
+                FlapPicker(
+                    options: AlarmSound.allCases,
+                    selection: store.alarmSound,
+                    columns: 3,
+                    tileLabel: \.tileLabel,
+                    accessibilityLabel: { "Alarm sound \($0.title)" },
+                    onSelect: { sound in
+                        store.setAlarmSound(sound)
+                        AlarmSoundPreview.shared.stop()
+                    }
+                )
+                .padding(.top, 8)
+                .accessibilityIdentifier("settings.alarms.sound")
+
+                BoardButton(
+                    title: "Preview \(store.alarmSound.title)",
+                    systemImage: "speaker.wave.2.fill",
+                    isDisabled: !AlarmSoundPreview.shared.canPreview(store.alarmSound)
+                ) {
+                    AlarmSoundPreview.shared.play(store.alarmSound)
+                }
+                .padding(.top, 10)
+                .accessibilityIdentifier("settings.alarms.soundPreview")
+
                 if store.focusVibrate {
                     Text("Vibrating now because of a Focus.")
                         .font(CalarmFont.boardDetail)
@@ -118,7 +142,7 @@ struct SettingsAlarmsPage: View {
                         .padding(.top, 10)
                 }
 
-                Text("iOS doesn’t let apps see the silent switch. A Focus can turn vibrate on: iOS Settings → Focus → Focus Filters → CALarm.")
+                Text("SYSTEM is the iPhone’s alarm sound, which has no preview. Vibrate plays no sound, whichever is chosen. iOS doesn’t let apps see the silent switch. A Focus can turn vibrate on: iOS Settings → Focus → Focus Filters → CALarm.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
@@ -128,6 +152,7 @@ struct SettingsAlarmsPage: View {
             .padding(.bottom, 24)
         }
         .boardNavigationTitle("Alarms")
+        .onDisappear { AlarmSoundPreview.shared.stop() }
         .confirmationDialog(
             alignmentTitle,
             isPresented: Binding(

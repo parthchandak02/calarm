@@ -36,6 +36,8 @@ enum CalarmPersistence {
         static let alarmTitles = "calarm.alarm.titles"
         /// Settings → Alarms → Vibrate instead of ringing.
         static let vibrateInsteadOfRinging = "calarm.alarm.vibrateInsteadOfRinging"
+        /// Settings → Alarms → Sound: an `AlarmSound` raw value. Absent means the system sound.
+        static let alarmSound = "calarm.alarm.sound"
         static let ringDeclinedEvents = "calarm.alarm.ringDeclinedEvents"
         /// Set by `CalarmFocusFilter` while a Focus asks for vibration.
         static let focusVibrate = "calarm.alarm.focusVibrate"

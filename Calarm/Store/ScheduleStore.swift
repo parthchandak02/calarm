@@ -29,6 +29,7 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var pendingDefaultAlignment: DefaultAlarmChange.Offer?
     @Published private(set) var eventsIdentityToken: String = ""
     @Published private(set) var vibrateInsteadOfRinging = CalarmPersistence.bool(forKey: CalarmPersistence.Key.vibrateInsteadOfRinging)
+    @Published private(set) var alarmSound = AlarmSoundPolicy.soundNow
     @Published private(set) var focusVibrate = CalarmPersistence.bool(forKey: CalarmPersistence.Key.focusVibrate)
     @Published private(set) var liveActivityLead = LiveActivityLead.persisted
     @Published private(set) var pausedUntil = AlarmPause.persistedUntil
@@ -740,6 +741,15 @@ final class ScheduleStore: ObservableObject {
     func setVibrateInsteadOfRinging(_ enabled: Bool) {
         CalarmPersistence.setBool(enabled, forKey: CalarmPersistence.Key.vibrateInsteadOfRinging)
         vibrateInsteadOfRinging = enabled
+        lastScheduledFingerprint = nil
+        requestReschedule(force: true)
+    }
+
+    /// AlarmKit fixes an alarm's sound when it is scheduled, so every armed alarm is
+    /// rescheduled; the signature carries the sound, so `needsReschedule` sees the change.
+    func setAlarmSound(_ sound: AlarmSound) {
+        CalarmPersistence.setString(sound == .system ? nil : sound.rawValue, forKey: CalarmPersistence.Key.alarmSound)
+        alarmSound = sound
         lastScheduledFingerprint = nil
         requestReschedule(force: true)
     }
