@@ -318,8 +318,8 @@ assign_testers() {
   fi
   echo "    $build is $id; adding it to the Internal Testing group"
   # Right after processing the build can be VALID in the list yet unknown to add-groups
-  # ("no resource of type 'builds'"), so retry for a few minutes.
-  for _ in $(seq 1 10); do
+  # ("no resource of type 'builds'"), so retry for up to 15 minutes (it took about 10 on 2026-12-14).
+  for _ in $(seq 1 30); do
     asc builds add-groups --build-id "$id" --group "$ASC_INTERNAL_TESTING_GROUP_ID" --output table && return 0
     sleep 30
   done
