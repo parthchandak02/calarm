@@ -111,7 +111,7 @@ ci_signing_prepare() {
     uuid="$(security cms -D -i "$file" | plutil -extract UUID raw -o - -)"
     for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
                "$HOME/Library/MobileDevice/Provisioning Profiles"; do cp "$file" "$dir/$uuid.mobileprovision"; done
-    groups="$(security cms -D -i "$file" | plutil -extract Entitlements.com\.apple\.security\.application-groups json -o - - 2>/dev/null || echo '[]')"
+    groups="$(security cms -D -i "$file" | plutil -extract 'Entitlements.com\.apple\.security\.application-groups' json -o - - 2>/dev/null || echo '[]')"
     if [[ "$groups" != *group.com.calarmapp.calarm* ]]; then
       echo "ERROR: the $bundle App ID has no App Group group.com.calarmapp.calarm assigned."
       echo "       Assign it at developer.apple.com > Identifiers (the API cannot)."
