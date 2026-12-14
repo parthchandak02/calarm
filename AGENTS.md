@@ -71,9 +71,21 @@ xcrun simctl delete "$UDID"
 **An App Store update is three commands on the Mac mini:** `ship.sh version x.y.z` (once
 per release), `ship.sh beta` (as often as needed; test on device), then `ship.sh release`,
 which sends STATUS.md's latest TestFlight build to App Review and records it. `release`
-asks the owner to type the version before submitting; an agent sets `CONFIRM=1` only after
-the owner said "submit" in chat. Submitting to App Review is outward-facing: never on an
-agent's own initiative. App Privacy, App Compliance and agreements stay browser-only.
+asks the owner to type the version before submitting; `ship.sh auto` sets `CONFIRM=1` under
+the owner's standing instruction below. By hand, an agent submits only through that path. App Privacy, App Compliance and agreements stay browser-only.
+
+**Releases are hands-off (owner's standing instruction, 2026-12-14).** On the Mac mini a
+LaunchAgent runs `ship.sh auto` every 15 minutes from a dedicated clone,
+`~/projects/calarm-release` (agents keep working in `~/projects/calarm`). When `main` has new
+app code (anything outside `docs/`, `android/`, `.github/` and top-level `.md`) it runs the
+logic tests, ships a TestFlight build and submits it for App Review with `CONFIRM=1`; if the
+current version is already live it starts the next patch version first, and while a version
+is in review it waits. So **merging to `main` is shipping**: a feature is only merged once its
+CHANGELOG entry, `whats-new.json` and the site review marker are done. Signing uses a
+dedicated keychain and API-created certificates (`scripts/setup-ci-signing.sh`, secrets in
+`~/.config/calarm-ios-ci/`, never in this repo), so nothing prompts for a password. A failed
+run opens or comments on the GitHub issue "Auto-ship failed"; its log is in the release
+clone's `build/logs/auto-*.log`. Pause with `touch ~/.config/calarm-ios-ci/hold`.
 
 **Shipping is one script, `scripts/ship.sh`; its steps are functions in
 `scripts/lib/pipeline.sh`.** `SKIP_SIM_TESTS=1 ./scripts/ship.sh beta` skips the Simulator

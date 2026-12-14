@@ -66,12 +66,67 @@ asc_env_ready() {
   [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" && -f "${ASC_KEY_PATH:-/dev/null}" ]]
 }
 
+# A dedicated keychain holds an Apple Development identity made via the API (see
+# scripts/autoship/setup-ci-keychain.sh). Its password lives outside the repo, so signing
+# never waits for a person to type the login password. Distribution signing is cloud
+# managed through the API key at export.
+CI_DIR="${CALARM_CI_DIR:-$HOME/.config/calarm-ios-ci}"
+CI_KEYCHAIN="$HOME/Library/Keychains/calarm-ci.keychain-db"
+
+ci_keychain_ready() {
+  [[ -f "$CI_DIR/keychain-password" && -f "$CI_KEYCHAIN" ]]
+}
+
+unlock_ci_keychain() {
+  security unlock-keychain -p "$(cat "$CI_DIR/keychain-password")" "$CI_KEYCHAIN"
+  # Keep it on the search list so xcodebuild sees the identity.
+  if ! security list-keychains -d user | grep -q calarm-ci.keychain-db; then
+    # shellcheck disable=SC2046
+    security list-keychains -d user -s "$CI_KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+  fi
+}
+
+# App Store profiles for the CI distribution identity, made fresh through the API on every
+# ship so a capability change on an App ID is always picked up. Xcode 27's xcodebuild
+# rejects the API key for automatic signing ("Authentication failed: ... bearer token"),
+# so CI signs manually with these and uploads with asc.
+CI_PROFILE_PREFIX="CALarm CI AppStore"
+ci_signing_prepare() {
+  load_asc_env
+  local cert_id dir pair bundle name file uuid groups
+  cert_id="$(jq -r .data.id "$CI_DIR/dist-cert.json")"
+  for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+             "$HOME/Library/MobileDevice/Provisioning Profiles"; do mkdir -p "$dir"; done
+  for pair in "$BUNDLE_ID:Calarm" "$WIDGET_BUNDLE_ID:CalarmWidgetExtension"; do
+    bundle="${pair%%:*}"; name="$CI_PROFILE_PREFIX $bundle"
+    local bundle_rid
+    bundle_rid="$(asc bundle-ids list --output json | jq -r --arg b "$bundle" '.data[] | select(.attributes.identifier == $b) | .id')"
+    asc profiles list --profile-type IOS_APP_STORE --output json --paginate 2>/dev/null \
+      | jq -r --arg n "$name" '.data[] | select(.attributes.name == $n) | .id' \
+      | while read -r old; do asc profiles delete --id "$old" --confirm >/dev/null; done
+    file="$CI_DIR/profiles/${pair##*:}.mobileprovision"
+    mkdir -p "$CI_DIR/profiles"
+    asc profiles create --name "$name" --profile-type IOS_APP_STORE --bundle "$bundle_rid" \
+      --certificate "$cert_id" --output json | jq -r .data.attributes.profileContent | base64 -d > "$file"
+    uuid="$(security cms -D -i "$file" | plutil -extract UUID raw -o - -)"
+    for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+               "$HOME/Library/MobileDevice/Provisioning Profiles"; do cp "$file" "$dir/$uuid.mobileprovision"; done
+    groups="$(security cms -D -i "$file" | plutil -extract Entitlements.com\.apple\.security\.application-groups json -o - - 2>/dev/null || echo '[]')"
+    if [[ "$groups" != *group.com.calarmapp.calarm* ]]; then
+      echo "ERROR: the $bundle App ID has no App Group group.com.calarmapp.calarm assigned."
+      echo "       Assign it at developer.apple.com > Identifiers (the API cannot)."
+      return 1
+    fi
+    echo "    profile '$name' ($uuid) installed"
+  done
+}
+
 # Lets xcodebuild fetch signing assets with the API key, so signing needs no Apple ID
 # signed in to Xcode (a reinstalled Xcode has none).
 set_xcode_auth() {
   xcode_auth=()
   if asc_env_ready; then
-    xcode_auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID"
+    xcode_auth=(-authenticationKeyPath "$(realpath "$ASC_KEY_PATH")" -authenticationKeyID "$ASC_KEY_ID"
       -authenticationKeyIssuerID "$ASC_ISSUER_ID")
   fi
 }
@@ -183,13 +238,49 @@ stamp_build_number() {
 # Archives Release and exports with ExportOptions.plist, whose destination=upload sends the
 # build straight to App Store Connect and writes no IPA. The API key is passed to xcodebuild
 # so signing works headless; fastlane's gym never had it, which is why its lane was removed.
+ci_archive_and_upload() {
+  local archive="build/$ARCHIVE_NAME"
+  rm -rf "$archive" build/export
+  ci_signing_prepare
+  xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$archive" \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="iPhone Distribution" \
+    OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN" \
+    'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(TARGET_NAME))' \
+    CI_PROFILE_Calarm="$CI_PROFILE_PREFIX $BUNDLE_ID" \
+    CI_PROFILE_CalarmWidgetExtension="$CI_PROFILE_PREFIX $WIDGET_BUNDLE_ID" archive
+  local opts=build/ExportOptions.ci.plist
+  cat > "$opts" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>teamID</key><string>$TEAM_ID</string>
+  <key>destination</key><string>export</string>
+  <key>uploadSymbols</key><true/>
+  <key>signingStyle</key><string>manual</string>
+  <key>signingCertificate</key><string>iPhone Distribution</string>
+  <key>provisioningProfiles</key><dict>
+    <key>$BUNDLE_ID</key><string>$CI_PROFILE_PREFIX $BUNDLE_ID</string>
+    <key>$WIDGET_BUNDLE_ID</key><string>$CI_PROFILE_PREFIX $WIDGET_BUNDLE_ID</string>
+  </dict>
+</dict></plist>
+PLIST
+  PATH="/usr/bin:$PATH" xcodebuild -exportArchive -archivePath "$archive" -exportPath build/export \
+    -exportOptionsPlist "$opts"
+  asc builds upload --app "$ASC_APP_APPLE_ID" --ipa "build/export/$IPA_NAME" --output table
+}
+
 archive_and_upload() {
+  if ci_keychain_ready; then ci_archive_and_upload; return; fi
   set_xcode_auth
   local archive="build/$ARCHIVE_NAME"
+  local sign_flags=()
+  ci_keychain_ready && sign_flags=(OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN")
   rm -rf "$archive" build/export
   xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" -allowProvisioningUpdates \
-    ${xcode_auth[@]+"${xcode_auth[@]}"} archive
+    ${xcode_auth[@]+"${xcode_auth[@]}"} ${sign_flags[@]+"${sign_flags[@]}"} archive
   # Export runs /usr/bin/rsync, which spawns its server side from PATH; Homebrew's rsync 3.x
   # rejects Apple's --extended-attributes and the export fails with "Copy failed".
   PATH="/usr/bin:$PATH" xcodebuild -exportArchive -archivePath "$archive" -exportPath build/export \

@@ -20,6 +20,11 @@
 #                                     RELEASE_TYPE=MANUAL holds it after approval;
 #                                     CONFIRM=1 skips the typed confirmation.
 #   ./scripts/ship.sh status          App Store versions, recent builds, review state.
+#   ./scripts/ship.sh auto            Hands-off release (launchd runs it every 15 min): when
+#                                     main has new app code, test, ship a TestFlight build and
+#                                     submit it for App Review, starting the next patch version
+#                                     when the current one is live. Owner-approved 2026-12-14.
+#                                     touch ~/.config/calarm-ios-ci/hold to pause it.
 #   ./scripts/ship.sh site            Check the website and App Store text against the app
 #                                     (scripts/check-site.sh). `release` refuses if it fails.
 set -euo pipefail
@@ -59,6 +64,11 @@ update_checkout() {
 # codesign over SSH needs the keychain unlocked inside that SSH session, so over SSH always
 # unlock. Elsewhere (at the Mac, or an hc terminal with SSH_CONNECTION cleared) only if locked.
 unlock_keychain() {
+  if ci_keychain_ready; then
+    step "Unlock the CI signing keychain"
+    unlock_ci_keychain
+    return
+  fi
   local keychain=~/Library/Keychains/login.keychain-db
   if [[ -n "${SSH_CONNECTION:-}" ]] || ! security show-keychain-info "$keychain" >/dev/null 2>&1; then
     step "Unlock the login keychain (type this Mac's login password)"
@@ -80,6 +90,94 @@ finish() {
   record_build "$build"
   publish_build_record "$build"
   step "Done: build $build is IN_BETA_TESTING and recorded on main ($(git log -1 --format=%h))"
+}
+
+# ---- Hands-off release -------------------------------------------------------------------
+# Commits the pipeline itself pushes; they never trigger a ship.
+PIPELINE_COMMITS=(--grep='^Ship build ' --grep='^Record App Store submission' --grep='^Start version '
+  --grep='^Update release notes')
+AUTO_STATE="$CI_DIR/autoship-last-commit"
+
+auto_report_failure() {
+  local log="$1" title="Auto-ship failed"
+  osascript -e "display notification \"See GitHub issue\" with title \"CALarm $title\"" 2>/dev/null || true
+  local body
+  body="$(printf 'The hands-off release on the Mac mini stopped at %s.\n\nLast lines of %s:\n\n```\n%s\n```\n' \
+    "$(date '+%Y-%m-%d %H:%M %Z')" "$log" "$(tail -n 40 "$log" | sed -E 's/[A-Za-z0-9+\/]{40,}/[redacted]/g')")"
+  local open
+  open="$(gh issue list --state open --search "$title in:title" --json number -q '.[0].number' 2>/dev/null || true)"
+  if [[ -n "$open" ]]; then gh issue comment "$open" --body "$body" >/dev/null
+  else gh issue create --title "$title" --body "$body" --assignee @me >/dev/null; fi
+}
+
+run_auto() {
+  local lock="$ROOT/build/autoship.lock"
+  mkdir -p "$ROOT/build/logs"
+  if ! mkdir "$lock" 2>/dev/null; then
+    # A run that died hard leaves the lock; anything older than 3 hours is stale.
+    if [[ -n "$(find "$lock" -maxdepth 0 -mmin +180)" ]]; then rm -rf "$lock"; mkdir "$lock"
+    else exit 0; fi
+  fi
+  trap 'rm -rf "$lock"' EXIT
+  [[ -f "$CI_DIR/hold" ]] && { echo "auto: held ($CI_DIR/hold)"; exit 0; }
+  git fetch -q origin main
+  local target last
+  target="$(git log -1 --format=%H --invert-grep "${PIPELINE_COMMITS[@]}" origin/main)"
+  last="$(cat "$AUTO_STATE" 2>/dev/null || true)"
+  [[ "$target" == "$last" ]] && exit 0
+  # Only app code ships. Docs, the website, Android and CI changes do not need an iOS build.
+  if [[ -n "$last" ]] && ! git log --format= --name-only --invert-grep "${PIPELINE_COMMITS[@]}" \
+      "$last..$target" | grep -v '^$' | grep -qvE '^(docs/|android/|\.github/|[^/]+\.md$)'; then
+    echo "$target" > "$AUTO_STATE"; exit 0
+  fi
+
+  local log
+  log="$ROOT/build/logs/auto-$(date +%Y%m%d-%H%M%S).log"
+  if ! auto_ship "$target" >"$log" 2>&1; then
+    auto_report_failure "$log"
+    exit 1
+  fi
+}
+
+auto_ship() {
+  local target="$1" version state next
+  step "Auto-ship $(git log -1 --format='%h %s' "$target")"
+  update_checkout
+  load_asc_env
+  version="$(marketing_version)"
+  state="$(asc_version_state "$version")"
+  echo "    App Store version $version is ${state:-not created}"
+  case "$state" in
+    WAITING_FOR_REVIEW|IN_REVIEW|PENDING_CONTRACT)
+      # The binary in review cannot be swapped without pulling the submission. Ship once
+      # Apple has decided; this commit stays pending until then.
+      echo "    $version is in review; retrying on a later run"
+      return 0 ;;
+    READY_FOR_SALE|PENDING_DEVELOPER_RELEASE|PENDING_APPLE_RELEASE|PROCESSING_FOR_APP_STORE|READY_FOR_DISTRIBUTION|ACCEPTED|REPLACED_WITH_NEW_VERSION)
+      next="$(echo "$version" | awk -F. '{ printf "%d.%d.%d", $1, $2, ($3 == "" ? 0 : $3) + 1 }')"
+      step "$version is $state; start $next"
+      "$SCRIPT_DIR/ship.sh" version "$next"
+      version="$next" ;;
+    "")
+      step "Create $version in App Store Connect"
+      asc versions create --app "$ASC_APP_APPLE_ID" --version "$version" --platform IOS \
+        --release-type AFTER_APPROVAL --if-exists skip --output table ;;
+  esac
+  step "Logic tests (macOS, no Simulator)"
+  ./scripts/test-logic.sh
+  SKIP_SIM_TESTS=1 "$SCRIPT_DIR/ship.sh" beta
+  if [[ -x scripts/whats-new.sh ]]; then
+    step "Release notes from whats-new.json"
+    ./scripts/whats-new.sh
+    if [[ -n "$(git status --porcelain fastlane/metadata android/play)" ]]; then
+      git add fastlane/metadata android/play
+      git commit -qm "Update release notes for $version"
+      git pull -q --rebase origin main && git push -q origin main
+    fi
+  fi
+  CONFIRM=1 "$SCRIPT_DIR/ship.sh" release
+  echo "$target" > "$AUTO_STATE"
+  step "Auto-ship done: $version submitted for App Review"
 }
 
 case "${1:-}" in
@@ -111,6 +209,9 @@ case "${1:-}" in
     build="${2:?usage: ship.sh finish <build number>}"
     start_log "Finishing build $build"
     finish "$build"
+    ;;
+  auto)
+    run_auto
     ;;
   doctor) run_doctor ;;
   site) ./scripts/check-site.sh "${@:2}" ;;
@@ -195,7 +296,7 @@ case "${1:-}" in
     asc builds list --app "$ASC_APP_APPLE_ID" --sort -uploadedDate --limit 5 --output table
     ;;
   *)
-    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
