@@ -317,7 +317,13 @@ assign_testers() {
     return 1
   fi
   echo "    $build is $id; adding it to the Internal Testing group"
-  asc builds add-groups --build-id "$id" --group "$ASC_INTERNAL_TESTING_GROUP_ID" --output table
+  # Right after processing the build can be VALID in the list yet unknown to add-groups
+  # ("no resource of type 'builds'"), so retry for a few minutes.
+  for _ in $(seq 1 10); do
+    asc builds add-groups --build-id "$id" --group "$ASC_INTERNAL_TESTING_GROUP_ID" --output table && return 0
+    sleep 30
+  done
+  return 1
 }
 
 # The pipeline has printed success for a build that reached nobody, so a ship is not done
