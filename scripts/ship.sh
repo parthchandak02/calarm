@@ -136,7 +136,7 @@ run_auto() {
   fi
   # Only app code ships to the App Store. Docs, the website, Android and CI changes do not.
   if [[ -n "$last" ]] && ! git log --format= --name-only --invert-grep "${PIPELINE_COMMITS[@]}" \
-      "$last..$target" | grep -v '^$' | grep -qvE '^(docs/|android/|\.github/|[^/]+\.md$)'; then
+      "$last..$target" | grep -v '^$' | grep -qvE '^(docs/|android/|scripts/|fastlane/|\.github/|\.claude/|[^/]+\.md$)'; then
     echo "$target" > "$AUTO_STATE"; exit 0
   fi
 
