@@ -25,6 +25,8 @@
 #                                     submit it for App Review, starting the next patch version
 #                                     when the current one is live. Owner-approved 2026-12-14.
 #                                     touch ~/.config/calarm-ios-ci/hold to pause it.
+#   ./scripts/ship.sh play            Build, test and upload Android to Play production when
+#                                     android/'s versionCode is newer than Play's (auto does this).
 #   ./scripts/ship.sh site            Check the website and App Store text against the app
 #                                     (scripts/check-site.sh). `release` refuses if it fails.
 set -euo pipefail
@@ -110,30 +112,38 @@ auto_report_failure() {
   else gh issue create --title "$title" --body "$body" --assignee @me >/dev/null; fi
 }
 
+AUTO_LOCK="$ROOT/build/autoship.lock"
 run_auto() {
-  local lock="$ROOT/build/autoship.lock"
+  local lock="$AUTO_LOCK"
   mkdir -p "$ROOT/build/logs"
   if ! mkdir "$lock" 2>/dev/null; then
     # A run that died hard leaves the lock; anything older than 3 hours is stale.
     if [[ -n "$(find "$lock" -maxdepth 0 -mmin +180)" ]]; then rm -rf "$lock"; mkdir "$lock"
     else exit 0; fi
   fi
-  trap 'rm -rf "$lock"' EXIT
+  trap 'rm -rf "$AUTO_LOCK"' EXIT
   [[ -f "$CI_DIR/hold" ]] && { echo "auto: held ($CI_DIR/hold)"; exit 0; }
   git fetch -q origin main
   local target last
   target="$(git log -1 --format=%H --invert-grep "${PIPELINE_COMMITS[@]}" origin/main)"
   last="$(cat "$AUTO_STATE" 2>/dev/null || true)"
   [[ "$target" == "$last" ]] && exit 0
-  # Only app code ships. Docs, the website, Android and CI changes do not need an iOS build.
+  local log
+  # Android ships whenever android/'s versionCode is newer than Play's.
+  if [[ -f "$PLAY_KEY" ]]; then
+    log="$ROOT/build/logs/play-$(date +%Y%m%d-%H%M%S).log"
+    if ! "$SCRIPT_DIR/ship.sh" _play "$target" >"$log" 2>&1; then auto_report_failure "$log"; exit 1; fi
+  fi
+  # Only app code ships to the App Store. Docs, the website, Android and CI changes do not.
   if [[ -n "$last" ]] && ! git log --format= --name-only --invert-grep "${PIPELINE_COMMITS[@]}" \
       "$last..$target" | grep -v '^$' | grep -qvE '^(docs/|android/|\.github/|[^/]+\.md$)'; then
     echo "$target" > "$AUTO_STATE"; exit 0
   fi
 
-  local log
   log="$ROOT/build/logs/auto-$(date +%Y%m%d-%H%M%S).log"
-  if ! auto_ship "$target" >"$log" 2>&1; then
+  # A separate process, so `set -e` stops it at the first failure (inside `if`, bash ignores
+  # -e: the first run carried on past a failed archive and tried to submit the old build).
+  if ! "$SCRIPT_DIR/ship.sh" _auto_ship "$target" >"$log" 2>&1; then
     auto_report_failure "$log"
     exit 1
   fi
@@ -212,6 +222,19 @@ case "${1:-}" in
     ;;
   auto)
     run_auto
+    ;;
+  _play)
+    update_checkout
+    step "Google Play"
+    play_release
+    ;;
+  play)
+    update_checkout
+    start_log "Google Play $(git log -1 --format='%h %s')"
+    play_release
+    ;;
+  _auto_ship)
+    auto_ship "${2:?target commit}"
     ;;
   doctor) run_doctor ;;
   site) ./scripts/check-site.sh "${@:2}" ;;
@@ -296,7 +319,7 @@ case "${1:-}" in
     asc builds list --app "$ASC_APP_APPLE_ID" --sort -uploadedDate --limit 5 --output table
     ;;
   *)
-    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

@@ -91,6 +91,11 @@ dedicated keychain and API-created certificates (`scripts/setup-ci-signing.sh`, 
 `~/.config/calarm-ios-ci/`, never in this repo), so nothing prompts for a password. A failed
 run opens or comments on the GitHub issue "Auto-ship failed"; its log is in the release
 clone's `build/logs/auto-*.log`. Pause with `touch ~/.config/calarm-ios-ci/hold`.
+Android rides the same job: whenever `android/`'s `versionCode` is newer than anything on
+Google Play, it runs the unit tests, builds the signed bundle and uploads it to production
+with the "What's new" text (`ship.sh play`; key `~/.config/calarm-android/play-service-account.json`,
+a service account with release rights on CALarm only). Managed publishing is off, so Google's
+approval publishes it. Bump `versionCode` and `versionName` together with the iOS version.
 
 **Shipping is one script, `scripts/ship.sh`; its steps are functions in
 `scripts/lib/pipeline.sh`.** `SKIP_SIM_TESTS=1 ./scripts/ship.sh beta` skips the Simulator

@@ -244,7 +244,7 @@ ci_archive_and_upload() {
   ci_signing_prepare
   xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" \
-    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="iPhone Distribution" \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="iPhone Distribution" DEVELOPMENT_TEAM="$TEAM_ID" \
     OTHER_CODE_SIGN_FLAGS="--keychain $CI_KEYCHAIN" \
     'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(TARGET_NAME))' \
     CI_PROFILE_Calarm="$CI_PROFILE_PREFIX $BUNDLE_ID" \
@@ -500,4 +500,38 @@ run_doctor() {
     echo -e "${red}Doctor: $fails blocker(s), $warns warning(s)${nc}"
     return 1
   fi
+}
+
+# ---- Google Play ---------------------------------------------------------------------------
+# Key: a Play service account with release rights on CALarm only, outside the repo.
+PLAY_KEY="${PLAY_KEY:-$HOME/.config/calarm-android/play-service-account.json}"
+PLAY_PACKAGE=com.calarmapp.calarm
+
+android_version_code() {
+  grep -m1 -E '^\s*versionCode = ' android/app/build.gradle.kts | grep -oE '[0-9]+'
+}
+
+# Builds, tests and uploads the release bundle to production when android/'s versionCode is
+# newer than anything on Play. Google reviews it; with managed publishing off it goes live
+# on approval. Uses the upload key in ~/.config/calarm-android (android/keystore.properties).
+play_release() {
+  local code live
+  [[ -f "$PLAY_KEY" ]] || { echo "ERROR: no Play key at $PLAY_KEY"; return 1; }
+  code="$(android_version_code)"
+  live="$(python3 "$ROOT/scripts/lib/play_upload.py" --max-code "$PLAY_KEY" "$PLAY_PACKAGE")"
+  if (( code <= live )); then
+    echo "    Android versionCode $code is already on Play (highest $live); nothing to upload"
+    return 0
+  fi
+  [[ -e android/keystore.properties ]] || ln -s "$HOME/.config/calarm-android/keystore.properties" android/keystore.properties
+  (
+    cd android
+    export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
+    export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/Volumes/ExternalSSD/gradle-home}"
+    trap './gradlew --stop -q >/dev/null 2>&1 || true' EXIT
+    ./gradlew -q testDebugUnitTest bundleRelease
+  )
+  python3 "$ROOT/scripts/lib/play_upload.py" "$PLAY_KEY" "$PLAY_PACKAGE" \
+    android/app/build/outputs/bundle/release/app-release.aab production \
+    android/play/release-notes/en-US.txt
 }
