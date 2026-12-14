@@ -19,6 +19,21 @@ this file exists so an agent can see the shape of the project's history without 
 
 ### Added
 
+- **What's new after an update, and a changelog in Settings (iOS and Android).** After an
+  update, a small dismissible card under the schedule header says "Thanks for updating to
+  1.0.2", lists the first two headlines and links to the rest; closing it or opening the
+  notes stores the version under `calarm.whatsNew.lastSeenVersion` (same key on both), so it
+  shows once per version. A fresh install sees nothing; someone updating from a version
+  without this feature (permissions asked or settings saved, the tips' returning-user test)
+  sees the current version's notes, and skipped versions are shown together. Settings →
+  *What's new* lists every version. The one source is `Calarm/WhatsNew/whats-new.json`
+  (newest first, optional `platforms` per version or note): iOS bundles it through the
+  synchronized `Calarm/` group, Android packages it as an asset (`sourceSets.main.assets`),
+  and `scripts/whats-new.sh` writes `fastlane/metadata/en-US/release_notes.txt` and
+  `android/play/release-notes/en-US.txt` (≤ 500 chars, headlines) from it; `ship.sh auto`
+  runs that before submitting. Rules in `WhatsNew` (Swift) and `core/WhatsNew.kt` with tests
+  on both, including one that parses the shipped file. Android goes to versionName 1.0.2
+  (versionCode 2) so both apps key the notes on the same version.
 - **Choose the alarm sound (iOS and Android).** Settings → Alarms → *Sound* now offers System
   default plus five sounds made for CALarm (Beacon, Klaxon, Chime, Pulse, Rise), with a
   Preview button that plays the choice quietly for at most 3 s. Android also offers PHONE,

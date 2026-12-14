@@ -1,0 +1,6 @@
+<!-- Two four-point stars, like the iOS "sparkles" symbol: What's new. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10,2L11.9,8.1L18,10L11.9,11.9L10,18L8.1,11.9L2,10L8.1,8.1Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18.5,14L19.4,16.6L22,17.5L19.4,18.4L18.5,21L17.6,18.4L15,17.5L17.6,16.6Z" />
+</vector>

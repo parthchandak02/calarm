@@ -77,6 +77,8 @@ import androidx.core.content.IntentCompat
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.BoardLine
+import com.calarmapp.calarm.core.WhatsNew
+import com.calarmapp.calarm.core.WhatsNewRelease
 import com.calarmapp.calarm.ui.components.BoardSectionLabel
 import com.calarmapp.calarm.ui.components.BoardValue
 import com.calarmapp.calarm.ui.components.Chevron
@@ -91,7 +93,7 @@ import com.calarmapp.calarm.ui.theme.CalarmType
 import com.calarmapp.calarm.ui.theme.LocalCalarm
 import java.time.Instant
 
-private enum class Page(val title: String) { ROOT("Settings"), ALARMS("Alarms"), CALENDARS("Calendars"), LOOK("Look"), STATUS("Status") }
+private enum class Page(val title: String) { ROOT("Settings"), ALARMS("Alarms"), CALENDARS("Calendars"), LOOK("Look"), STATUS("Status"), WHATS_NEW("What’s new") }
 
 /** iOS `SettingsSheet`: an accent-washed board with pushed pages, all inside one sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,9 +107,10 @@ fun SettingsSheet(
     onClose: () -> Unit,
     health: List<RingHealth.Warning> = emptyList(),
     onFixHealth: (RingHealth.Fix) -> Unit = {},
+    startOnWhatsNew: Boolean = false,
 ) {
     val c = LocalCalarm.current
-    var page by remember { mutableStateOf(Page.ROOT) }
+    var page by remember { mutableStateOf(if (startOnWhatsNew) Page.WHATS_NEW else Page.ROOT) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -175,6 +178,7 @@ fun SettingsSheet(
                         Page.CALENDARS -> CalendarsPage(state, viewModel)
                         Page.LOOK -> LookPage(state, viewModel)
                         Page.STATUS -> StatusPage(state, setup, health, viewModel, onFix, onFixHealth)
+                        Page.WHATS_NEW -> WhatsNewPage(viewModel.whatsNewReleases)
                     }
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
@@ -214,6 +218,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: Lis
             )
         }
     }
+    BoardLine("What’s new", onClick = { open(Page.WHATS_NEW) }) { BoardValue(BuildConfig.VERSION_NAME.substringBefore('-'), chevron = true) }
     val next = DepartureBoard.nextRing(state.upcomingRings(now), now)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BoardSectionLabel("Next ring")
@@ -642,3 +647,26 @@ private fun LogLine(time: String, kind: String, kindColor: Color, text: String, 
     }
 }
 
+
+/** Settings → What's new: every version's notes, newest first (iOS `WhatsNewList`). */
+@Composable
+private fun WhatsNewPage(releases: List<WhatsNewRelease>) {
+    val c = LocalCalarm.current
+    if (releases.isEmpty()) {
+        Text("Nothing here yet.", style = CalarmType.boardDetail, color = c.textSecondary, modifier = Modifier.padding(top = 18.dp))
+    }
+    releases.forEach { release ->
+        BoardSectionLabel("${release.version} · ${WhatsNew.displayDate(release.date)}")
+        Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            release.notes.forEach { note ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                    Box(Modifier.padding(top = 7.dp).size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.accent))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(note.title, style = CalarmType.boardTitle, color = c.textPrimary)
+                        Text(note.detail, style = CalarmType.boardDetail, color = c.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+}

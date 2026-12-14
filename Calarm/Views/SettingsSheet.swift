@@ -11,6 +11,7 @@ enum SettingsPage: Hashable {
     case calendars
     case look
     case status
+    case whatsNew
 }
 
 /// Settings as a departure board: the root shows each area's current state on one line
@@ -71,6 +72,11 @@ struct SettingsSheet: View {
                         }
                     }
 
+                    link(.whatsNew, title: "What’s new") {
+                        BoardValue(text: AppBuildInfo.marketingVersion, showsChevron: true)
+                    }
+                    .accessibilityIdentifier("settings.whatsNewLink")
+
                     NextRingBlock()
                     TestAlarmButton()
                         .padding(.top, 16)
@@ -106,6 +112,7 @@ struct SettingsSheet: View {
                     case .calendars: SettingsCalendarsPage()
                     case .look: SettingsLookPage()
                     case .status: SettingsStatusPage()
+                    case .whatsNew: WhatsNewPage()
                     }
                 }
                 .background(SettingsBackdrop())

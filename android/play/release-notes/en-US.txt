@@ -1,0 +1,9 @@
+• Pick your alarm sound
+• Rings again if you miss it
+• Arm a whole repeating meeting
+• Next alarm widget
+• Pause until a date
+• Heads-up when a meeting moves
+• Smart arming (experimental)
+• Safer rings on Android
+• What's new, in the app

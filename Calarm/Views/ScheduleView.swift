@@ -13,6 +13,11 @@ private struct EventRoute: Hashable {
     let id: String
 }
 
+private struct WhatsNewSheetItem: Identifiable {
+    let releases: [WhatsNewRelease]
+    var id: String { releases.map(\.version).joined(separator: ",") }
+}
+
 struct ScheduleView: View {
     @EnvironmentObject private var store: ScheduleStore
     @EnvironmentObject private var themeStore: ThemeStore
@@ -23,6 +28,16 @@ struct ScheduleView: View {
     @State private var navigationPath = NavigationPath()
     @AppStorage(CalarmTips.generationKey) private var tipGeneration = 0
     @State private var scheduleTips = CalarmTips.scheduleGroup(generation: CalarmTips.generation)
+    @AppStorage(WhatsNew.lastSeenVersionKey) private var whatsNewLastSeen = ""
+    @State private var whatsNewSheetReleases: [WhatsNewRelease]?
+
+    private var whatsNewReleases: [WhatsNewRelease] {
+        WhatsNew.releasesToAnnounce(
+            WhatsNewLaunch.releases,
+            lastSeen: whatsNewLastSeen,
+            current: WhatsNewLaunch.currentVersion
+        )
+    }
 
     private var canManageAlarms: Bool {
         store.hasEventSource && !store.schedulableEvents.isEmpty
@@ -61,6 +76,20 @@ struct ScheduleView: View {
 
                 statusBanners
 
+                if !whatsNewReleases.isEmpty {
+                    WhatsNewBanner(
+                        releases: whatsNewReleases,
+                        onOpen: {
+                            whatsNewSheetReleases = whatsNewReleases
+                            WhatsNewLaunch.markSeen()
+                        },
+                        onDismiss: {
+                            withAnimation { WhatsNewLaunch.markSeen() }
+                        }
+                    )
+                    .transition(.opacity)
+                }
+
                 if !showsCalendarAccessPrompt {
                     NextAlarmBoard(rings: store.upcomingRings, pausedUntil: store.pausedUntil) { eventID in
                         navigationPath.append(EventRoute(id: eventID))
@@ -87,6 +116,13 @@ struct ScheduleView: View {
                 SettingsSheet()
                 .environmentObject(store)
                 .environmentObject(themeStore)
+            }
+            .sheet(item: Binding(
+                get: { whatsNewSheetReleases.map(WhatsNewSheetItem.init) },
+                set: { whatsNewSheetReleases = $0?.releases }
+            )) { item in
+                WhatsNewSheet(releases: item.releases)
+                    .environment(\.calarmTheme, theme)
             }
             .navigationDestination(for: EventRoute.self) { route in
                 EventDetailView(eventID: route.id)

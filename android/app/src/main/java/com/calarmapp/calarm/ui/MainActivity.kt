@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
                 }
                 var openEventId by rememberSaveable { mutableStateOf<String?>(null) }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                var settingsOnWhatsNew by rememberSaveable { mutableStateOf(false) }
+                val whatsNew by viewModel.whatsNew.collectAsStateWithLifecycle()
                 var permissionTick by remember { mutableIntStateOf(0) }
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     permissionTick++
@@ -124,13 +126,20 @@ class MainActivity : ComponentActivity() {
                     label = "nav",
                 ) { shown ->
                     if (shown == null) {
-                        ScheduleScreen(state, setup, now, viewModel, onOpenEvent = { openEventId = it }, onOpenSettings = { showSettings = true }, onFix = fix, health = health, onFixHealth = { fixHealth(it) })
+                        ScheduleScreen(state, setup, now, viewModel, onOpenEvent = { openEventId = it }, onOpenSettings = { settingsOnWhatsNew = false; showSettings = true }, onFix = fix, health = health, onFixHealth = { fixHealth(it) },
+                            whatsNew = whatsNew,
+                            onOpenWhatsNew = {
+                                viewModel.markWhatsNewSeen()
+                                settingsOnWhatsNew = true
+                                showSettings = true
+                            },
+                        )
                     } else {
                         EventScreen(shown, now, viewModel, onBack = { openEventId = null })
                     }
                 }
                 if (showSettings) {
-                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) })
+                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) }, startOnWhatsNew = settingsOnWhatsNew)
                 }
             }
         }

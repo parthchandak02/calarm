@@ -13,6 +13,9 @@ import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DefaultAlarmChange
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.Tip
+import com.calarmapp.calarm.core.WhatsNew
+import com.calarmapp.calarm.core.WhatsNewRelease
+import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SmartArming
 import com.calarmapp.calarm.core.SmartArmingCandidate
@@ -95,6 +98,17 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<ScheduleUiState> = _state.asStateFlow()
 
+    /** Every version's notes for Settings → What's new, newest first. */
+    val whatsNewReleases: List<WhatsNewRelease> by lazy {
+        runCatching { app.assets.open(WhatsNew.ASSET).bufferedReader().use { it.readText() } }
+            .map { WhatsNew.parse(it) }
+            .getOrDefault(emptyList())
+    }
+
+    private val _whatsNew = MutableStateFlow<List<WhatsNewRelease>>(emptyList())
+    /** The versions to thank the user for on the schedule; empty once seen. */
+    val whatsNew: StateFlow<List<WhatsNewRelease>> = _whatsNew.asStateFlow()
+
     init {
         if (!prefs.tipsSeeded) {
             // Runs before any permission prompt, so a granted calendar still means "used CALarm before".
@@ -104,6 +118,17 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             prefs.tipsSeeded = true
         }
         _state.value = _state.value.copy(tipsDone = prefs.tipsDone)
+        // Like the tips, before any permission prompt: a fresh install is told nothing.
+        if (repository.store.getString(WhatsNew.LAST_SEEN_KEY) == null) {
+            val returning = Tip.isReturningUser(repository.calendars.hasPermission(), prefs.hasSavedPreferences)
+            repository.store.putString(WhatsNew.LAST_SEEN_KEY, WhatsNew.initialLastSeen(returning, BuildConfig.VERSION_NAME, whatsNewReleases))
+        }
+        _whatsNew.value = WhatsNew.releasesToAnnounce(whatsNewReleases, repository.store.getString(WhatsNew.LAST_SEEN_KEY), BuildConfig.VERSION_NAME)
+    }
+
+    fun markWhatsNewSeen() {
+        repository.store.putString(WhatsNew.LAST_SEEN_KEY, BuildConfig.VERSION_NAME)
+        _whatsNew.value = emptyList()
     }
 
     fun refresh() = reload(reportAlarmChanges = true)

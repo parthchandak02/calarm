@@ -16,8 +16,8 @@ android {
         applicationId = "com.calarmapp.calarm"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.2"
     }
 
     // Release signing reads android/keystore.properties (gitignored); without it, release is unsigned.
@@ -50,6 +50,9 @@ android {
             matchingFallbacks += "release"
         }
     }
+
+    // What's new: the one changelog both apps read (Calarm/WhatsNew/whats-new.json at the repo root).
+    sourceSets["main"].assets.srcDir("../../Calarm/WhatsNew")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

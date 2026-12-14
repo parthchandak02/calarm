@@ -31,6 +31,11 @@ Before finishing a piece of work:
 
 - **CHANGELOG.md** — add an entry for anything a user or agent would notice. Name the
   commit. Skip typo fixes.
+- **`Calarm/WhatsNew/whats-new.json`** — for anything a *user* would notice, add a short
+  note (a few-word title, one-sentence detail, `platforms` if it is on one app only) under
+  the version being built. Both apps show it after the update and in Settings → What's new,
+  and `scripts/whats-new.sh` turns it into the App Store and Play release notes. Plain
+  words, no file names: this is the user's changelog, CHANGELOG.md is the agents'.
 - **STATUS.md** — update if the state of play moved, and **always bump `Last updated`**.
 - **RESEARCH.md** — add what you verified against a primary source, with URL and evidence
   label. If you disproved something there, correct it *and* record the correction.
