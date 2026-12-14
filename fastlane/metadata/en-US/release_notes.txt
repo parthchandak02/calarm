@@ -1,3 +1,15 @@
-New: Outlook calendars. Connect Outlook.com, Hotmail or Microsoft 365 in Settings → Calendars, and CALarm rings for those meetings too, alongside Apple Calendar and Google. A meeting that appears in more than one calendar still rings once.
+Pick your alarm sound. Five new sounds made for CALarm, with a preview, in Settings → Alarms → Sound.
 
-Declined meetings no longer ring by default. They stay on your schedule marked "declined". Tap one to arm it, or turn them all back on in Settings → Alarms → Declined meetings.
+Rings again if you miss it. An alarm nobody stops rings once more a few minutes later. Choose the gap, or turn it off, in Settings → Alarms.
+
+Arm a whole repeating meeting. Open a repeating event and choose Every one. Skip a single occurrence any time.
+
+Next alarm widget. Your next ring and a live countdown on the Home Screen and Lock Screen.
+
+Pause until a date. Going on holiday? Settings → Alarms → Resume on silences everything until the day you pick.
+
+Heads-up when a meeting moves. A quiet note when a calendar change moves or removes an alarm you armed.
+
+Smart arming (experimental). Off by default. On-device AI can arm meetings that look important. It never turns an alarm off.
+
+What's new, in the app. This note after each update, and every version in Settings → What's new.

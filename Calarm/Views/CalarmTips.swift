@@ -53,15 +53,22 @@ nonisolated enum CalarmTips {
         guard !defaults.bool(forKey: seededKey) else { return }
         defaults.set(true, forKey: seededKey)
 
-        let signals = TutorialEligibility.Signals(
+        if isReturningUser() {
+            isActive = false
+        }
+    }
+
+    /// Whether this install was used before, judged from permissions and saved settings.
+    /// Only meaningful before CALarm's own first-run prompts; `WhatsNewLaunch` reads it at
+    /// the same moment.
+    @MainActor
+    static func isReturningUser() -> Bool {
+        TutorialEligibility.isReturningUser(TutorialEligibility.Signals(
             alarmPermissionAsked: AlarmManager.shared.authorizationState != .notDetermined,
             calendarPermissionAsked: EKEventStore.authorizationStatus(for: .event) != .notDetermined,
             googleConnected: GoogleCalendarPreferences().isConnected,
             hasSavedPreferences: savedPreferenceKeys.contains(where: CalarmPersistence.objectExists)
-        )
-        if TutorialEligibility.isReturningUser(signals) {
-            isActive = false
-        }
+        ))
     }
 
     @MainActor

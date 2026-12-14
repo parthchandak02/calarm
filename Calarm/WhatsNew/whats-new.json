@@ -1,0 +1,46 @@
+{
+  "_comment": "What users see after an update and in Settings → What's new, on iPhone and Android. The one source: iOS bundles this file, Android reads it as an asset, and scripts/whats-new.py writes the App Store and Play release notes from it. Newest version first. A note without \"platforms\" is on both; otherwise list \"ios\" and/or \"android\". Keep titles to a few words and details to one short sentence.",
+  "versions": [
+    {
+      "version": "1.0.2",
+      "date": "2026-12-14",
+      "notes": [
+        { "title": "Pick your alarm sound", "detail": "Five new sounds made for CALarm, with a preview, in Settings → Alarms → Sound." },
+        { "title": "Rings again if you miss it", "detail": "An alarm nobody stops rings once more a few minutes later. Choose the gap, or turn it off, in Settings → Alarms." },
+        { "title": "Arm a whole repeating meeting", "detail": "Open a repeating event and choose Every one. Skip a single occurrence any time." },
+        { "title": "Next alarm widget", "detail": "Your next ring and a live countdown on the Home Screen and Lock Screen.", "platforms": ["ios"] },
+        { "title": "Next alarm widget", "detail": "Your next ring and a live countdown on your home screen.", "platforms": ["android"] },
+        { "title": "Pause until a date", "detail": "Going on holiday? Settings → Alarms → Resume on silences everything until the day you pick." },
+        { "title": "Heads-up when a meeting moves", "detail": "A quiet note when a calendar change moves or removes an alarm you armed." },
+        { "title": "Smart arming (experimental)", "detail": "Off by default. On-device AI can arm meetings that look important. It never turns an alarm off." },
+        { "title": "Safer rings on Android", "detail": "Alarms re-arm after a restart before you unlock, a ring can't fail silently, and Status warns what could keep you from hearing one.", "platforms": ["android"] },
+        { "title": "What's new, in the app", "detail": "This note after each update, and every version in Settings → What's new." }
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-12-07",
+      "platforms": ["ios"],
+      "notes": [
+        { "title": "Outlook calendars", "detail": "Connect Outlook.com, Hotmail or Microsoft 365 in Settings → Calendars. A meeting in two calendars still rings once." },
+        { "title": "Declined meetings stay quiet", "detail": "They stay on your schedule marked declined. Tap one to arm it, or turn them back on in Settings → Alarms." }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-11",
+      "platforms": ["android"],
+      "notes": [
+        { "title": "CALarm on Android", "detail": "Real alarms for your calendar events, loud even with the phone on silent." }
+      ]
+    },
+    {
+      "version": "1.0",
+      "date": "2026-12-03",
+      "platforms": ["ios"],
+      "notes": [
+        { "title": "CALarm is here", "detail": "Real alarms for your calendar events, from Apple Calendar and Google, with a countdown in the Dynamic Island." }
+      ]
+    }
+  ]
+}

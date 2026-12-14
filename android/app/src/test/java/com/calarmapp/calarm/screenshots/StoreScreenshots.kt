@@ -104,6 +104,20 @@ class StoreScreenshots {
         }
     }
 
+    /** Not for the store: the "thanks for updating" banner and Settings → What's new, to check them by eye. */
+    @Test fun whatsNew() = shoot("whatsnew-banner") {
+        val s = state()
+        CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, whatsNew = viewModel.whatsNewReleases.take(1)) }
+    }
+
+    @Test fun whatsNewPage() = shoot("whatsnew-page") {
+        val s = state()
+        CalarmTheme(s.accent, s.appearance) {
+            ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {})
+            SettingsSheet(s, emptyList(), now, viewModel, {}, {}, startOnWhatsNew = true)
+        }
+    }
+
     @Test fun scheduleLight() = shoot("4-schedule-light") {
         val s = state(CalarmAccent.VIOLET, CalarmAppearance.LIGHT)
         CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}) }

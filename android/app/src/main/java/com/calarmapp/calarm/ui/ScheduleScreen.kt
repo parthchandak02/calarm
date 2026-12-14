@@ -52,6 +52,9 @@ import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.Tip
+import com.calarmapp.calarm.core.WhatsNew
+import com.calarmapp.calarm.core.WhatsNewRelease
+import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.DateTile
@@ -80,6 +83,8 @@ fun ScheduleScreen(
     onFix: (SetupStep) -> Unit,
     health: List<RingHealth.Warning> = emptyList(),
     onFixHealth: (RingHealth.Fix) -> Unit = {},
+    whatsNew: List<WhatsNewRelease> = emptyList(),
+    onOpenWhatsNew: () -> Unit = {},
 ) {
     val c = LocalCalarm.current
     val zone = ZoneId.systemDefault()
@@ -104,6 +109,9 @@ fun ScheduleScreen(
                 "Dismiss",
                 viewModel::dismissFailures,
             )
+        }
+        if (whatsNew.isNotEmpty()) {
+            WhatsNewBanner(whatsNew, onOpen = onOpenWhatsNew, onDismiss = viewModel::markWhatsNewSeen)
         }
         Tip.current(state.tipsDone, SetupStep.CALENDAR !in setup, state.events.any { it.isUpcoming(now) })?.let { tip ->
             TipCard(tip) { viewModel.markTipDone(tip) }
@@ -214,6 +222,29 @@ private fun Banner(title: String, detail: String, action: String, onClick: () ->
         Text(title, style = CalarmType.caption, color = c.textPrimary)
         Text(detail, style = CalarmType.caption, color = c.textSecondary)
         Text(action, style = CalarmType.caption, color = c.accent)
+    }
+}
+
+/** iOS `WhatsNewBanner`: thanks, the first headlines, and a link to the rest. Closing or opening it marks the version seen. */
+@Composable
+private fun WhatsNewBanner(releases: List<WhatsNewRelease>, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalCalarm.current
+    Row(
+        Modifier.fillMaxWidth().background(c.surfaceStroke.copy(alpha = c.surfaceStroke.alpha * 0.35f))
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_sparkles), null, Modifier.padding(top = 1.dp).size(16.dp), tint = c.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Thanks for updating to ${BuildConfig.VERSION_NAME.substringBefore('-')}", style = CalarmType.caption, color = c.textPrimary)
+            Text(WhatsNew.headlines(releases), style = CalarmType.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("See what’s new", style = CalarmType.caption, color = c.accent, modifier = Modifier.clickable(onClick = onOpen).padding(vertical = 2.dp))
+        }
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onDismiss).semantics { contentDescription = "Dismiss" },
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), null, Modifier.size(14.dp), tint = c.textSecondary) }
     }
 }
 

@@ -19,6 +19,7 @@ struct CalarmApp: App {
         }
         CalarmPersistence.migrateIfNeeded()
         CalarmTips.configure()
+        WhatsNewLaunch.seedIfNeeded()
     }
 
     var body: some Scene {
