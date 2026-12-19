@@ -38,6 +38,9 @@ this file exists so an agent can see the shape of the project's history without 
   (`RingCheck`). Only when every one is moved, cancelled or deleted does it stay quiet, post
   an "Alarm changes" notice and re-sync; a failed query, a locked phone, snoozes, re-rings and
   test rings all ring. iOS cannot do this: AlarmKit runs no app code before a ring.
+- **Play upload sign-in times out after 60 s** (`scripts/lib/play_upload.py`). The token
+  request had no timeout; one stalled connection on 2026-12-19 hung the auto-ship run and
+  held its lock, so nothing shipped for hours and no failure issue opened.
 - **Support page: why an alarm rang for a moved meeting**, and the Background App Refresh
   setting that keeps iOS current. Site marker bumped to iOS 1.0.3 / Android 1.0.3.
 

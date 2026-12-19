@@ -35,7 +35,8 @@ def token(sa: dict) -> str:
     jwt = f"{head}.{claims}.{b64(sig)}"
     body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
                                    "assertion": jwt}).encode()
-    with urllib.request.urlopen(sa["token_uri"], body) as r:
+    # Without a timeout one stalled connection held the auto-ship lock for hours.
+    with urllib.request.urlopen(sa["token_uri"], body, timeout=60) as r:
         return json.load(r)["access_token"]
 
 
