@@ -38,6 +38,9 @@
       <h2>An alarm did not ring</h2>
       <p>Check iOS <strong>Settings → CALarm</strong> and make sure Alarms are allowed. In CALarm, an event with an alarm shows a filled square and its lead time, such as <strong>−10m</strong>. If <strong>Settings → Alarms → Sound</strong> is set to Vibrate, the alarm vibrates instead of ringing.</p>
 
+      <h2>An alarm rang for a meeting that moved or was cancelled</h2>
+      <p>CALarm only learns about a calendar change when it gets to sync. On iPhone that happens when you open the app and whenever iOS lets it refresh in the background, so keep <strong>Settings → General → Background App Refresh</strong> on for CALarm, and don't swipe CALarm away in the app switcher: iOS gives a closed app no background time. Opening CALarm after a change re-arms everything at once. On Android, CALarm re-arms within about a minute of the calendar changing on the phone, and checks the calendar again right before each ring.</p>
+
       <h2>No countdown on the Lock Screen</h2>
       <p>Allow Live Activities in iOS <strong>Settings → CALarm</strong>. The countdown appears a set time before each alarm; change how long in CALarm under <strong>Settings → Alarms → Island</strong>.</p>
 

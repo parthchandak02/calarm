@@ -1080,16 +1080,18 @@ and **nobody has ever seen the diagnostic**. Pure helpers and DTOs need explicit
 - **`Key.alarmTitles` stores a signature, not a title** (`title|ring` / `title|vibrate`). The
   name is historical; renaming needs a migration and buys nothing.
 
-- **An occurrence-ID change leaves an orphan alarm behind.** AlarmKit's `Alarm` carries no
-  metadata, so an orphan cannot be tied back to its meeting; only its fire date is known.
-  Orphans at a fire time no managed alarm shares are still kept until they fire (fail open),
-  which means an event deleted in another session can still ring once. Orphans that coincide
-  with a managed alarm are cancelled as duplicates since 2026-09-24.
+- **An occurrence-ID change can still leave an orphan alarm behind**, but only when the
+  sync that removed it could not be trusted (that source failed, or came back empty) or the
+  stored baseline did not list it. Orphans at a fire time no managed alarm shares are kept
+  until they fire (fail open). Orphans that coincide with a managed alarm are cancelled as
+  duplicates since 2026-09-24. *Correction (2026-12-19):* this file said an orphan "cannot be
+  tied back to its meeting"; the alarm journal's `.scheduled` entries do map alarm ID to
+  occurrence ID, capped at 500 entries.
 
-- **An event moved while CALarm is not running loses its per-event setting.** Carrying a
-  setting across an ID change (`EventContinuity`) compares against the previous in-memory
-  event list, which is empty on the first reload after a cold launch. Fixing it needs titles
-  and start times persisted beside the overrides.
+- *Fixed 2026-12-19:* a meeting moved or cancelled while CALarm was not running rang at its
+  old time, and a moved one lost its per-event setting, because removals and
+  `EventContinuity` compared against the in-memory events, empty after a cold launch. The
+  stored change baseline (now with start and end) stands in (`RemovedAlarmPolicy`).
 
 - **`ScheduleStore` is a ~640-line god object** with 16 `@Published` properties that
   instantiates its own services, so it cannot be constructed in a test without EventKit and

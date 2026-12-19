@@ -261,8 +261,20 @@ final class ScheduleStore: ObservableObject {
                 calendarService.refreshCalendarList()
             }
 
-            let previousIDs = Set(events.map(\.id))
             let fetchDays = AlarmOffsetOption.recommendedCalendarFetchDays
+            // Memory is empty after a cold launch or a background refresh: the stored
+            // baseline says what was armed, or a meeting moved or cancelled on the web keeps
+            // ringing at its old time.
+            let storedPrevious: [EventContinuity.Occurrence]? = events.isEmpty
+                ? AlarmChangeNotifier.baseline.map {
+                    RemovedAlarmPolicy.occurrences(
+                        from: $0,
+                        horizonEnd: Calendar.current.date(byAdding: .day, value: fetchDays, to: Date()) ?? Date()
+                    )
+                }
+                : nil
+            let previousIDs = storedPrevious.map { Set($0.map(\.id)) } ?? Set(events.map(\.id))
+            var fetchedSources: Set<CalendarSource> = []
 
             var eventKitEvents: [ScheduleEvent] = []
             var googleEvents = ScheduleEventSourcePolicy.retainedGoogleEvents(
@@ -301,6 +313,7 @@ final class ScheduleStore: ObservableObject {
                     cachedEvents: cachedOutlook
                 )
                 guard !Task.isCancelled else { return }
+                if outlookCalendarService.lastSyncError == nil { fetchedSources.insert(.outlook) }
                 outlookEvents.append(contentsOf: fetched.map { outlookEvent in
                     ScheduleEvent(
                         id: outlookEvent.occurrenceID,
@@ -345,6 +358,7 @@ final class ScheduleStore: ObservableObject {
                     cachedEvents: cachedGoogle
                 )
                 guard !Task.isCancelled else { return }
+                if googleCalendarService.lastSyncError == nil { fetchedSources.insert(.google) }
                 googleEvents.append(contentsOf: fetched.map { googleEvent in
                     ScheduleEvent(
                         id: googleEvent.occurrenceID,
@@ -371,6 +385,7 @@ final class ScheduleStore: ObservableObject {
             if canLoadEventKit {
                 let ekEvents = await calendarService.fetchUpcomingEvents(days: fetchDays)
                 guard !Task.isCancelled else { return }
+                fetchedSources.insert(.eventKit)
                 preferences.migrateLegacyKeys(for: ekEvents)
                 // Only suppress mirrored EventKit events once Google has actually returned
                 // something. Suppressing on "connected" alone fails closed: a Google fetch
@@ -426,7 +441,11 @@ final class ScheduleStore: ObservableObject {
                 outlook: outlookEvents
             )
             guard !Task.isCancelled else { return }
-            let moves = carrySettingsAcrossIDChanges(from: events, to: &mergedEvents)
+            let moves = carrySettingsAcrossIDChanges(
+                armed: storedPrevious ?? events.filter(\.alarmEnabled).map(continuityOccurrence),
+                previousIDs: storedPrevious.map { Set($0.map(\.id)) } ?? Set(events.map(\.id)),
+                to: &mergedEvents
+            )
             // In-memory events already hold any arm or disarm made while this sync ran; the
             // stored baseline stands in at launch, before the first sync fills them.
             let previousRings: [AlarmChangeSummary.Ring]? = events.isEmpty ? AlarmChangeNotifier.baseline : AlarmChangeNotifier.rings(for: events)
@@ -454,7 +473,11 @@ final class ScheduleStore: ObservableObject {
             }
 
             let currentIDs = Set(mergedEvents.map(\.id))
-            let removedIDs = previousIDs.subtracting(currentIDs)
+            let removedIDs = RemovedAlarmPolicy.removedIDs(
+                previous: previousIDs,
+                current: currentIDs,
+                fetched: fetchedSources
+            )
             await alarmScheduler.cancelRemoved(eventIDs: removedIDs)
             guard !Task.isCancelled else { return }
             await rescheduleCoordinator.requestRescheduleImmediate { [weak self] in
@@ -967,12 +990,16 @@ final class ScheduleStore: ObservableObject {
     }
 
     @discardableResult
-    private func carrySettingsAcrossIDChanges(from previous: [ScheduleEvent], to current: inout [ScheduleEvent]) -> [String: String] {
+    /// `armed`: the armed occurrences before this sync, from memory or, after a cold launch,
+    /// from the stored baseline; `previousIDs`: every occurrence listed before it.
+    private func carrySettingsAcrossIDChanges(
+        armed: [EventContinuity.Occurrence],
+        previousIDs: Set<String>,
+        to current: inout [ScheduleEvent]
+    ) -> [String: String] {
         let currentIDs = Set(current.map(\.id))
-        let previousIDs = Set(previous.map(\.id))
-        let removed = previous
-            .filter { !currentIDs.contains($0.id) && $0.alarmEnabled && preferences.hasOverride(for: $0.id) }
-            .map(continuityOccurrence)
+        let removed = armed
+            .filter { !currentIDs.contains($0.id) && preferences.hasOverride(for: $0.id) }
         guard !removed.isEmpty else { return [:] }
         let unconfigured = current.filter { !preferences.hasOverride(for: $0.id) }
         let moves = EventContinuity.carriedSettings(

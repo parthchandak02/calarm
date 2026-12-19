@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.CalendarRows
 import com.calarmapp.calarm.core.MeetingFacts
 import com.calarmapp.calarm.core.OccurrenceId
+import com.calarmapp.calarm.core.RingCheck
 import com.calarmapp.calarm.core.SeriesArming
 import java.time.Duration
 import java.time.Instant
@@ -123,6 +124,34 @@ class CalendarRepository(private val context: Context) {
         }
         return result
     }
+
+    /**
+     * Instances of [eventId] within a day of [start], for `RingCheck`. Null when the provider
+     * cannot be read (no permission, locked after a reboot, any error), which rings.
+     */
+    fun ringCheckRows(eventId: String, start: Instant): List<RingCheck.Row>? = runCatching {
+        if (!hasPermission()) return null
+        val deleted = context.contentResolver.query(
+            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId.toLong()),
+            arrayOf(CalendarContract.Events.DELETED), null, null, null,
+        )?.use { c -> if (c.moveToFirst()) !c.isNull(0) && c.getInt(0) == 1 else true } ?: return null
+        if (deleted) return emptyList()
+        val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(builder, start.minus(Duration.ofDays(1)).toEpochMilli())
+        ContentUris.appendId(builder, start.plus(Duration.ofDays(1)).toEpochMilli())
+        context.contentResolver.query(
+            builder.build(),
+            arrayOf(CalendarContract.Instances.BEGIN, CalendarContract.Instances.STATUS),
+            "${CalendarContract.Instances.EVENT_ID} = ?", arrayOf(eventId), null,
+        )?.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val cancelled = !c.isNull(1) && c.getInt(1) == CalendarContract.Events.STATUS_CANCELED
+                    add(RingCheck.Row(Instant.ofEpochMilli(c.getLong(0)), cancelled))
+                }
+            }
+        }
+    }.getOrNull()
 
     private fun responseText(status: Int): String? = when (status) {
         CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED -> "accepted"

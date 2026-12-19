@@ -4,7 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.calarmapp.calarm.core.ActivityLog
+import com.calarmapp.calarm.core.AlarmChangeSummary
 import com.calarmapp.calarm.core.AlarmJournal
+import com.calarmapp.calarm.core.OccurrenceId
+import com.calarmapp.calarm.core.ReRing
+import com.calarmapp.calarm.core.RingCheck
+import com.calarmapp.calarm.data.CalendarRepository
 import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.widget.NextAlarmWidgets
 import java.time.Instant
@@ -15,7 +20,11 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_RING -> {
                 AlarmNotifications.dismissCountdown(context)
-                AlarmRingService.start(context, ring)
+                if (meetingIsGone(context, ring)) {
+                    skip(context, ring)
+                } else {
+                    AlarmRingService.start(context, ring)
+                }
                 NextAlarmWidgets.refreshAsync(context, goAsync())
             }
             ACTION_COUNTDOWN -> {
@@ -42,6 +51,33 @@ class AlarmReceiver : BroadcastReceiver() {
             val minutes = SharedPrefsStore.preferencesOrDefaults(context).snooze.minutes
             AlarmScheduler(context).snooze(ring, minutes)
             answer(context, ring, AlarmJournal.Kind.SNOOZED, ActivityLog.Kind.SNOOZED)
+        }
+
+        /**
+         * `RingCheck`: true only when the calendar says every meeting in [ring] moved, was
+         * cancelled or was deleted since the last sync. Before the first unlock the provider
+         * cannot be read, so it rings.
+         */
+        private fun meetingIsGone(context: Context, ring: RingInfo): Boolean = runCatching {
+            if (!ReRing.isCalendarRing(ring.key) || !SharedPrefsStore.isUnlocked(context)) return false
+            val calendar = CalendarRepository(context)
+            val lookups = ring.occurrenceIds.map { raw ->
+                val id = OccurrenceId.parse(raw) ?: return@map RingCheck.Lookup.UNKNOWN
+                RingCheck.lookup(raw, calendar.ringCheckRows(id.eventId, id.start))
+            }
+            RingCheck.shouldSkip(ring.key, lookups)
+        }.getOrDefault(false)
+
+        /** Says why nothing rang, and re-arms so a moved meeting rings at its new time. */
+        private fun skip(context: Context, ring: RingInfo) {
+            SharedPrefsStore.storeIfUnlocked(context)?.let { store ->
+                ActivityLog.record(store, ActivityLog.Kind.SYNC, "${ring.title}: moved or cancelled, did not ring", Instant.now())
+            }
+            AlarmChangeNotifications.show(
+                context,
+                AlarmChangeSummary.Notice(ring.title, listOf("Moved or cancelled in your calendar, so it did not ring.")),
+            )
+            SyncWorker.syncNow(context)
         }
 
         /** Skipped before the first unlock after a reboot: the journal is credential-protected. */
