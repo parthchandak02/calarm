@@ -306,7 +306,13 @@ case "${1:-}" in
     step "Submit $version (build $build) for App Review"
     asc review submit --app "$ASC_APP_APPLE_ID" --version-id "$version_id" --build-id "$build_id" \
       --platform IOS --confirm --output table
-    state="$(asc_version_state "$version")"
+    # Apple reads READY_FOR_REVIEW for a few seconds after a submit; reading it once failed
+    # the 1.0.3 release on 2026-12-19 after it had gone through.
+    for _ in $(seq 1 12); do
+      state="$(asc_version_state "$version")"
+      [[ "$state" == WAITING_FOR_REVIEW ]] && break
+      sleep 10
+    done
     echo "    $version is $state"
     [[ "$state" == WAITING_FOR_REVIEW ]] || { echo "ERROR: expected WAITING_FOR_REVIEW."; exit 1; }
     step "Record in STATUS.md, push"
