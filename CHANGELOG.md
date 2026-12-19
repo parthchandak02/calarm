@@ -15,6 +15,34 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-19
+
+### Fixed
+
+- **A meeting moved or cancelled while CALarm was closed rang at its old time (iOS).** Occurrence
+  IDs embed the start time, so a move gives the meeting a new ID and leaves its old alarm an
+  orphan. `ScheduleStore.reload` found removed IDs only by diffing against the events in
+  memory, which are empty after a cold launch or a background refresh, the very syncs that
+  see a change made on the web. Nothing was cancelled, `reconcileOrphanAlarms` keeps future
+  orphans on purpose, and the old alarm rang, while the 1.0.2 change notice said it would
+  not. Now the stored baseline of armed rings (`AlarmChangeNotifier.baseline`, which gained
+  start and end times) stands in for memory, both for cancelling (`RemovedAlarmPolicy`) and
+  for carrying an armed setting to the moved occurrence (`EventContinuity`). Absence is
+  trusted only from a source that fetched this sync, and not from one that came back empty
+  after holding two or more events, so an offline or failed fetch still cancels nothing.
+
+### Added
+
+- **Android checks the calendar right before ringing.** `AlarmReceiver` asks the provider
+  whether each meeting in a calendar ring still starts within a minute of the armed time
+  (`RingCheck`). Only when every one is moved, cancelled or deleted does it stay quiet, post
+  an "Alarm changes" notice and re-sync; a failed query, a locked phone, snoozes, re-rings and
+  test rings all ring. iOS cannot do this: AlarmKit runs no app code before a ring.
+- **Support page: why an alarm rang for a moved meeting**, and the Background App Refresh
+  setting that keeps iOS current. Site marker bumped to iOS 1.0.3 / Android 1.0.3.
+
+---
+
 ## Build 20261214.1548 — 2026-12-14
 
 ### Added

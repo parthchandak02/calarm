@@ -20,6 +20,10 @@ nonisolated enum AlarmChangeSummary {
         let title: String
         let ringDate: Date
         var kind: Kind = .event
+        /// Kept so a cold launch can match a moved meeting (`RemovedAlarmPolicy`). Nil in
+        /// baselines stored before 1.0.3.
+        var startDate: Date? = nil
+        var endDate: Date? = nil
     }
 
     enum Change: Equatable, Sendable {

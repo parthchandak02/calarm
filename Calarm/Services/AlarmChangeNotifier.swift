@@ -36,7 +36,13 @@ enum AlarmChangeNotifier {
     static func rings(for events: [ScheduleEvent]) -> [AlarmChangeSummary.Ring] {
         events.flatMap { event in
             event.alarmOffsets.map {
-                AlarmChangeSummary.Ring(occurrenceID: event.id, title: event.title, ringDate: $0.fireDate(for: event.startDate))
+                AlarmChangeSummary.Ring(
+                    occurrenceID: event.id,
+                    title: event.title,
+                    ringDate: $0.fireDate(for: event.startDate),
+                    startDate: event.startDate,
+                    endDate: event.endDate
+                )
             }
         }
     }

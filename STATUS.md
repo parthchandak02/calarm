@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-14** — update this date whenever you change this file.
+**Last updated: 2026-12-19** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -45,6 +45,14 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Check moved and cancelled meetings (1.0.3, PR from `claude/project-thread-9wai87`).**
+iPhone: arm a Google meeting, force-quit CALarm, move it on the web, then open CALarm: the
+old alarm must be gone and the new time armed (Settings → Status lists armed alarms). Same
+with one deleted on the web. Android: arm a meeting a few minutes out, move it on the web,
+and with the phone offline (so sync can't re-arm first) the old time must not ring and an
+"Alarm changes" notice should appear; open the app and the new time is armed. Also check a
+ring with the phone locked after a reboot still rings (the check is skipped then).
 
 **Try Connect Outlook on device (next build).** Settings → Calendars → Connect Outlook
 Calendar with a personal Outlook.com/Hotmail account: events should appear within a sync.

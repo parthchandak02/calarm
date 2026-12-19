@@ -2,6 +2,14 @@
   "_comment": "What users see after an update and in Settings → What's new, on iPhone and Android. The one source: iOS bundles this file, Android reads it as an asset, and scripts/whats-new.py writes the App Store and Play release notes from it. Newest version first. A note without \"platforms\" is on both; otherwise list \"ios\" and/or \"android\". Keep titles to a few words and details to one short sentence.",
   "versions": [
     {
+      "version": "1.0.3",
+      "date": "2026-12-19",
+      "notes": [
+        { "title": "Moved meetings ring at the new time", "detail": "When a meeting moves or is cancelled while CALarm is closed, its old alarm is now cancelled at the next sync." },
+        { "title": "A last check before each ring", "detail": "Right before ringing, CALarm looks at your calendar again and stays quiet for a meeting that moved or was cancelled.", "platforms": ["android"] }
+      ]
+    },
+    {
       "version": "1.0.2",
       "date": "2026-12-14",
       "notes": [
