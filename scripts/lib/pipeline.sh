@@ -3,6 +3,10 @@
 set -euo pipefail
 # fastlane needs Ruby 3.2+; prefer Homebrew Ruby over the macOS system Ruby 2.6.
 if [ -x /opt/homebrew/opt/ruby/bin/ruby ]; then export PATH="/opt/homebrew/opt/ruby/bin:$PATH"; fi
+# Apple's Python, not Homebrew's: macOS asks once per binary before a background job may read
+# the external SSD, and every Homebrew upgrade is a new binary. Its unanswered dialog hung
+# auto-ship for hours on 2026-12-19. These scripts use only the standard library.
+PYTHON="$( [ -x /usr/bin/python3 ] && echo /usr/bin/python3 || echo python3 )"
 # Non-interactive SSH sets no locale, and fastlane's deliver then dies on UTF-8 metadata
 # ("invalid byte sequence in US-ASCII").
 [[ "${LC_ALL:-${LANG:-}}" == *UTF-8* ]] || export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
@@ -348,7 +352,7 @@ verify_in_beta() {
 # becomes "## Build <n>" (or an empty entry is added if nothing was pending).
 # STATUS.md "App Store" row: what was last sent to App Review and its state.
 record_release() {
-  python3 - "$1" "$2" "$3" <<'PY'
+  "$PYTHON" - "$1" "$2" "$3" <<'PY'
 import re, sys, datetime
 version, build, state = sys.argv[1:4]
 today = datetime.date.today().isoformat()
@@ -367,7 +371,7 @@ PY
 }
 
 record_build() {
-  python3 - "$1" <<'PY'
+  "$PYTHON" - "$1" <<'PY'
 import re, sys, datetime
 build = sys.argv[1]
 today = datetime.date.today().isoformat()
@@ -524,7 +528,7 @@ play_release() {
   local code live
   [[ -f "$PLAY_KEY" ]] || { echo "ERROR: no Play key at $PLAY_KEY"; return 1; }
   code="$(android_version_code)"
-  live="$(python3 "$ROOT/scripts/lib/play_upload.py" --max-code "$PLAY_KEY" "$PLAY_PACKAGE")"
+  live="$("$PYTHON" "$ROOT/scripts/lib/play_upload.py" --max-code "$PLAY_KEY" "$PLAY_PACKAGE")"
   if (( code <= live )); then
     echo "    Android versionCode $code is already on Play (highest $live); nothing to upload"
     return 0
@@ -537,7 +541,7 @@ play_release() {
     trap './gradlew --stop -q >/dev/null 2>&1 || true' EXIT
     ./gradlew -q testDebugUnitTest bundleRelease
   )
-  python3 "$ROOT/scripts/lib/play_upload.py" "$PLAY_KEY" "$PLAY_PACKAGE" \
+  "$PYTHON" "$ROOT/scripts/lib/play_upload.py" "$PLAY_KEY" "$PLAY_PACKAGE" \
     android/app/build/outputs/bundle/release/app-release.aab production \
     android/play/release-notes/en-US.txt
 }

@@ -22,6 +22,11 @@ this file exists so an agent can see the shape of the project's history without 
 - **Play upload sign-in times out after 60 s** (`scripts/lib/play_upload.py`). The token
   request had no timeout; one stalled connection on 2026-12-19 hung the auto-ship run and
   held its lock, so nothing shipped for hours and no failure issue opened.
+- **Auto-ship runs its Python helpers with Apple's `/usr/bin/python3`.** The 2026-12-19
+  hang was a macOS privacy dialog, "python3.15 would like to access files on a removable
+  volume", waiting unanswered on the Mac mini: a background job's Homebrew Python could
+  not read the release clone on the external SSD. Apple binaries are exempt, and Homebrew
+  upgrades would keep re-asking.
 - **App Store keywords no longer repeat the name and subtitle** (Apple's validate warning).
   "calendar", "alarm", "meeting" and "countdown" are indexed from the name and subtitle
   already; the freed space holds outlook, standup, Dynamic Island and Live Activity. Goes

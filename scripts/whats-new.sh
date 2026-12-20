@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:-$(grep -m1 -oE 'MARKETING_VERSION = [0-9.]+' "$ROOT/Calarm.xcodeproj/project.pbxproj" | awk '{print $3}')}"
 
-python3 -I - "$ROOT" "$VERSION" <<'PY'
+"$( [ -x /usr/bin/python3 ] && echo /usr/bin/python3 || echo python3 )" -I - "$ROOT" "$VERSION" <<'PY'
 import json, pathlib, sys
 
 root, version = pathlib.Path(sys.argv[1]), sys.argv[2]
