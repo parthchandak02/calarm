@@ -80,7 +80,8 @@ asks the owner to type the version before submitting; `ship.sh auto` sets `CONFI
 the owner's standing instruction below. By hand, an agent submits only through that path. App Privacy, App Compliance and agreements stay browser-only.
 
 **Releases are hands-off (owner's standing instruction, 2026-12-14).** On the Mac mini a
-LaunchAgent runs `ship.sh auto` every 15 minutes from a dedicated clone,
+LaunchAgent runs `ship.sh auto` once a day at 12:00 Mac mini time (owner's instruction,
+2026-12-20; on demand: `launchctl kickstart gui/$(id -u)/com.calarmapp.autoship`) from a dedicated clone,
 `~/projects/calarm-release` (agents keep working in `~/projects/calarm`). When `main` has new
 app code (anything outside `docs/`, `android/`, `scripts/`, `fastlane/`, `.github/`, `.claude/` and top-level `.md`) it runs the
 logic tests, ships a TestFlight build and submits it for App Review with `CONFIRM=1`; if the

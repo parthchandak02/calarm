@@ -7,7 +7,9 @@
 # Signing never waits for a person: a dedicated keychain (password in ~/.config, never in this
 # public repo) holds an Apple Development and an iOS Distribution identity, both created with
 # the App Store Connect API key from fastlane/.env. Idempotent: existing pieces are kept.
-# A LaunchAgent runs `ship.sh auto` every 15 minutes; its log is ~/Library/Logs/calarm-autoship.log.
+# A LaunchAgent runs `ship.sh auto` once a day at 12:00 (the Mac's local time; a run missed while
+# asleep happens on wake); its log is ~/Library/Logs/calarm-autoship.log. Run it now with
+#   launchctl kickstart gui/$(id -u)/com.calarmapp.autoship
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -57,12 +59,14 @@ cat > "$plist" <<PLIST
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/opt/ruby/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
-  <key>StartInterval</key><integer>900</integer>
-  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/calarm-autoship.log</string>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/calarm-autoship.log</string>
 </dict></plist>
 PLIST
 launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$plist"
-echo "LaunchAgent $label loaded: ship.sh auto every 15 min (pause: touch $CI_DIR/hold)"
+echo "LaunchAgent $label loaded: ship.sh auto daily at 12:00 (now: launchctl kickstart gui/$(id -u)/$label; pause: touch $CI_DIR/hold)"

@@ -20,7 +20,7 @@
 #                                     RELEASE_TYPE=MANUAL holds it after approval;
 #                                     CONFIRM=1 skips the typed confirmation.
 #   ./scripts/ship.sh status          App Store versions, recent builds, review state.
-#   ./scripts/ship.sh auto            Hands-off release (launchd runs it every 15 min): when
+#   ./scripts/ship.sh auto            Hands-off release (launchd runs it daily at 12:00): when
 #                                     main has new app code, test, ship a TestFlight build and
 #                                     submit it for App Review, starting the next patch version
 #                                     when the current one is live. Owner-approved 2026-12-14.
