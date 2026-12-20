@@ -22,6 +22,9 @@ this file exists so an agent can see the shape of the project's history without 
 - **Play upload sign-in times out after 60 s** (`scripts/lib/play_upload.py`). The token
   request had no timeout; one stalled connection on 2026-12-19 hung the auto-ship run and
   held its lock, so nothing shipped for hours and no failure issue opened.
+- **Auto-ship's failure report names the repository for `gh` (`-R`)**, so it no longer reads
+  `.git` on the external SSD and waits on the same macOS prompt; a failed run now files its
+  issue instead of hanging.
 - **Auto-ship runs its Python helpers with Apple's `/usr/bin/python3`.** The 2026-12-19
   hang was a macOS privacy dialog, "python3.15 would like to access files on a removable
   volume", waiting unanswered on the Mac mini: a background job's Homebrew Python could

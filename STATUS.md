@@ -46,13 +46,13 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
-**Allow the Mac mini's "access files on a removable volume" prompts (2026-12-19).** Auto-ship
-hung because macOS asked whether Homebrew's `python3.15` (then `gh`) may read the external SSD
-and nobody was at the screen to answer; it was not the network. Apple's own tools are exempt.
-Click Allow (System Settings → Privacy & Security → Files and Folders → Removable Volumes
-for python3.15 and gh). The pipeline now uses `/usr/bin/python3`, but a Homebrew upgrade of
-`gh` or `ruby` is a new binary and can ask again: if auto-ship goes quiet, look at the
-screen first.
+**Auto-ship and macOS "access files on a removable volume" prompts (fixed 2026-12-20).**
+The 2026-12-19 hang was macOS asking whether Homebrew's `python3.15`, then `gh`, may read the
+external SSD, with nobody at the screen. The pipeline now uses Apple's `/usr/bin/python3` and
+calls `gh` with `-R`, so neither reads the SSD; a run on 2026-12-20 finished on its own in 6 s.
+A leftover `gh` prompt may be on screen: Allow or Don't Allow, either is fine. If auto-ship
+goes quiet again, look at the Mac mini's screen first (Homebrew `ruby` for fastlane is the
+remaining candidate after an upgrade).
 
 **Check moved and cancelled meetings (1.0.3, PR from `claude/project-thread-9wai87`).**
 iPhone: arm a Google meeting, force-quit CALarm, move it on the web, then open CALarm: the

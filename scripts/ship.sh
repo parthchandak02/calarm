@@ -106,10 +106,13 @@ auto_report_failure() {
   local body
   body="$(printf 'The hands-off release on the Mac mini stopped at %s.\n\nLast lines of %s:\n\n```\n%s\n```\n' \
     "$(date '+%Y-%m-%d %H:%M %Z')" "$log" "$(tail -n 40 "$log" | sed -E 's/[A-Za-z0-9+\/]{40,}/[redacted]/g')")"
-  local open
-  open="$(gh issue list --state open --search "$title in:title" --json number -q '.[0].number' 2>/dev/null || true)"
-  if [[ -n "$open" ]]; then gh issue comment "$open" --body "$body" >/dev/null
-  else gh issue create --title "$title" --body "$body" --assignee @me >/dev/null; fi
+  # -R keeps gh from reading .git: a Homebrew gh in a background job waits on a macOS
+  # "removable volume" prompt before touching the external SSD.
+  local repo open
+  repo="$(/usr/bin/git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
+  open="$(gh issue list -R "$repo" --state open --search "$title in:title" --json number -q '.[0].number' 2>/dev/null || true)"
+  if [[ -n "$open" ]]; then gh issue comment "$open" -R "$repo" --body "$body" >/dev/null
+  else gh issue create -R "$repo" --title "$title" --body "$body" --assignee @me >/dev/null; fi
 }
 
 AUTO_LOCK="$ROOT/build/autoship.lock"
