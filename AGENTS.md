@@ -138,8 +138,8 @@ role gets 403 on `/builds/{id}/betaGroups`.
 The one place this repo names the owner's machines. Nothing here is secret: `macmini-remote`
 is an SSH alias whose host and key live only in the owner's `~/.ssh/config`.
 
-- **Release Mac:** `macmini-remote`, repo at `~/projects/calarm`, Xcode 26.6 (Swift 6.3) at
-  `/Applications/Xcode-26.6.0.app`, installed with `xcodes` (macOS 26.5.2 cannot run Xcode 27).
+- **Release Mac:** `macmini-remote`, repo at `~/projects/calarm`, Xcode 27.3, the only Xcode there
+  since 2026-12-11 (26.6 was removed); 1.0.3 was built and shipped with it on 2026-12-19.
   **Dev Mac:** Xcode 27 (Swift 6.4).
 - **The Mac mini is low on power and disk: no Simulator there.** Never download a Simulator
   runtime or boot one on it. Always ship with `SKIP_SIM_TESTS=1`, after compiling the tests

@@ -22,6 +22,11 @@ this file exists so an agent can see the shape of the project's history without 
 - **Play upload sign-in times out after 60 s** (`scripts/lib/play_upload.py`). The token
   request had no timeout; one stalled connection on 2026-12-19 hung the auto-ship run and
   held its lock, so nothing shipped for hours and no failure issue opened.
+- **App Store keywords no longer repeat the name and subtitle** (Apple's validate warning).
+  "calendar", "alarm", "meeting" and "countdown" are indexed from the name and subtitle
+  already; the freed space holds outlook, standup, Dynamic Island and Live Activity. Goes
+  out with the next version's metadata. The other warning, no iPad screenshots, does not
+  apply: the app is iPhone-only (`TARGETED_DEVICE_FAMILY = 1`).
 - **`ship.sh release` waits for WAITING_FOR_REVIEW** for up to two minutes. Apple reads
   READY_FOR_REVIEW for a few seconds after a submit, so the 1.0.3 release reported a failure
   (issue #33) after it had gone through, and auto-ship did not record the commit as shipped.
