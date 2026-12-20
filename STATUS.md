@@ -46,12 +46,13 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
-**Auto-ship's LaunchAgent cannot finish network calls (2026-12-19).** Under
-`com.calarmapp.autoship`, the Play token request and `gh issue list` hung with no output, while
-the same commands from a normal shell answered in a second; 1.0.3 shipped by running
-`./scripts/ship.sh auto` from a shell in the release clone. It worked under the agent on
-2026-12-14. Unconfirmed lead: Tailscale's network extension, or anything changed on the Mac
-since. Until fixed, a merge to `main` will not ship by itself.
+**Allow the Mac mini's "access files on a removable volume" prompts (2026-12-19).** Auto-ship
+hung because macOS asked whether Homebrew's `python3.15` (then `gh`) may read the external SSD
+and nobody was at the screen to answer; it was not the network. Apple's own tools are exempt.
+Click Allow (System Settings → Privacy & Security → Files and Folders → Removable Volumes
+for python3.15 and gh). The pipeline now uses `/usr/bin/python3`, but a Homebrew upgrade of
+`gh` or `ruby` is a new binary and can ask again: if auto-ship goes quiet, look at the
+screen first.
 
 **Check moved and cancelled meetings (1.0.3, PR from `claude/project-thread-9wai87`).**
 iPhone: arm a Google meeting, force-quit CALarm, move it on the web, then open CALarm: the
