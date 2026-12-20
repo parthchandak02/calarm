@@ -1,1 +1,1 @@
-calendar,alarm,meeting,reminder,countdown,schedule,events,agenda,wake,google calendar,timer
+reminder,schedule,events,agenda,wake,google,outlook,timer,standup,dynamic island,live activity,ring

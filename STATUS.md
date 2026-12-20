@@ -15,7 +15,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | | |
 |---|---|
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
-| **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 26.6 = the release toolchain. Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
+| **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 27.3 = the release toolchain (since 2026-12-11). Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
 | **Latest build** | `20261219.1449` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
 | **App Store** | 1.0.3 (build `20261219.1449`) `WAITING_FOR_REVIEW`, submitted 2026-12-19 by `ship.sh auto` run from a shell; 1.0.2 live. Play: 1.0.3 (versionCode 3) in review on production |
 | **Test gaps** | Closed for iOS on 2026-12-11 (branch `claude/ios-test-gaps`): 323 tests in 33 files, every one run by `scripts/test-logic.sh` on macOS with no Simulator. AlarmKit sits behind `AlarmControlling` (`AlarmEngine` holds every scheduling decision), Google/Outlook sync and Outlook sign-in run against stubbed HTTP, the widget's labels are in `LiveActivityPresentation`. Still untested by automation: the SwiftUI views, the GoogleSignIn SDK sheet itself, and real AlarmKit ringing (device only). Android: `AlarmReceiver`/`AlarmRingService`/`SyncWorker`/reboot receiver and all UI. iOS tests run nowhere but the Mac (no iOS CI, by choice) |
@@ -376,7 +376,7 @@ These need credentials or console access an agent should not have:
   reports Xcode "not selected" even though `xcode-select -p` prints the path it asks for.
   Consequence: an agent on this machine can build and run tests but **cannot drive the UI or
   verify anything visual**. Repairing the Xcode install would remove that blind spot.
-- **`macmini-remote` is on macOS 26.5.2 with Xcode 26.6.** Xcode 27 needs macOS 26.6+, and
+- *Superseded 2026-12-19: the Mac mini now runs Xcode 27.3 (macOS upgraded).* Was: **`macmini-remote` is on macOS 26.5.2 with Xcode 26.6.** Xcode 27 needs macOS 26.6+, and
   FileVault is on, so the macOS update's restart could strand the machine at the unlock
   screen without physical or Screen Sharing access. Deferred until someone can reach it.
   On 2026-12-02 Xcode had vanished from it entirely; 26.6 was reinstalled with `xcodes`
