@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-19** — update this date whenever you change this file.
+**Last updated: 2026-12-21** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -289,6 +289,13 @@ than 1 month away"*, so a real horizon problem exists.
 work.**
 
 ### Gate 2 — Can a Notification Service Extension arm an alarm while the app is dead? (~1 afternoon)
+
+**Answered 2026-12-21: no.** An Apple WWDR engineer says AlarmKit is not supported from a
+Notification Service Extension; a developer saw `.notDetermined` and `Code=1` there with an
+authorized app ([thread/863185](https://developer.apple.com/forums/thread/863185), RESEARCH.md
+§ What runs your code while the app is force-quit). Take the **No** branch below. The widget
+extension (question 3) is untested but the same reasoning likely applies. The original
+questions are kept for the record:
 
 Compile-time is proven clear — there are zero `iOSApplicationExtension, unavailable` markers
 in AlarmKit's interface, and a real `schedule()` call typechecks under
