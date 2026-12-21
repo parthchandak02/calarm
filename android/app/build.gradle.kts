@@ -16,8 +16,8 @@ android {
         applicationId = "com.calarmapp.calarm"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.3"
+        versionCode = 4
+        versionName = "1.0.4"
     }
 
     // Release signing reads android/keystore.properties (gitignored); without it, release is unsigned.
@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.litertlm.android)
+    implementation(libs.play.app.update)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

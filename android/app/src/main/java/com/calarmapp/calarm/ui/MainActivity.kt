@@ -38,9 +38,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.SyncWorker
+import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.theme.CalarmTheme
@@ -88,6 +90,14 @@ class MainActivity : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     permissionTick++
                     viewModel.refresh()
+                    viewModel.checkForUpdate()
+                }
+                val update by viewModel.appUpdate.collectAsStateWithLifecycle()
+                val updateHidden by viewModel.updateHidden.collectAsStateWithLifecycle()
+                // Declining Play's sheet leaves the banner as it was, so the result needs no handling.
+                val updateFlow = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
+                val onUpdate: () -> Unit = {
+                    if (update == AppUpdateState.Ready) viewModel.restartToUpdate() else viewModel.startUpdate(updateFlow, ::openPlayStore)
                 }
                 val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                     permissionTick++
@@ -133,13 +143,15 @@ class MainActivity : ComponentActivity() {
                                 settingsOnWhatsNew = true
                                 showSettings = true
                             },
+                            update = if (updateHidden) AppUpdateState.None else update,
+                            onUpdate = onUpdate,
                         )
                     } else {
                         EventScreen(shown, now, viewModel, onBack = { openEventId = null })
                     }
                 }
                 if (showSettings) {
-                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) }, startOnWhatsNew = settingsOnWhatsNew)
+                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) }, startOnWhatsNew = settingsOnWhatsNew, update = update, onUpdate = onUpdate)
                 }
             }
         }
@@ -186,6 +198,12 @@ class MainActivity : ComponentActivity() {
             )
         }
         intents.firstOrNull { runCatching { startActivity(it) }.isSuccess }
+    }
+
+    private fun openPlayStore() {
+        val id = BuildConfig.APPLICATION_ID
+        listOf("market://details?id=$id", "https://play.google.com/store/apps/details?id=$id")
+            .firstOrNull { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }.isSuccess }
     }
 
     companion object {

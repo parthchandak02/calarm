@@ -399,6 +399,32 @@ because the platform differs (evidence: Android API reference reading, not devic
 
 [NotificationManager reference](https://developer.android.com/reference/android/app/NotificationManager)
 
+## In-app update prompts (researched 2026-12-21)
+
+- **iOS has no in-app update API.** Apps read their own store version from
+  `https://itunes.apple.com/lookup?id=<app id>` and link to the App Store. Checked live: it
+  returns `version` and `minimumOsVersion`, answers for CALarm in the US and Indian stores, and
+  sends `cache-control: max-age=86400`, so a prompt can trail a release by a day or so. That
+  lag is useful: Siren, the usual library, waits a day by default because the store data can
+  update before the binary is downloadable. **CONFIRMED** (response headers, Siren README).
+- **Siren was not adopted**: archived read-only since 2025-04-02, and the job is one request
+  and one comparison. A bare version check never prompts App Review, because the build under
+  review is newer than the store's. One developer reports an old rejection for checking
+  versions in code; no Apple statement was found either way. **REPORTED**
+  ([forum thread](https://developer.apple.com/forums/thread/113983)).
+- **Android has an official one: Play In-App Updates** (`com.google.android.play:app-update`
+  2.1.0). *Flexible* downloads behind the app, then `completeUpdate()` restarts it;
+  *immediate* covers the app with a full-screen page. CALarm uses flexible, since nothing
+  should stand between a user and an alarm. It gives a version code, not a name, and errors
+  for copies Play did not install, so test through Play's internal app sharing.
+  `FakeAppUpdateManager` drives the whole flow in unit tests. **CONFIRMED**
+  ([guide](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java),
+  [testing](https://developer.android.com/guide/playcore/in-app-updates/test)).
+- Google lists the data this library handles: device metadata, app version and installed
+  modules, encrypted and deleted after a fixed period. The Play Data safety form is the
+  developer's own call. **CONFIRMED**
+  ([overview](https://developer.android.com/guide/playcore/in-app-updates)).
+
 ## On-device model for Android smart arming (researched 2026-12-12)
 
 - **Gemini Nano (ML Kit GenAI) only exists on AICore phones** (Pixel 9+, recent flagships), so

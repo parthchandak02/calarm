@@ -21,6 +21,13 @@ struct SettingsSheet: View {
     @EnvironmentObject private var store: ScheduleStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
+    @AppStorage(AppUpdate.latestVersionKey) private var storeVersion = ""
+
+    private var availableUpdate: String? {
+        guard !ScreenshotMode.isEnabled else { return nil }
+        return AppUpdate.available(latest: storeVersion, current: AppBuildInfo.marketingVersion)
+    }
 
     private var theme: CalarmTheme {
         themeStore.theme(colorScheme: colorScheme)
@@ -70,6 +77,17 @@ struct SettingsSheet: View {
                                 showsChevron: true
                             )
                         }
+                    }
+
+                    if let availableUpdate {
+                        Button { openURL(AppUpdate.storeURL) } label: {
+                            BoardLine(title: "Update available") {
+                                BoardValue(text: availableUpdate, color: theme.accent, showsChevron: true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the App Store")
+                        .accessibilityIdentifier("settings.update")
                     }
 
                     link(.whatsNew, title: "What’s new") {

@@ -61,6 +61,7 @@ import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.alarm.AlarmScheduler
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
@@ -108,6 +109,8 @@ fun SettingsSheet(
     health: List<RingHealth.Warning> = emptyList(),
     onFixHealth: (RingHealth.Fix) -> Unit = {},
     startOnWhatsNew: Boolean = false,
+    update: AppUpdateState = AppUpdateState.None,
+    onUpdate: () -> Unit = {},
 ) {
     val c = LocalCalarm.current
     var page by remember { mutableStateOf(if (startOnWhatsNew) Page.WHATS_NEW else Page.ROOT) }
@@ -173,7 +176,7 @@ fun SettingsSheet(
             ) { target ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                     when (target) {
-                        Page.ROOT -> RootPage(state, setup, health, now, viewModel, onClose) { page = it }
+                        Page.ROOT -> RootPage(state, setup, health, now, viewModel, update, onUpdate, onClose) { page = it }
                         Page.ALARMS -> AlarmsPage(state, viewModel)
                         Page.CALENDARS -> CalendarsPage(state, viewModel)
                         Page.LOOK -> LookPage(state, viewModel)
@@ -191,7 +194,7 @@ private fun alarmsSummary(s: ScheduleUiState) =
     "${if (s.defaultOffset == AlarmOffset.NO_ALARM) "off" else s.defaultOffset.shortLabel} · ${s.snooze.minutes}m · ${if (s.vibrate) "vibrate" else "ring"}"
 
 @Composable
-private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: List<RingHealth.Warning>, now: Instant, viewModel: ScheduleViewModel, onClose: () -> Unit, open: (Page) -> Unit) {
+private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: List<RingHealth.Warning>, now: Instant, viewModel: ScheduleViewModel, update: AppUpdateState, onUpdate: () -> Unit, onClose: () -> Unit, open: (Page) -> Unit) {
     val c = LocalCalarm.current
     BoardSectionLabel("System")
     BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
@@ -217,6 +220,12 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: Lis
                 chevron = true,
             )
         }
+    }
+    when (update) {
+        AppUpdateState.None -> Unit
+        AppUpdateState.Available -> BoardLine("Update available", onClick = onUpdate) { BoardValue("install", c.accent, chevron = true) }
+        is AppUpdateState.Downloading -> BoardLine("Downloading update") { BoardValue(update.percent?.let { "$it%" }.orEmpty()) }
+        AppUpdateState.Ready -> BoardLine("Update ready", onClick = onUpdate) { BoardValue("restart", c.accent, chevron = true) }
     }
     BoardLine("What’s new", onClick = { open(Page.WHATS_NEW) }) { BoardValue(BuildConfig.VERSION_NAME.substringBefore('-'), chevron = true) }
     val next = DepartureBoard.nextRing(state.upcomingRings(now), now)

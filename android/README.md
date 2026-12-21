@@ -16,6 +16,7 @@ the loudest alarm the platform allows. First build, not on Play yet.
 | Live Activity tap (`calarm://` deep link) | Countdown notification and `AlarmClockInfo` show intent open `MainActivity` with the occurrence ID |
 | Google / Outlook sign-in | None needed: accounts added to the phone (Calendars → *Add a calendar account*) sync into the provider |
 | WidgetKit Next alarm widget (App Group `group.com.calarmapp.calarm` snapshot) | Glance app widget (`widget/NextAlarmWidget.kt`), fed by `NextAlarmSnapshot` after each sync and ring |
+| App Store lookup + link to the store (`AppUpdateChecker`) | Google Play in-app updates, flexible flow (`data/AppUpdater.kt`, rules in `core/AppUpdate.kt`). Debug, staging and sideloaded copies never see an update: Play only answers for copies it installed |
 | Siri App Shortcut | Static launcher shortcut, `res/xml/shortcuts.xml` |
 | `AlarmJournal` + `ActivityLog` | Same names in `core/`; ring, stop, snooze and an unanswered timeout are recorded by the receiver and ring service |
 

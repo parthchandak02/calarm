@@ -2,6 +2,14 @@
   "_comment": "What users see after an update and in Settings → What's new, on iPhone and Android. The one source: iOS bundles this file, Android reads it as an asset, and scripts/whats-new.py writes the App Store and Play release notes from it. Newest version first. A note without \"platforms\" is on both; otherwise list \"ios\" and/or \"android\". Keep titles to a few words and details to one short sentence.",
   "versions": [
     {
+      "version": "1.0.4",
+      "date": "2026-12-21",
+      "notes": [
+        { "title": "Tells you when an update is out", "detail": "CALarm checks the App Store once a day and links you to the new version.", "platforms": ["ios"] },
+        { "title": "Update without leaving CALarm", "detail": "CALarm checks Google Play once a day, downloads the new version while you keep using it, then restarts when you say so.", "platforms": ["android"] }
+      ]
+    },
+    {
       "version": "1.0.3",
       "date": "2026-12-19",
       "notes": [

@@ -3,7 +3,13 @@ package com.calarmapp.calarm.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.core.AppUpdate
+import com.calarmapp.calarm.core.AppUpdateState
+import com.calarmapp.calarm.data.AppUpdater
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
@@ -129,6 +135,32 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     fun markWhatsNewSeen() {
         repository.store.putString(WhatsNew.LAST_SEEN_KEY, BuildConfig.VERSION_NAME)
         _whatsNew.value = emptyList()
+    }
+
+    private val updateRules = AppUpdate(repository.store)
+    private val updater = AppUpdater(AppUpdateManagerFactory.create(app), updateRules)
+    val appUpdate: StateFlow<AppUpdateState> = updater.state
+
+    private val _updateHidden = MutableStateFlow(false)
+    /** The banner was closed today; Settings still offers the update. */
+    val updateHidden: StateFlow<Boolean> = _updateHidden.asStateFlow()
+
+    /** On every open; Google Play itself is asked at most once a day while CALarm is up to date. */
+    fun checkForUpdate(now: Instant = Instant.now()) {
+        _updateHidden.value = updateRules.isHidden(now)
+        updater.checkIfDue(now)
+    }
+
+    fun startUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>, openStore: () -> Unit) {
+        updater.start(launcher, openStore)
+        _updateHidden.value = false
+    }
+
+    fun restartToUpdate() = updater.restart()
+
+    fun hideUpdate() {
+        updateRules.hideForADay(Instant.now())
+        _updateHidden.value = true
     }
 
     fun refresh() = reload(reportAlarmChanges = true)
@@ -311,6 +343,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        updater.close()
         smartArmingJob?.cancel()
     }
 

@@ -15,7 +15,19 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
-## Unreleased — 2026-12-19
+## Unreleased — 2026-12-21
+
+### Added
+
+- **CALarm says when an update is out, on both platforms.** Checked once a day when the app
+  opens; a banner sits above the schedule and a line in Settings while the phone is behind.
+  Closing the banner hides it for a day. iOS asks Apple's public lookup endpoint
+  (`AppUpdateChecker`) and links to the App Store, the only route iOS allows. Android uses
+  Google Play's in-app updates, flexible flow (`AppUpdater`): the download runs behind the
+  app and installs when the user taps Restart. Why these: RESEARCH.md § In-app update prompts.
+  New dependency `com.google.android.play:app-update`; the privacy page describes both checks.
+- **Play listing no longer claims "no internet access"**, untrue since the smart-arming
+  download (1.0.2). The file is fixed; the live listing is edited in Play Console.
 
 ### Fixed
 

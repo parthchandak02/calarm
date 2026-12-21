@@ -1,2 +1,1 @@
-• Moved meetings ring at the new time
-• A last check before each ring
+• Update without leaving CALarm

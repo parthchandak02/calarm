@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-19** — update this date whenever you change this file.
+**Last updated: 2026-12-21** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -17,7 +17,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
 | **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 27.3 = the release toolchain (since 2026-12-11). Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
 | **Latest build** | `20261219.1449` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
-| **App Store** | 1.0.3 (build `20261219.1449`) `WAITING_FOR_REVIEW`, submitted 2026-12-19 by `ship.sh auto` run from a shell; 1.0.2 live. Play: 1.0.3 (versionCode 3) in review on production |
+| **App Store** | 1.0.3 (build `20261219.1449`) live since 2026-12-20 (checked with Apple's lookup, 2026-12-21). Play: 1.0.3 (versionCode 3) live. Next: 1.0.4 (versionCode 4), the update prompt |
 | **Test gaps** | Closed for iOS on 2026-12-11 (branch `claude/ios-test-gaps`): 323 tests in 33 files, every one run by `scripts/test-logic.sh` on macOS with no Simulator. AlarmKit sits behind `AlarmControlling` (`AlarmEngine` holds every scheduling decision), Google/Outlook sync and Outlook sign-in run against stubbed HTTP, the widget's labels are in `LiveActivityPresentation`. Still untested by automation: the SwiftUI views, the GoogleSignIn SDK sheet itself, and real AlarmKit ringing (device only). Android: `AlarmReceiver`/`AlarmRingService`/`SyncWorker`/reboot receiver and all UI. iOS tests run nowhere but the Mac (no iOS CI, by choice) |
 | **Doctor** | 0 warnings |
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
@@ -45,6 +45,12 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Update prompt (1.0.4, PR from `claude/project-thread-lgl0i5`).** Merging it ships 1.0.4 to
+both stores. It can only be seen for real once a version *newer* than 1.0.4 is live: then
+opening 1.0.4 shows the banner and Settings → Update available. Android needs a copy installed
+from Play. Two Play Console checks: the Data safety form (the Play update library handles
+device metadata and app version) and the live listing text, which still says "no internet access".
 
 **Auto-ship and macOS "access files on a removable volume" prompts (fixed 2026-12-20).**
 The 2026-12-19 hang was macOS asking whether Homebrew's `python3.15`, then `gh`, may read the
