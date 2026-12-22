@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
+import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.alarm.DirectBootPlan
 import com.calarmapp.calarm.core.AppUpdate
 import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.data.AppUpdater
@@ -137,31 +139,28 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         _whatsNew.value = emptyList()
     }
 
-    private val updateRules = AppUpdate(repository.store)
-    private val updater = AppUpdater(AppUpdateManagerFactory.create(app), updateRules)
+    private val updater = AppUpdater(AppUpdateManagerFactory.create(app), AppUpdate(repository.store, BuildConfig.VERSION_CODE))
     val appUpdate: StateFlow<AppUpdateState> = updater.state
-
-    private val _updateHidden = MutableStateFlow(false)
-    /** The banner was closed today; Settings still offers the update. */
-    val updateHidden: StateFlow<Boolean> = _updateHidden.asStateFlow()
+    val updateHidden: StateFlow<Boolean> = updater.hidden
 
     /** On every open; Google Play itself is asked at most once a day while CALarm is up to date. */
-    fun checkForUpdate(now: Instant = Instant.now()) {
-        _updateHidden.value = updateRules.isHidden(now)
-        updater.checkIfDue(now)
+    fun checkForUpdate() = updater.checkIfDue(Instant.now())
+
+    fun startUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>, openStore: () -> Unit) = updater.start(launcher, openStore)
+
+    /** Returns why not yet, when an alarm is ringing or close; otherwise restarts and returns null. */
+    fun restartToUpdate(onFailure: () -> Unit): String? {
+        if (AlarmRingService.isRinging) return "An alarm is ringing. Stop it, then restart CALarm."
+        // The boot plan also holds snoozes, re-rings and test rings, which the schedule does not.
+        val rings = DirectBootPlan.load(getApplication()).map { it.fireTime }
+        AppUpdate.ringTooCloseToRestart(rings, Instant.now())?.let {
+            return "An alarm is set for ${it.shortTimeText()}. Restart CALarm after it rings."
+        }
+        updater.restart(onFailure)
+        return null
     }
 
-    fun startUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>, openStore: () -> Unit) {
-        updater.start(launcher, openStore)
-        _updateHidden.value = false
-    }
-
-    fun restartToUpdate() = updater.restart()
-
-    fun hideUpdate() {
-        updateRules.hideForADay(Instant.now())
-        _updateHidden.value = true
-    }
+    fun hideUpdate() = updater.hideForADay(Instant.now())
 
     fun refresh() = reload(reportAlarmChanges = true)
 

@@ -10,20 +10,37 @@ import java.time.Instant
 
 class AppUpdateTest {
     private val now = Instant.ofEpochSecond(1_800_000_000)
-    private val rules = AppUpdate(InMemoryStore())
+    private val rules = AppUpdate(InMemoryStore(), installed = 4)
 
     @Test fun `asks once a day while up to date`() {
         assertTrue(rules.isCheckDue(now))
-        rules.recordCheck(AppUpdateState.None, now)
+        rules.recordCheck(AppUpdateState.None, 4, now)
         assertFalse(rules.isCheckDue(now.plus(Duration.ofHours(23))))
         assertTrue(rules.isCheckDue(now.plus(Duration.ofHours(24))))
     }
 
     @Test fun `a known update is followed on every open`() {
-        rules.recordCheck(AppUpdateState.Available, now)
+        rules.recordCheck(AppUpdateState.Available, 5, now)
+        assertEquals(AppUpdateState.Available, rules.known())
         assertTrue(rules.isCheckDue(now.plusSeconds(5)))
-        rules.recordCheck(AppUpdateState.None, now.plusSeconds(5))
+        rules.recordCheck(AppUpdateState.None, 4, now.plusSeconds(5))
         assertFalse(rules.isCheckDue(now.plusSeconds(10)))
+    }
+
+    @Test fun `once installed, a stored update is no longer offered`() {
+        val store = InMemoryStore()
+        AppUpdate(store, installed = 4).recordCheck(AppUpdateState.Ready, 5, now)
+        assertEquals(AppUpdateState.Available, AppUpdate(store, installed = 4).known())
+        assertEquals(AppUpdateState.None, AppUpdate(store, installed = 5).known())
+    }
+
+    @Test fun `restarting waits for a ring due within ten minutes`() {
+        val soon = now.plus(Duration.ofMinutes(9))
+        val later = now.plus(Duration.ofMinutes(11))
+        assertEquals(soon, AppUpdate.ringTooCloseToRestart(listOf(later, soon), now))
+        assertEquals(now, AppUpdate.ringTooCloseToRestart(listOf(now), now))
+        assertNull(AppUpdate.ringTooCloseToRestart(listOf(later, now.minus(Duration.ofHours(1))), now))
+        assertNull(AppUpdate.ringTooCloseToRestart(emptyList(), now))
     }
 
     @Test fun `closing the banner hides it for a day`() {
@@ -36,7 +53,7 @@ class AppUpdateTest {
     }
 
     @Test fun `a clock moved back neither stops checks nor hides the banner`() {
-        rules.recordCheck(AppUpdateState.None, now)
+        rules.recordCheck(AppUpdateState.None, 4, now)
         rules.hideForADay(now)
         val earlier = now.minus(Duration.ofDays(7))
         assertTrue(rules.isCheckDue(earlier))

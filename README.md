@@ -100,14 +100,15 @@ and CarPlay.
 
 <img src="docs/assets/readme/android-schedule.png" width="30%" alt="Android schedule with the next-alarm flip board">&nbsp;&nbsp;<img src="docs/assets/readme/android-event.png" width="30%" alt="Android event with two alarms">&nbsp;&nbsp;<img src="docs/assets/readme/android-settings.png" width="30%" alt="Android settings sheet">
 
-<sub>Android 1.0.0, coming soon to Google Play. Sample events.</sub>
+<sub>On <a href="https://play.google.com/store/apps/details?id=com.calarmapp.calarm">Google Play</a>. Sample events.</sub>
 
 </div>
 
 The same departure board, built natively in Kotlin and Jetpack Compose. It reads every
 calendar the phone already syncs (Google, Samsung, Outlook, Exchange), arms alarms with
-`AlarmManager`, and rings full screen over the lock screen, even on silent. No sign-in. Its
-only network request is the optional smart-arming model download.
+`AlarmManager`, and rings full screen over the lock screen, even on silent. No sign-in. The
+only network request it makes itself is the optional smart-arming model download; Google Play
+handles update checks.
 
 ## Features
 
@@ -118,7 +119,7 @@ only network request is the optional smart-arming model download.
 - **Outlook too.** Outlook.com, Hotmail and Microsoft 365 calendars through Microsoft Graph,
   read-only. The same meeting seen through several calendars rings once.
 - **Android.** A native Kotlin app that reads every calendar the phone syncs and rings on
-  the alarm stream, over the lock screen and through silent mode. Coming soon to Google Play.
+  the alarm stream, over the lock screen and through silent mode. On Google Play.
 - **Fails open.** When the app is unsure whether an event still exists, it keeps the alarm.
   A missed meeting is the one outcome it is built to prevent.
 - **Knows when it missed.** An alarm journal compares intended and actual ring times, and a

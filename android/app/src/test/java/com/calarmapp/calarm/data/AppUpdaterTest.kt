@@ -31,9 +31,10 @@ class AppUpdaterTest {
     private val now = Instant.ofEpochSecond(1_800_000_000)
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val play = FakeAppUpdateManager(context)
-    private val rules = AppUpdate(InMemoryStore())
+    private val rules = AppUpdate(InMemoryStore(), installed = 4)
     private val updater = AppUpdater(play, rules)
     private var storeOpened = false
+    private var installFailed = false
 
     private val launcher = object : ActivityResultLauncher<IntentSenderRequest>() {
         override val contract: ActivityResultContract<IntentSenderRequest, *> = ActivityResultContracts.StartIntentSenderForResult()
@@ -82,9 +83,35 @@ class AppUpdaterTest {
         settle()
         assertEquals(AppUpdateState.Ready, updater.state.value)
 
-        updater.restart()
+        updater.restart { installFailed = true }
         settle()
         assertTrue(play.isInstallSplashScreenVisible)
+    }
+
+    @Test fun `closing the progress banner does not hide the restart`() {
+        play.setUpdateAvailable(99, AppUpdateType.FLEXIBLE)
+        check()
+        start()
+        play.userAcceptsUpdate()
+        play.downloadStarts()
+        settle()
+        updater.hideForADay(now)
+        assertTrue(updater.hidden.value)
+        play.downloadCompletes()
+        settle()
+        assertFalse(updater.hidden.value)
+        updater.hideForADay(now)
+        check(now.plusSeconds(60))
+        assertTrue(updater.hidden.value)
+    }
+
+    @Test fun `an install that cannot start reports it`() {
+        play.setUpdateAvailable(99, AppUpdateType.FLEXIBLE)
+        check()
+        play.setInstallErrorCode(InstallErrorCode.ERROR_INSTALL_NOT_ALLOWED)
+        updater.restart { installFailed = true }
+        settle()
+        assertTrue(installFailed)
     }
 
     @Test fun `a failed download offers the update again`() {

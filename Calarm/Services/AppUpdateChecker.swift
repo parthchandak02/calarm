@@ -11,9 +11,10 @@ import Foundation
 @MainActor
 enum AppUpdateChecker {
     private static var isChecking = false
+    private static let session = URLSession(configuration: .ephemeral)
 
     static func checkIfDue(
-        session: URLSession = URLSession(configuration: .ephemeral),
+        session: URLSession = session,
         defaults: UserDefaults = .standard,
         now: Date = Date(),
         systemVersion: String = currentSystemVersion

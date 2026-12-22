@@ -22,11 +22,20 @@ import java.time.Instant
  * from Play (debug, staging, sideloaded) gets an error from Play and shows nothing.
  */
 class AppUpdater(private val manager: AppUpdateManager, private val rules: AppUpdate) {
-    private val _state = MutableStateFlow<AppUpdateState>(AppUpdateState.None)
+    private val _state = MutableStateFlow(rules.known())
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
+    private val _hidden = MutableStateFlow(false)
+    /** The banner was closed today; Settings still offers the update. */
+    val hidden: StateFlow<Boolean> = _hidden.asStateFlow()
+
+    private var starting = false
+
     private val listener = InstallStateUpdatedListener { install ->
-        _state.value = state(install.installStatus(), true, install.bytesDownloaded(), install.totalBytesToDownload())
+        val next = state(install.installStatus(), true, install.bytesDownloaded(), install.totalBytesToDownload())
+        // Closing "Downloading" must not also hide the restart it leads to.
+        if (next == AppUpdateState.Ready && _state.value != AppUpdateState.Ready) unhide()
+        _state.value = next
     }
 
     init {
@@ -37,32 +46,53 @@ class AppUpdater(private val manager: AppUpdateManager, private val rules: AppUp
 
     /** A failed check is not recorded, so the next time CALarm opens it tries again. */
     fun checkIfDue(now: Instant) {
+        _hidden.value = rules.isHidden(now)
         if (!rules.isCheckDue(now)) return
         manager.appUpdateInfo.addOnSuccessListener { info ->
-            val available = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+            val available = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE ||
+                info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
             val found = state(info.installStatus(), available, info.bytesDownloaded(), info.totalBytesToDownload())
             _state.value = found
-            rules.recordCheck(found, now)
+            rules.recordCheck(found, info.availableVersionCode(), now)
         }
     }
 
     /** Play's own sheet asks to confirm; [openStore] is the way out when it cannot be shown. */
     fun start(launcher: ActivityResultLauncher<IntentSenderRequest>, openStore: () -> Unit) {
-        rules.unhide()
+        if (starting) return
+        starting = true
+        unhide()
         // An AppUpdateInfo starts one flow only, so each tap asks for a fresh one.
         manager.appUpdateInfo
             .addOnSuccessListener { info ->
                 val started = info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) && runCatching {
                     manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build())
                 }.getOrDefault(false)
+                starting = false
                 if (!started) openStore()
             }
-            .addOnFailureListener { openStore() }
+            .addOnFailureListener {
+                starting = false
+                openStore()
+            }
     }
 
-    /** Closes CALarm, installs and reopens it; `RescheduleReceiver` re-arms on MY_PACKAGE_REPLACED. */
-    fun restart() {
-        manager.completeUpdate()
+    fun hideForADay(now: Instant) {
+        rules.hideForADay(now)
+        _hidden.value = true
+    }
+
+    private fun unhide() {
+        rules.unhide()
+        _hidden.value = false
+    }
+
+    /**
+     * Closes CALarm, installs and reopens it. Android keeps an app's alarms through an update; the
+     * caller makes sure none is due meanwhile. [onFailure]: a low battery or full disk, for example.
+     */
+    fun restart(onFailure: () -> Unit) {
+        manager.completeUpdate().addOnFailureListener { onFailure() }
     }
 
     companion object {

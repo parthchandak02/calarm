@@ -31,6 +31,36 @@ class RingPlanTest {
         assertNull(plan.showNow)
     }
 
+    @Test fun aSyncSecondsBeforeOrAfterARingLeavesItWithTheOS() {
+        val ring = event(id = "r_1", startMinutesFromNow = 60)
+        val fire = AlarmOffset.TEN_MINUTES.fireTime(ring.start)
+        for (offsetSeconds in listOf(-1L, 0L, 5L)) {
+            val now = fire.plusSeconds(offsetSeconds)
+            val planned = AlarmPlanner.plan(listOf(ring), now)
+            val plan = RingPlan.of(planned.groups, CountdownLead.OFF, setOf("r_1|tenMinutes"), now, planned.inFlight)
+            assertTrue("cancelled at $offsetSeconds s", plan.toCancel.isEmpty())
+            assertEquals(setOf("r_1|tenMinutes"), plan.wanted)
+            assertTrue(plan.rings.isEmpty())
+        }
+    }
+
+    @Test fun aRingInFlightIsStillCancelledWhenTurnedOffPausedOrLongOver() {
+        val ring = event(id = "r_1", startMinutesFromNow = 60)
+        val now = AlarmOffset.TEN_MINUTES.fireTime(ring.start).minusSeconds(1)
+        val previous = setOf("r_1|tenMinutes")
+        fun cancelled(plan: AlarmPlanner.Plan, at: java.time.Instant) = RingPlan.of(plan.groups, CountdownLead.OFF, previous, at, plan.inFlight).toCancel
+        assertEquals(previous, cancelled(AlarmPlanner.plan(listOf(ring.copy(alarmOffsets = emptyList())), now), now))
+        assertEquals(previous, cancelled(AlarmPlanner.plan(listOf(ring), now, now.plusSeconds(3600)), now))
+        assertEquals(previous, cancelled(AlarmPlanner.plan(listOf(ring), now.plusSeconds(120)), now.plusSeconds(120)))
+    }
+
+    @Test fun aRingNeverHandedToTheOSIsNotRecordedAsHeld() {
+        val ring = event(id = "r_1", startMinutesFromNow = 60)
+        val now = AlarmOffset.TEN_MINUTES.fireTime(ring.start).minusSeconds(1)
+        val planned = AlarmPlanner.plan(listOf(ring), now)
+        assertTrue(RingPlan.of(planned.groups, CountdownLead.OFF, emptySet(), now, planned.inFlight).wanted.isEmpty())
+    }
+
     @Test fun offLeadSetsRingsButNoCards() {
         val plan = RingPlan.of(groups(event(id = "a_1"), event(id = "b_1", startMinutesFromNow = 120)), CountdownLead.OFF, emptySet(), NOW)
         assertEquals(2, plan.rings.size)

@@ -72,6 +72,7 @@ class AlarmRingService : Service() {
         }
         val info = RingInfo.from(intent)
         ring = info
+        isRinging = true
         ServiceCompat.startForeground(
             this,
             AlarmNotifications.NOTIFICATION_ID,
@@ -213,6 +214,7 @@ class AlarmRingService : Service() {
     private fun stopRinging() {
         handler.removeCallbacks(timeout)
         ring = null
+        isRinging = false
         stopSound()
         vibrator()?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -220,6 +222,7 @@ class AlarmRingService : Service() {
     }
 
     override fun onDestroy() {
+        isRinging = false
         stopSound()
         super.onDestroy()
     }
@@ -227,6 +230,10 @@ class AlarmRingService : Service() {
     companion object {
         const val ACTION_STOP = "com.calarmapp.calarm.STOP_RINGING"
         private const val ON_CALL_VOLUME = 0.15f
+
+        /** An alarm is sounding in this process, so restarting for an update would cut it off. */
+        @Volatile var isRinging = false
+            private set
 
         fun start(context: Context, ring: RingInfo) {
             ContextCompat.startForegroundService(context, ring.writeTo(Intent(context, AlarmRingService::class.java)))

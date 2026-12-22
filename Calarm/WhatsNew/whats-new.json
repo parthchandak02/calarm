@@ -6,7 +6,8 @@
       "date": "2026-12-21",
       "notes": [
         { "title": "Tells you when an update is out", "detail": "CALarm checks the App Store once a day and links you to the new version.", "platforms": ["ios"] },
-        { "title": "Update without leaving CALarm", "detail": "CALarm checks Google Play once a day, downloads the new version while you keep using it, then restarts when you say so.", "platforms": ["android"] }
+        { "title": "Update without leaving CALarm", "detail": "CALarm checks Google Play once a day. Tap Update and it downloads while you keep using CALarm.", "platforms": ["android"] },
+        { "title": "Never drops a ring at the last second", "detail": "Opening CALarm or a calendar sync just before an alarm could cancel it. Fixed.", "platforms": ["android"] }
       ]
     },
     {

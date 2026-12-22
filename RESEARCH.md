@@ -407,8 +407,7 @@ because the platform differs (evidence: Android API reference reading, not devic
   sends `cache-control: max-age=86400`, so a prompt can trail a release by a day or so. That
   lag is useful: Siren, the usual library, waits a day by default because the store data can
   update before the binary is downloadable. **CONFIRMED** (response headers, Siren README).
-- **Siren was not adopted**: archived read-only since 2025-04-02, and the job is one request
-  and one comparison. A bare version check never prompts App Review, because the build under
+- **Siren was not adopted**: the job is one request and one comparison. A bare version check never prompts App Review, because the build under
   review is newer than the store's. One developer reports an old rejection for checking
   versions in code; no Apple statement was found either way. **REPORTED**
   ([forum thread](https://developer.apple.com/forums/thread/113983)).
@@ -420,6 +419,12 @@ because the platform differs (evidence: Android API reference reading, not devic
   `FakeAppUpdateManager` drives the whole flow in unit tests. **CONFIRMED**
   ([guide](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java),
   [testing](https://developer.android.com/guide/playcore/in-app-updates/test)).
+- **An update keeps an app's alarms but can swallow a ring due during it.** `AlarmManagerService`
+  skips a package that is being replaced when it clears alarms, but a process cannot start while
+  its package is frozen, so an alarm delivered then is dropped, and a ringing service is killed.
+  CALarm therefore refuses to restart with a ring under 10 minutes away or sounding. Play's own
+  background auto-updates carry the same small risk and are not covered. **CONFIRMED** by
+  reading AOSP 16 source, not on a device.
 - Google lists the data this library handles: device metadata, app version and installed
   modules, encrypted and deleted after a fixed period. The Play Data safety form is the
   developer's own call. **CONFIRMED**

@@ -82,7 +82,7 @@ class ScheduleRepository(context: Context) {
         if (previous.size != events.size) ActivityLog.record(store, ActivityLog.Kind.SYNC, "${events.size} events", now)
 
         val plan = AlarmPlanner.plan(events, now, preferences.pausedUntil)
-        val result = scheduler.replaceAll(plan.groups, preferences.countdownLead, now)
+        val result = scheduler.replaceAll(plan.groups, preferences.countdownLead, now, plan.inFlight)
         if (result.changed) {
             val sound = SoundPolicy.label(preferences.vibrateInsteadOfRinging, preferences.vibrateDuringDnd, AlarmRingService.isDoNotDisturbOn(appContext))
             val next = plan.groups.minByOrNull { it.fireTime }?.let { " · next ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it.fireTime.toEpochMilli()))}" }.orEmpty()

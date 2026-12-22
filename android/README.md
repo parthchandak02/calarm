@@ -1,7 +1,7 @@
 # CALarm for Android
 
 Native Kotlin + Jetpack Compose port of the iOS app. Same job: arm calendar events and ring
-the loudest alarm the platform allows. First build, not on Play yet.
+the loudest alarm the platform allows. On Google Play since 2026-12.
 
 ## How it maps to iOS
 
@@ -46,8 +46,7 @@ there has `platforms;android-37.2` and `platform-tools`, installed with Homebrew
 ## Release signing
 
 Copy `keystore.properties.example` to `keystore.properties` (gitignored, with the `.jks`) and
-`./gradlew assembleRelease` signs with it; without it the release APK is unsigned. No keystore
-exists yet: creating the Play upload key is the owner's call, and losing it locks out updates.
+`./gradlew assembleRelease` signs with it; without it the release APK is unsigned.
 
 CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any change under
 `android/`.
@@ -58,8 +57,6 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
   re-armed before the first unlock, from a plan in device-protected storage: `LockedBootReceiver`). Locked
   ring, sound in silent mode, Stop and the countdown card passed on a Galaxy S10e (Android 12),
   see RESEARCH.md § Android alarms.
-- A Play Console listing (`USE_EXACT_ALARM` and full-screen intent need
-  the alarm-app declaration there).
 - Parity work (moved-meeting continuity, missed alarms, activity log, Do Not Disturb vibrate,
   calendar-colour tint, tips) is built and unit-tested but not yet checked on a phone.
 

@@ -34,9 +34,9 @@ class AlarmScheduler(private val context: Context) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     /** Cancels every alarm this app set last time and sets the new plan. */
-    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now()): Result {
+    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now(), inFlight: Set<String> = emptySet()): Result {
         val previous = ledger.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
-        val plan = RingPlan.of(groups, lead, previous, now)
+        val plan = RingPlan.of(groups, lead, previous, now, inFlight)
         plan.toCancel.forEach { cancel(it) }
         val journal = plan.toCancel.filterNot(RingPlan::isCardKey).map {
             AlarmJournal.Entry(AlarmJournal.Kind.CANCELLED, it, now.toEpochMilli())

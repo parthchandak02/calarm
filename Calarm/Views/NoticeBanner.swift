@@ -9,6 +9,7 @@ import SwiftUI
 /// the thanks after an update, and the prompt to get one.
 struct NoticeBanner: View {
     @Environment(\.calarmTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let symbolName: String
     let title: String
@@ -32,10 +33,18 @@ struct NoticeBanner: View {
                 Text(detail)
                     .font(CalarmFont.caption)
                     .foregroundStyle(theme.textSecondary)
-                    .lineLimit(2)
-                Button(actionTitle, action: onAction)
-                    .font(CalarmFont.captionSemibold)
-                    .foregroundStyle(theme.accent)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                Button(action: onAction) {
+                    Text(actionTitle)
+                        .font(CalarmFont.captionSemibold)
+                        .foregroundStyle(theme.accent)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: CalarmTheme.bellTapSize, alignment: .top)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                // The tap area reaches past the text into the card's own padding.
+                .padding(.bottom, -20)
                     .accessibilityIdentifier(actionIdentifier)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -44,10 +53,11 @@ struct NoticeBanner: View {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(theme.textSecondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: CalarmTheme.bellTapSize, height: CalarmTheme.bellTapSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(-8)
             .accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, CalarmTheme.rowPaddingH)
