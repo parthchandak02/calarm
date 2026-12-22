@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -38,13 +39,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.alarm.AlarmNotifications
 import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.SyncWorker
+import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.Tip
 import com.calarmapp.calarm.ui.theme.CalarmTheme
 import com.calarmapp.calarm.ui.theme.LocalCalarm
+import com.google.android.play.core.install.model.ActivityResult
 import kotlinx.coroutines.delay
 import java.time.Instant
 
@@ -88,6 +92,25 @@ class MainActivity : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     permissionTick++
                     viewModel.refresh()
+                    viewModel.checkForUpdate()
+                }
+                val update by viewModel.appUpdate.collectAsStateWithLifecycle()
+                val updateHidden by viewModel.updateHidden.collectAsStateWithLifecycle()
+                // Declining Play's sheet leaves the banner as it was; only a sheet that broke needs a way out.
+                val updateFlow = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+                    if (it.resultCode == ActivityResult.RESULT_IN_APP_UPDATE_FAILED) openPlayStore()
+                }
+                val onUpdate: () -> Unit = {
+                    if (update == AppUpdateState.Ready) {
+                        viewModel.restartToUpdate(onFailure = {
+                            if (!isFinishing && !isDestroyed) {
+                                toast("Google Play could not install the update. Try it there.")
+                                openPlayStore()
+                            }
+                        })?.let(::toast)
+                    } else {
+                        viewModel.startUpdate(updateFlow, ::openPlayStore)
+                    }
                 }
                 val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                     permissionTick++
@@ -133,13 +156,15 @@ class MainActivity : ComponentActivity() {
                                 settingsOnWhatsNew = true
                                 showSettings = true
                             },
+                            update = if (updateHidden) AppUpdateState.None else update,
+                            onUpdate = onUpdate,
                         )
                     } else {
                         EventScreen(shown, now, viewModel, onBack = { openEventId = null })
                     }
                 }
                 if (showSettings) {
-                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) }, startOnWhatsNew = settingsOnWhatsNew)
+                    SettingsSheet(state, setup, now, viewModel, onFix = fix, onClose = { showSettings = false }, health = health, onFixHealth = { fixHealth(it) }, startOnWhatsNew = settingsOnWhatsNew, update = update, onUpdate = onUpdate)
                 }
             }
         }
@@ -186,6 +211,16 @@ class MainActivity : ComponentActivity() {
             )
         }
         intents.firstOrNull { runCatching { startActivity(it) }.isSuccess }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun openPlayStore() {
+        // Play may answer after this screen was closed or rebuilt; the new one has its own banner.
+        if (isFinishing || isDestroyed) return
+        val id = BuildConfig.APPLICATION_ID
+        listOf("market://details?id=$id", "https://play.google.com/store/apps/details?id=$id")
+            .firstOrNull { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }.isSuccess }
     }
 
     companion object {

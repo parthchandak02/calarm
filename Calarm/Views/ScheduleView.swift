@@ -30,6 +30,15 @@ struct ScheduleView: View {
     @State private var scheduleTips = CalarmTips.scheduleGroup(generation: CalarmTips.generation)
     @AppStorage(WhatsNew.lastSeenVersionKey) private var whatsNewLastSeen = ""
     @State private var whatsNewSheetReleases: [WhatsNewRelease]?
+    @AppStorage(AppUpdate.latestVersionKey) private var storeVersion = ""
+    @AppStorage(AppUpdate.hiddenUntilKey) private var updateHiddenUntil = 0.0
+    @Environment(\.openURL) private var openURL
+
+    private var updateToOffer: String? {
+        guard !ScreenshotMode.isEnabled,
+              !AppUpdate.isHidden(until: Date(timeIntervalSince1970: updateHiddenUntil), now: Date()) else { return nil }
+        return AppUpdate.available(latest: storeVersion, current: AppBuildInfo.marketingVersion)
+    }
 
     private var whatsNewReleases: [WhatsNewRelease] {
         WhatsNew.releasesToAnnounce(
@@ -76,7 +85,21 @@ struct ScheduleView: View {
 
                 statusBanners
 
-                if !whatsNewReleases.isEmpty {
+                if let updateToOffer {
+                    NoticeBanner(
+                        symbolName: "arrow.down.circle",
+                        title: "CALarm \(updateToOffer) is out",
+                        detail: "You have \(AppBuildInfo.marketingVersion). Please update for the latest fixes.",
+                        actionTitle: "Update in the App Store",
+                        actionIdentifier: "update.open",
+                        onAction: { openURL(AppUpdate.storeURL) },
+                        onDismiss: {
+                            withAnimation { AppUpdateChecker.hideForADay() }
+                        }
+                    )
+                    .accessibilityIdentifier("update.banner")
+                    .transition(.opacity)
+                } else if !whatsNewReleases.isEmpty {
                     WhatsNewBanner(
                         releases: whatsNewReleases,
                         onOpen: {

@@ -19,7 +19,7 @@
     </header>
     <main class="prose">
       <h1>Privacy Policy for CALarm</h1>
-      <p><strong>Last updated:</strong> December 6, 2026</p>
+      <p><strong>Last updated:</strong> December 21, 2026</p>
 
       <h2>Summary</h2>
       <p>CALarm is a calendar-aware alarm app for iOS 26 and Android. We do not sell your data. Alarm preferences stay on your device. If you connect Google Calendar, CALarm reads events directly from Google’s API using your account — we do not operate CALarm servers for calendar storage.</p>
@@ -33,10 +33,13 @@
       <p><strong>Smart arming (optional, experimental).</strong> If you turn it on, Apple’s on-device Foundation Models read your upcoming events’ details on your iPhone to suggest which ones to arm. Nothing is sent to CALarm or any server.</p>
       <p><strong>Alarm preferences.</strong> Per-event alarm settings, default alarm offset, snooze duration, theme choices, and Google calendar toggles are stored locally on your device using iOS storage (UserDefaults).</p>
 
+      <p><strong>Update check.</strong> About once a day, when you open CALarm, it asks Apple’s public App Store lookup service which version of CALarm is current, so it can tell you when you are behind. The request names only CALarm’s own App Store ID. It carries no account, calendar or device identifier, and no cookies are kept. As with any web request, Apple sees your IP address and the standard details iOS sends, such as the app and system version.</p>
+
       <h2>CALarm for Android</h2>
       <p><strong>Calendar events.</strong> With your permission (<code>READ_CALENDAR</code>), the Android app reads upcoming events from the calendars already synced to your phone, such as Google, Samsung, Exchange or Outlook accounts you added in Android or in another app. It reads them read-only, on the phone, and never uploads them. The Android app does not sign in to Google or Microsoft itself and holds no account tokens.</p>
       <p><strong>Alarms and notifications.</strong> Alarms are scheduled with Android’s <code>AlarmManager</code> on your phone. CALarm asks to post notifications, to show a full-screen alarm over the lock screen, and to start again after a restart, so alarms still ring.</p>
-      <p><strong>Stored on the phone.</strong> Per-event alarm settings, the default alarm, snooze, countdown, calendar toggles and theme are kept in CALarm’s private app storage, which Android isolates from other apps. Uninstalling the app deletes them. The Android app has no backend, analytics or advertising SDKs. Its only network request is optional: if you turn on <strong>Smart arming</strong>, it downloads its on-device language model once from CALarm’s GitHub releases. Your events are classified on the phone and never sent anywhere. You can revoke calendar or notification access in <strong>Settings → Apps → CALarm → Permissions</strong>.</p>
+      <p><strong>Stored on the phone.</strong> Per-event alarm settings, the default alarm, snooze, countdown, calendar toggles and theme are kept in CALarm’s private app storage, which Android isolates from other apps. Uninstalling the app deletes them. The Android app has no backend, analytics or advertising SDKs. The only network request it makes itself is optional: if you turn on <strong>Smart arming</strong>, it downloads its on-device language model once from CALarm’s GitHub releases. Your events are classified on the phone and never sent anywhere. You can revoke calendar or notification access in <strong>Settings → Apps → CALarm → Permissions</strong>.</p>
+      <p><strong>Update check.</strong> About once a day when you open CALarm, and each time while an update is waiting, it asks the Google Play Store app on your phone whether a newer version is out. If you tap Update, Google Play downloads and installs it. To do this, Google Play processes device details and the installed app version, under <a href="https://policies.google.com/privacy">Google’s Privacy Policy</a>. CALarm receives none of it, and your calendar is not involved.</p>
 
       <h2>Google user data</h2>
       <p>CALarm requests read-only access to Google Calendar (<code>calendar.readonly</code>) for one purpose: to show your upcoming events and schedule alarms for them on your device. Event data is used only inside the app on your iPhone. It is never sent to CALarm or any other server, sold, used for advertising, or read by people. Disconnecting Google Calendar in the app's settings, or removing CALarm at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, ends access.</p>

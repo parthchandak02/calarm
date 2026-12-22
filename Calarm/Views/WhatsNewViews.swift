@@ -35,8 +35,6 @@ enum WhatsNewLaunch {
 /// A small card under the schedule header after an update: thanks, the first few headlines,
 /// and a link to the rest. Closing it or opening the notes marks this version seen.
 struct WhatsNewBanner: View {
-    @Environment(\.calarmTheme) private var theme
-
     let releases: [WhatsNewRelease]
     let onOpen: () -> Void
     let onDismiss: () -> Void
@@ -48,41 +46,15 @@ struct WhatsNewBanner: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.subheadline)
-                .foregroundStyle(theme.accent)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Thanks for updating to \(WhatsNewLaunch.currentVersion)")
-                    .font(CalarmFont.captionSemibold)
-                    .foregroundStyle(theme.textPrimary)
-                Text(headlines)
-                    .font(CalarmFont.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(2)
-                Button("See what’s new", action: onOpen)
-                    .font(CalarmFont.captionSemibold)
-                    .foregroundStyle(theme.accent)
-                    .accessibilityIdentifier("whatsNew.open")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
-        }
-        .padding(.horizontal, CalarmTheme.rowPaddingH)
-        .padding(.vertical, 10)
-        .background(theme.surfaceStroke.opacity(0.35))
-        .accessibilityElement(children: .contain)
+        NoticeBanner(
+            symbolName: "sparkles",
+            title: "Thanks for updating to \(WhatsNewLaunch.currentVersion)",
+            detail: headlines,
+            actionTitle: "See what’s new",
+            actionIdentifier: "whatsNew.open",
+            onAction: onOpen,
+            onDismiss: onDismiss
+        )
         .accessibilityIdentifier("whatsNew.banner")
     }
 }

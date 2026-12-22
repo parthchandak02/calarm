@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.ui.EventScreen
@@ -108,6 +109,25 @@ class StoreScreenshots {
     @Test fun whatsNew() = shoot("whatsnew-banner") {
         val s = state()
         CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, whatsNew = viewModel.whatsNewReleases.take(1)) }
+    }
+
+    /** Not for the store: the update prompt and its Settings row, to check them by eye. */
+    @Test fun update() = shoot("update-banner") {
+        val s = state()
+        CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, update = AppUpdateState.Available) }
+    }
+
+    @Test fun updateReady() = shoot("update-ready") {
+        val s = state()
+        CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, update = AppUpdateState.Ready) }
+    }
+
+    @Test fun updateSettings() = shoot("update-settings") {
+        val s = state()
+        CalarmTheme(s.accent, s.appearance) {
+            ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {})
+            SettingsSheet(s, emptyList(), now, viewModel, {}, {}, update = AppUpdateState.Available)
+        }
     }
 
     @Test fun whatsNewPage() = shoot("whatsnew-page") {

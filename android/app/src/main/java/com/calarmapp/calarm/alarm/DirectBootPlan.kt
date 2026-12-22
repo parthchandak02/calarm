@@ -21,6 +21,12 @@ object DirectBootPlan {
         runCatching { prefs(context).edit { putString(KEY, BootPlan.encode(rings)) } }
     }
 
+    /** Once delivered, a ring is no longer ahead: not to a reboot, nor to the update's restart. */
+    fun remove(context: Context, key: String) {
+        val rings = load(context)
+        if (rings.any { it.key == key }) save(context, rings.filter { it.key != key })
+    }
+
     fun add(context: Context, ring: BootPlan.Ring, now: Instant = Instant.now()) {
         save(context, BootPlan.adding(ring, load(context), now))
     }

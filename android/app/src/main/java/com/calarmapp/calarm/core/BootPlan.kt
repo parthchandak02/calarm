@@ -59,12 +59,13 @@ object BootPlan {
 
     /**
      * A new calendar plan replaces the saved one, but snoozes, test rings and re-rings are not
-     * part of the calendar plan, so any still to come are kept.
+     * part of the calendar plan, so any still to come are kept. So are [held]
+     * rings, due within seconds and already with the OS: the restart guard must still see them.
      */
-    fun replacingPlan(planned: List<Ring>, saved: List<Ring>, now: Instant): List<Ring> {
+    fun replacingPlan(planned: List<Ring>, saved: List<Ring>, now: Instant, held: Set<String> = emptySet()): List<Ring> {
         val keys = planned.map { it.key }.toSet()
         val extras = upcoming(saved, now).filter { isExtra(it.key) && it.key !in keys }
-        return extras + planned
+        return saved.filter { it.key in held && it.key !in keys } + extras + planned
     }
 
     private fun isExtra(key: String): Boolean =

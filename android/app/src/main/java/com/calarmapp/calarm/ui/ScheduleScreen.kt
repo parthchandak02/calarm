@@ -1,5 +1,6 @@
 package com.calarmapp.calarm.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
+import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.ScheduleEvent
@@ -85,6 +87,8 @@ fun ScheduleScreen(
     onFixHealth: (RingHealth.Fix) -> Unit = {},
     whatsNew: List<WhatsNewRelease> = emptyList(),
     onOpenWhatsNew: () -> Unit = {},
+    update: AppUpdateState = AppUpdateState.None,
+    onUpdate: () -> Unit = {},
 ) {
     val c = LocalCalarm.current
     val zone = ZoneId.systemDefault()
@@ -110,7 +114,9 @@ fun ScheduleScreen(
                 viewModel::dismissFailures,
             )
         }
-        if (whatsNew.isNotEmpty()) {
+        if (update != AppUpdateState.None) {
+            UpdateBanner(update, onUpdate, onDismiss = viewModel::hideUpdate)
+        } else if (whatsNew.isNotEmpty()) {
             WhatsNewBanner(whatsNew, onOpen = onOpenWhatsNew, onDismiss = viewModel::markWhatsNewSeen)
         }
         Tip.current(state.tipsDone, SetupStep.CALENDAR !in setup, state.events.any { it.isUpcoming(now) })?.let { tip ->
@@ -227,7 +233,30 @@ private fun Banner(title: String, detail: String, action: String, onClick: () ->
 
 /** iOS `WhatsNewBanner`: thanks, the first headlines, and a link to the rest. Closing or opening it marks the version seen. */
 @Composable
-private fun WhatsNewBanner(releases: List<WhatsNewRelease>, onOpen: () -> Unit, onDismiss: () -> Unit) {
+private fun WhatsNewBanner(releases: List<WhatsNewRelease>, onOpen: () -> Unit, onDismiss: () -> Unit) = NoticeBanner(
+    icon = R.drawable.ic_sparkles,
+    title = "Thanks for updating to ${BuildConfig.VERSION_NAME.substringBefore('-')}",
+    detail = WhatsNew.headlines(releases),
+    action = "See what’s new",
+    onAction = onOpen,
+    onDismiss = onDismiss,
+)
+
+/** Google Play gives apps the new version's code but not its name, so unlike iOS this cannot say which version is out. */
+@Composable
+private fun UpdateBanner(update: AppUpdateState, onUpdate: () -> Unit, onDismiss: () -> Unit) {
+    val current = BuildConfig.VERSION_NAME.substringBefore('-')
+    when (update) {
+        AppUpdateState.None -> Unit
+        AppUpdateState.Available -> NoticeBanner(R.drawable.ic_download, "A new CALarm is out", "You have $current. Please update for the latest fixes.", "Update", onUpdate, onDismiss)
+        is AppUpdateState.Downloading -> NoticeBanner(R.drawable.ic_download, "Downloading the update", update.percent?.let { "$it% done. You can keep using CALarm." } ?: "You can keep using CALarm.", null, {}, onDismiss)
+        AppUpdateState.Ready -> NoticeBanner(R.drawable.ic_download, "The update is ready", "CALarm closes for a moment to install it. Your alarms stay set.", "Restart CALarm", onUpdate, onDismiss)
+    }
+}
+
+/** iOS `NoticeBanner`: an icon, two lines, one link and a close button. */
+@Composable
+private fun NoticeBanner(@DrawableRes icon: Int, title: String, detail: String, action: String?, onAction: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalCalarm.current
     Row(
         Modifier.fillMaxWidth().background(c.surfaceStroke.copy(alpha = c.surfaceStroke.alpha * 0.35f))
@@ -235,11 +264,13 @@ private fun WhatsNewBanner(releases: List<WhatsNewRelease>, onOpen: () -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_sparkles), null, Modifier.padding(top = 1.dp).size(16.dp), tint = c.accent)
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), null, Modifier.padding(top = 1.dp).size(16.dp), tint = c.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Thanks for updating to ${BuildConfig.VERSION_NAME.substringBefore('-')}", style = CalarmType.caption, color = c.textPrimary)
-            Text(WhatsNew.headlines(releases), style = CalarmType.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("See what’s new", style = CalarmType.caption, color = c.accent, modifier = Modifier.clickable(onClick = onOpen).padding(vertical = 2.dp))
+            Text(title, style = CalarmType.caption, color = c.textPrimary)
+            Text(detail, style = CalarmType.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (action != null) {
+                Text(action, style = CalarmType.caption, color = c.accent, modifier = Modifier.clickable(onClick = onAction).padding(vertical = 2.dp))
+            }
         }
         Box(
             Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onDismiss).semantics { contentDescription = "Dismiss" },

@@ -3,7 +3,15 @@ package com.calarmapp.calarm.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.AlarmScheduler
+import com.calarmapp.calarm.alarm.DirectBootPlan
+import com.calarmapp.calarm.core.AppUpdate
+import com.calarmapp.calarm.core.AppUpdateState
+import com.calarmapp.calarm.data.AppUpdater
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.calarmapp.calarm.core.AlarmSound
 import com.calarmapp.calarm.core.ActivityLog
 import com.calarmapp.calarm.core.AlarmJournal
@@ -130,6 +138,29 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         repository.store.putString(WhatsNew.LAST_SEEN_KEY, BuildConfig.VERSION_NAME)
         _whatsNew.value = emptyList()
     }
+
+    private val updater = AppUpdater(AppUpdateManagerFactory.create(app), AppUpdate(repository.store, BuildConfig.VERSION_CODE))
+    val appUpdate: StateFlow<AppUpdateState> = updater.state
+    val updateHidden: StateFlow<Boolean> = updater.hidden
+
+    /** On every open; Google Play itself is asked at most once a day while CALarm is up to date. */
+    fun checkForUpdate() = updater.checkIfDue(Instant.now())
+
+    fun startUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>, openStore: () -> Unit) = updater.start(launcher, openStore)
+
+    /** Returns why not yet, when an alarm is ringing or close; otherwise restarts and returns null. */
+    fun restartToUpdate(onFailure: () -> Unit): String? {
+        if (AlarmRingService.isRinging) return "An alarm is ringing. Stop it, then restart CALarm."
+        // The boot plan also holds snoozes, re-rings and test rings, which the schedule does not.
+        val rings = DirectBootPlan.load(getApplication()).map { it.fireTime }
+        AppUpdate.ringTooCloseToRestart(rings, Instant.now())?.let {
+            return "An alarm is set for ${it.shortTimeText()}. Restart CALarm after it rings."
+        }
+        updater.restart(onFailure)
+        return null
+    }
+
+    fun hideUpdate() = updater.hideForADay(Instant.now())
 
     fun refresh() = reload(reportAlarmChanges = true)
 
@@ -311,6 +342,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        updater.close()
         smartArmingJob?.cancel()
     }
 

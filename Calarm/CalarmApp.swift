@@ -35,6 +35,9 @@ struct CalarmApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                     Task { await scheduleStore.refreshOnForeground() }
+                    if !ScreenshotMode.isEnabled {
+                        Task { await AppUpdateChecker.checkIfDue() }
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                     scheduleStore.handleSignificantTimeChange()

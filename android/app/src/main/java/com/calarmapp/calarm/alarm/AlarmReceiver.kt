@@ -25,6 +25,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 } else {
                     AlarmRingService.start(context, ring)
                 }
+                DirectBootPlan.remove(context, ring.key)
                 NextAlarmWidgets.refreshAsync(context, goAsync())
             }
             ACTION_COUNTDOWN -> {

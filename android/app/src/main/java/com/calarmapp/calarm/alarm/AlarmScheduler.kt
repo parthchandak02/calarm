@@ -34,9 +34,9 @@ class AlarmScheduler(private val context: Context) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     /** Cancels every alarm this app set last time and sets the new plan. */
-    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now()): Result {
+    fun replaceAll(groups: List<AlarmGrouping.Group>, lead: CountdownLead, now: Instant = Instant.now(), inFlight: Set<String> = emptySet()): Result {
         val previous = ledger.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
-        val plan = RingPlan.of(groups, lead, previous, now)
+        val plan = RingPlan.of(groups, lead, previous, now, inFlight)
         plan.toCancel.forEach { cancel(it) }
         val journal = plan.toCancel.filterNot(RingPlan::isCardKey).map {
             AlarmJournal.Entry(AlarmJournal.Kind.CANCELLED, it, now.toEpochMilli())
@@ -76,7 +76,7 @@ class AlarmScheduler(private val context: Context) {
             runCatching { setCard(card.key, ringInfo(card.group.primary.key, card.group), card.start) }
         }
         ledger.edit { putStringSet(KEY_SCHEDULED, plan.wanted) }
-        DirectBootPlan.save(context, BootPlan.replacingPlan(armed.map(RingInfo::toBootRing), DirectBootPlan.load(context), now))
+        DirectBootPlan.save(context, BootPlan.replacingPlan(armed.map(RingInfo::toBootRing), DirectBootPlan.load(context), now, plan.held))
         AlarmJournal.record(store, journal, now)
         return Result(count, failures, plan.toCancel.isNotEmpty() || (plan.wanted - previous).isNotEmpty())
     }
