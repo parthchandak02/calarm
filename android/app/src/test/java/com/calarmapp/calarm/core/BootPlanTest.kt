@@ -64,4 +64,11 @@ class BootPlanTest {
         val planned = listOf(ring("e1_100|0", 30))
         assertEquals(listOf(reRing) + planned, BootPlan.replacingPlan(planned, listOf(spent, reRing), NOW))
     }
+
+    @Test fun aRingHeldByTheOSStaysInThePlanUntilItIsDelivered() {
+        val at = java.time.Instant.ofEpochSecond(1_800_000_000)
+        val due = BootPlan.Ring("a_1|tenMinutes", "Standup", at.plusSeconds(600), at.minusSeconds(1))
+        val stale = due.copy(key = "gone_1|tenMinutes")
+        assertEquals(listOf(due), BootPlan.replacingPlan(emptyList(), listOf(due, stale), at, held = setOf(due.key)))
+    }
 }

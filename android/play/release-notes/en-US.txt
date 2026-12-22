@@ -1,2 +1,2 @@
 • Update without leaving CALarm
-• Never drops a ring at the last second
+• Fixed a last-second lost ring

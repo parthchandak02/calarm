@@ -14,7 +14,7 @@ enum AppUpdateChecker {
     private static let session = URLSession(configuration: .ephemeral)
 
     static func checkIfDue(
-        session: URLSession = session,
+        session: URLSession? = nil,
         defaults: UserDefaults = .standard,
         now: Date = Date(),
         systemVersion: String = currentSystemVersion
@@ -26,7 +26,7 @@ enum AppUpdateChecker {
         defer { isChecking = false }
 
         // A failed lookup is not recorded, so the next time CALarm opens it tries again.
-        guard let (data, response) = try? await session.data(from: AppUpdate.lookupURL),
+        guard let (data, response) = try? await (session ?? Self.session).data(from: AppUpdate.lookupURL),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let store = AppUpdate.parse(data) else { return }
 

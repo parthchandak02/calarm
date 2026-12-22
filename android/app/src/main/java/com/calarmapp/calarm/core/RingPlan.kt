@@ -19,6 +19,8 @@ object RingPlan {
         val showNow: Card?,
         val toCancel: Set<String>,
         val wanted: Set<String>,
+        /** In flight and already with the OS. */
+        val held: Set<String> = emptySet(),
     )
 
     fun isCardKey(key: String): Boolean = key.startsWith(CARD_PREFIX)
@@ -28,13 +30,15 @@ object RingPlan {
         val rings = sorted.associateBy { it.primary.key }
         val starts = CountdownWindow.starts(sorted.map { it.fireTime }, lead, now)
         val cards = sorted.zip(starts).mapNotNull { (group, start) -> start?.let { Card(CARD_PREFIX + group.primary.key, group, it) } }
-        val wanted = rings.keys + cards.map { it.key } + (previous intersect inFlight)
+        val wanted = rings.keys + cards.map { it.key }
+        val held = previous intersect inFlight
         return Result(
             rings = rings,
             futureCards = cards.filter { it.start.isAfter(now) },
             showNow = cards.filter { !it.start.isAfter(now) }.minByOrNull { it.group.fireTime },
-            toCancel = previous - wanted,
-            wanted = wanted,
+            toCancel = previous - wanted - held,
+            wanted = wanted + held,
+            held = held,
         )
     }
 }

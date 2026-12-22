@@ -16,7 +16,7 @@
 ![Live Activities](https://img.shields.io/badge/Live%20Activities-Dynamic%20Island-111111?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-111111?style=flat-square&logo=android&logoColor=white)
 [![App Store](https://img.shields.io/badge/App%20Store-free-555555?style=flat-square&logo=appstore&logoColor=white)](https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619)
-![Google Play](https://img.shields.io/badge/Google%20Play-coming%20soon-555555?style=flat-square&logo=googleplay&logoColor=white)
+[![Google Play](https://img.shields.io/badge/Google%20Play-available-555555?style=flat-square&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.calarmapp.calarm)
 ![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)
 
 </h6>
@@ -47,7 +47,7 @@ as the Clock app. CALarm connects that to your calendar, and does the same on An
 with the phone's alarm stream.
 
 **Get it:** free on the [App Store](https://apps.apple.com/us/app/calarm-calendar-alarms/id6787163619)
-for iPhone (iOS 26+). The Android app is in Google Play review and coming soon.
+for iPhone (iOS 26+), and on [Google Play](https://play.google.com/store/apps/details?id=com.calarmapp.calarm) for Android 10 or later.
 
 ## How it works
 

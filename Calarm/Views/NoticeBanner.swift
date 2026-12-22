@@ -43,8 +43,8 @@ struct NoticeBanner: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                // The tap area reaches past the text into the card's own padding.
-                .padding(.bottom, -20)
+                // One short line leaves spare height in the 44 pt tap area; wrapped large text does not.
+                .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? 0 : -20)
                     .accessibilityIdentifier(actionIdentifier)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

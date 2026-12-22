@@ -103,8 +103,10 @@ class MainActivity : ComponentActivity() {
                 val onUpdate: () -> Unit = {
                     if (update == AppUpdateState.Ready) {
                         viewModel.restartToUpdate(onFailure = {
-                            toast("Google Play could not install the update. Try it there.")
-                            openPlayStore()
+                            if (!isFinishing && !isDestroyed) {
+                                toast("Google Play could not install the update. Try it there.")
+                                openPlayStore()
+                            }
                         })?.let(::toast)
                     } else {
                         viewModel.startUpdate(updateFlow, ::openPlayStore)

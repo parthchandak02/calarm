@@ -76,7 +76,7 @@ class AlarmScheduler(private val context: Context) {
             runCatching { setCard(card.key, ringInfo(card.group.primary.key, card.group), card.start) }
         }
         ledger.edit { putStringSet(KEY_SCHEDULED, plan.wanted) }
-        DirectBootPlan.save(context, BootPlan.replacingPlan(armed.map(RingInfo::toBootRing), DirectBootPlan.load(context), now))
+        DirectBootPlan.save(context, BootPlan.replacingPlan(armed.map(RingInfo::toBootRing), DirectBootPlan.load(context), now, plan.held))
         AlarmJournal.record(store, journal, now)
         return Result(count, failures, plan.toCancel.isNotEmpty() || (plan.wanted - previous).isNotEmpty())
     }

@@ -25,7 +25,7 @@ class AppUpdater(private val manager: AppUpdateManager, private val rules: AppUp
     private val _state = MutableStateFlow(rules.known())
     val state: StateFlow<AppUpdateState> = _state.asStateFlow()
 
-    private val _hidden = MutableStateFlow(false)
+    private val _hidden = MutableStateFlow(rules.isHidden(Instant.now()))
     /** The banner was closed today; Settings still offers the update. */
     val hidden: StateFlow<Boolean> = _hidden.asStateFlow()
 
