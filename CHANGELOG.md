@@ -15,7 +15,7 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
-## Unreleased — 2026-12-21
+## Build 20261223.0332 — 2026-12-21
 
 ### Added
 
