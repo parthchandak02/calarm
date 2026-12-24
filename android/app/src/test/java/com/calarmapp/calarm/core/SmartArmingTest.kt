@@ -249,6 +249,34 @@ class SmartArmingTest {
         assertTrue(SmartArming.run(listOf(input("a")), emptyList(), model, timeoutMillis = 50).isEmpty())
     }
 
+    @Test fun aNoToAnEventEditedMeanwhileIsDropped() {
+        val asked = input("a", "Focus time")
+        val edited = input("a", "Interview")
+        val no = SmartArmingDecision(false, "focus", SmartArming.inputKey(asked), maySilence = true)
+        val yes = SmartArmingDecision(true, "call", SmartArming.inputKey(asked))
+        val none = emptyMap<String, SmartArmingDecision>()
+        assertEquals(mapOf("a" to no), SmartArming.current(mapOf("a" to no), listOf(asked)))
+        assertEquals(none, SmartArming.current(mapOf("a" to no), listOf(edited)))
+        assertEquals("a yes stands", mapOf("a" to yes), SmartArming.current(mapOf("a" to yes), listOf(edited)))
+        assertEquals("no longer open", none, SmartArming.current(mapOf("a" to yes), emptyList()))
+    }
+
+    @Test fun hiddenTitlesKeepTheDefaultAlarm() {
+        for (title in listOf("Busy", " busy ", "Untitled", "(No title)", "", "Private appointment")) {
+            assertTrue(title, SmartArmingInput.of(event(title = title)).isBusyOnly)
+        }
+        for (title in listOf("Busy bees playdate", "Private lesson", "Standup")) {
+            assertFalse(title, SmartArmingInput.of(event(title = title)).isBusyOnly)
+        }
+        assertTrue(SmartArmingInput.of(event().copy(isTitleHidden = true)).isBusyOnly)
+        assertFalse("must not start hiding rows", event().copy(isTitleHidden = true).isBusyOnly)
+    }
+
+    @Test fun anEchoedFormatIsNotAnAnswer() {
+        assertNull(SmartArming.parse("SKIP|ARM"))
+        assertNull(SmartArming.parse("ARM | SKIP"))
+    }
+
     @Test fun runStopsAtTheLimit() = runBlocking {
         val model = SmartArmingModel { "ARM|x" }
         assertEquals(2, SmartArming.run((0 until 5).map { input("e$it") }, emptyList(), model, limit = 2).size)

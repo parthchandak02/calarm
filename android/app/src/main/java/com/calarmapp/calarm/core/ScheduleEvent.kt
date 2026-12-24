@@ -16,6 +16,8 @@ data class ScheduleEvent(
     val alarmOffsets: List<AlarmOffset> = emptyList(),
     val isDeclined: Boolean = false,
     val isBusyOnly: Boolean = false,
+    /** From a calendar shared as free/busy only: smart arming cannot judge it. */
+    val isTitleHidden: Boolean = false,
     /** Attendees, organiser, RSVP and repetition, for smart arming only. */
     val facts: MeetingFacts = MeetingFacts(),
     /** What smart arming decided and why, while that is what decides. */

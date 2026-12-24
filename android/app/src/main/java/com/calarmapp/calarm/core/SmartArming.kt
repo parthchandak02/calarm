@@ -38,7 +38,7 @@ data class SmartArmingInput(
             start = event.start,
             durationMinutes = Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
             facts = event.facts,
-            isBusyOnly = event.isBusyOnly,
+            isBusyOnly = event.isBusyOnly || event.isTitleHidden || SmartArming.hidesTitle(event.title),
         )
     }
 }
@@ -228,6 +228,26 @@ object SmartArming {
         return if (stale.isEmpty()) stored else stored - stale
     }
 
+    /**
+     * Fresh answers that still describe an open event. The event may have been edited while the
+     * model was thinking, and a "no" to what it used to be must not silence what it is now. A
+     * "yes" stands: at worst it rings.
+     */
+    fun current(fresh: Map<String, SmartArmingDecision>, open: List<SmartArmingInput>): Map<String, SmartArmingDecision> {
+        val keys = open.associate { it.occurrenceId to inputKey(it) }
+        return fresh.filter { (id, decision) -> keys[id]?.let { decision.arm || decision.inputKey == it } == true }
+    }
+
+    /**
+     * Titles calendars put in place of one they hide or that was never given. The model has
+     * nothing to judge by, so its no must not silence these; the same list as iOS.
+     */
+    fun hidesTitle(title: String): Boolean = title.trim().lowercase(Locale.ROOT) in PLACEHOLDER_TITLES
+
+    private val PLACEHOLDER_TITLES = setOf(
+        "", "busy", "untitled", "(no title)", "no title", "private", "private event", "private appointment", "private meeting",
+    )
+
     // Prompt
 
     /** Fewer examples on a small context window (iOS passes the system model's context size). */
@@ -272,6 +292,9 @@ object SmartArming {
             val line = rawLine.trim().trim('`', '*', '"', '\'', ' ').trim()
             if ('|' !in line) continue
             val fields = line.split('|')
+            // "SKIP|ARM" is the answer format echoed back, not an answer.
+            val verbs = fields.map { it.trim().uppercase(Locale.ROOT) }
+            if ("ARM" in verbs && "SKIP" in verbs) return null
             for ((index, field) in fields.withIndex()) {
                 val arm = when (field.trim().trim('*', '`', '"', '\'', '.', ' ').uppercase(Locale.ROOT)) {
                     "ARM" -> true

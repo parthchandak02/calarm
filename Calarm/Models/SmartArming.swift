@@ -252,6 +252,27 @@ nonisolated enum SmartArming {
         return result
     }
 
+    /// Fresh answers that still describe an open event. The event may have been edited while the
+    /// model was thinking, and a "no" to what it used to be must not silence what it is now. A
+    /// "yes" stands: at worst it rings.
+    static func current(_ fresh: [String: SmartArmingDecision], for open: [SmartArmingInput]) -> [String: SmartArmingDecision] {
+        let keys = Dictionary(open.map { ($0.occurrenceID, inputKey($0)) }, uniquingKeysWith: { first, _ in first })
+        return fresh.filter { id, decision in
+            guard let key = keys[id] else { return false }
+            return decision.arm || decision.inputKey == key
+        }
+    }
+
+    /// Titles calendars put in place of one they hide or that was never given. The model has
+    /// nothing to judge by, so its no must not silence these; the same list as Android.
+    static func hidesTitle(_ title: String) -> Bool {
+        placeholderTitles.contains(title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    private static let placeholderTitles: Set<String> = [
+        "", "busy", "untitled", "(no title)", "no title", "private", "private event", "private appointment", "private meeting",
+    ]
+
     // MARK: Prompt
 
     /// Fewer examples on a small context window. The 3B model's is 4096 tokens on iOS 26.0–26.3.
