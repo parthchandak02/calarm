@@ -216,17 +216,17 @@ final class SeriesArmingEditorTests: XCTestCase {
         XCTAssertFalse(preferences.hasUserChoice(for: "google.other_1900000000.0", seriesID: nil))
     }
 
-    func testSyncKeepsASeriesWhileItAppearsAndDropsItAfterThirtyDaysAway() {
+    func testSyncKeepsASeriesWhileItAppearsAndDropsItAfterOverAYearAway() {
         _ = armSeries([.tenMinutes])
         let later = Date().addingTimeInterval(60 * 24 * 3600)
 
         preferences.recordSeenSeries([series], now: later)
         XCTAssertNotNil(preferences.seriesOffsets(for: series))
 
-        preferences.recordSeenSeries([], now: later.addingTimeInterval(29 * 24 * 3600))
+        preferences.recordSeenSeries([], now: later.addingTimeInterval(399 * 24 * 3600))
         XCTAssertNotNil(preferences.seriesOffsets(for: series))
 
-        preferences.recordSeenSeries([], now: later.addingTimeInterval(31 * 24 * 3600))
+        preferences.recordSeenSeries([], now: later.addingTimeInterval(401 * 24 * 3600))
         XCTAssertNil(preferences.seriesOffsets(for: series))
     }
 }
