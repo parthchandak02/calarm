@@ -387,17 +387,17 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
                     .heightIn(min = 44.dp)
                     .clickable(onClick = onOpen)
                     .padding(vertical = 12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}${event.smartReason?.let { ", armed by smart arming: $it" }.orEmpty()}" },
+                    .semantics(mergeDescendants = true) { contentDescription = "${event.title}, ${event.start.shortTimeText()}, ${if (missed) "alarm missed" else label}${event.smartMark?.let { ", ${it.spoken}" }.orEmpty()}" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(event.start.shortTimeText(), style = CalarmType.time, color = ink, maxLines = 1, modifier = Modifier.width(78.dp))
                 Column(Modifier.weight(1f)) {
                     Text(event.title, style = CalarmType.boardTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    event.smartReason?.let {
+                    event.smartMark?.let {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(12.dp), tint = c.accent)
-                            Text(it, style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(12.dp), tint = if (it.armed) c.accent else c.textSecondary)
+                            Text(it.rowText, style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

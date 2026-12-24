@@ -104,8 +104,8 @@ struct EventDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             SettingsSectionHeader(title: "Alarms", theme: theme)
 
-            if let note = store.smartArmNote(for: event.id) {
-                Label(note, systemImage: "sparkles")
+            if let mark = store.smartArmingMark(for: event.id) {
+                Label(SmartArmingReport.eventNote(mark), systemImage: "sparkles")
                     .font(CalarmFont.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

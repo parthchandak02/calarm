@@ -44,28 +44,32 @@ nonisolated struct SmartArmingReport: Equatable, Sendable {
             return SmartArmingReport(status: "Nothing to decide: no events \(window).", items: [])
         }
 
-        let open = SmartArming.eligible(inWindow, now: now)
-        guard !open.isEmpty else {
-            return SmartArmingReport(status: nothingToDecide(inWindow, window: window, defaultAlarm: defaultAlarm), items: [])
-        }
-
+        let open = inWindow.filter { !$0.hasUserChoice && !$0.isDeclined && !$0.keepsDefault }
+            .sorted { $0.input.startDate < $1.input.startDate }
         var items: [Item] = []
         var latest: TimeInterval?
-        for input in open {
+        for input in open.map(\.input) {
             guard let decision = decisions[input.occurrenceID],
                   !SmartArming.needsClassification(decision, inputKey: SmartArming.inputKey(input)) else { continue }
             items.append(Item(id: input.occurrenceID, title: input.title, armed: decision.arm, reason: decision.reason))
             if let decidedAt = decision.decidedAt { latest = max(latest ?? decidedAt, decidedAt) }
         }
-        let armed = items.count(where: \.armed)
-        let waiting = open.count - items.count
+        let decided = Set(items.map(\.id))
+        let waiting = SmartArming.eligible(open, now: now).filter { !decided.contains($0.occurrenceID) }.count
+        guard !items.isEmpty || waiting > 0 else {
+            return SmartArmingReport(status: nothingToDecide(inWindow, window: window), items: [])
+        }
 
+        let armed = items.count(where: \.armed)
         var sentences: [String] = []
         if !items.isEmpty {
-            sentences.append("Armed \(armed) and left \(items.count - armed) off, of the events \(window) that had no alarm.")
+            sentences.append("Armed \(armed) and left \(items.count - armed) off, of the events \(window) you haven’t set yourself.")
         }
         if waiting > 0 {
             sentences.append("Still to check: \(events(waiting)) \(window), the next time CALarm syncs while open.")
+            if let defaultAlarm {
+                sentences.append("Until then your default alarm (\(defaultAlarm)) rings.")
+            }
         }
         if let latest {
             sentences.append("Last decision \(timeText(latest, timeZone: timeZone, locale: locale)).")
@@ -74,33 +78,26 @@ nonisolated struct SmartArmingReport: Equatable, Sendable {
     }
 
     /// Says who already decided, so an idle feature does not look broken.
-    private static func nothingToDecide(_ inWindow: [SmartArmingCandidate], window: String, defaultAlarm: String?) -> String {
+    private static func nothingToDecide(_ inWindow: [SmartArmingCandidate], window: String) -> String {
         let byUser = inWindow.count(where: \.hasUserChoice)
         let rest = inWindow.filter { !$0.hasUserChoice }
-        let byDefault = rest.count(where: \.isArmedWithoutModel)
-        let declined = rest.count - byDefault
+        let declined = rest.count(where: \.isDeclined)
+        let busy = rest.filter { !$0.isDeclined && $0.keepsDefault }.count
 
-        let alarm = defaultAlarm.map { "your default alarm (\($0))" } ?? "your default alarm"
         var parts: [String] = []
-        if byDefault > 0 {
-            parts.append("\(byDefault) already \(byDefault == 1 ? "rings" : "ring") from \(alarm)")
-        }
         if byUser > 0 { parts.append("\(byUser) you set yourself") }
         if declined > 0 { parts.append("\(declined) you declined") }
-
-        var text = byDefault == inWindow.count && byDefault > 1
-            ? "Nothing to decide. All \(byDefault) events \(window) already ring from \(alarm)."
-            : "Nothing to decide. Of the \(events(inWindow.count)) \(window), \(parts.joined(separator: ", "))."
-        if byDefault > 0 {
-            text += " Smart arming only looks at events with no alarm. With the default alarm OFF it would choose, and events it leaves off would not ring."
-        }
-        return text
+        if busy > 0 { parts.append("\(busy) shared only as busy, so your default alarm rings") }
+        guard !parts.isEmpty else { return "Nothing to decide right now." }
+        return "Nothing to decide. Of the \(events(inWindow.count)) \(window), \(parts.joined(separator: ", "))."
     }
 
-    /// Event detail's line for an event the model armed.
-    static func eventNote(reason: String, decidedAt: TimeInterval?, timeZone: TimeZone = .current, locale: Locale = .current) -> String {
-        let when = decidedAt.map { " \(timeText($0, timeZone: timeZone, locale: locale))" } ?? ""
-        return "Armed by smart arming\(when): \(reason). Turn it off and it stays off."
+    /// Event detail's line for an event the model decided.
+    static func eventNote(_ mark: SmartArmingMark, timeZone: TimeZone = .current, locale: Locale = .current) -> String {
+        let when = mark.decidedAt.map { " \(timeText($0, timeZone: timeZone, locale: locale))" } ?? ""
+        return mark.armed
+            ? "Armed by smart arming\(when): \(mark.reason). Turn it off and it stays off."
+            : "Left off by smart arming\(when): \(mark.reason). It will not ring unless you add an alarm."
     }
 
     private static func events(_ count: Int) -> String {

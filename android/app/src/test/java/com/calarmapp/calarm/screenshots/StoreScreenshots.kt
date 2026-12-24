@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArmingMark
 import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.ui.EventScreen
@@ -120,8 +121,9 @@ class StoreScreenshots {
     /** Not for the store: Smart arming's row, event line and Settings report, to check them by eye. */
     private val smartEvents = events.map {
         when (it.id) {
-            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartReason = "live meeting with others", smartDecidedAt = now.epochSecond)
-            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartReason = "appointment with a person", smartDecidedAt = now.epochSecond)
+            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "live meeting with others", now.epochSecond))
+            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "appointment with a person", now.epochSecond))
+            "3_c" -> it.copy(alarmOffsets = emptyList(), smartMark = SmartArmingMark(false, "personal lunch", now.epochSecond))
             else -> it
         }
     }
@@ -138,12 +140,8 @@ class StoreScreenshots {
 
     @Test fun smartReport() = shoot("smart-report") {
         val s = state(CalarmAccent.VIOLET)
-        val busy = SmartArmingReport(
-            "Nothing to decide. All 8 events in the next 7 days already ring from your default alarm (1 minute before). Smart arming only looks at events with no alarm. With the default alarm OFF it would choose, and events it leaves off would not ring.",
-            emptyList(),
-        )
         val worked = SmartArmingReport(
-            "Armed 2 and left 1 off, of the events in the next 7 days that had no alarm. Last decision Wed 9:17 AM.",
+            "Armed 2 and left 1 off, of the events in the next 7 days you haven’t set yourself. Last decision Wed 9:17 AM.",
             listOf(
                 SmartArmingReport.Item("a", "Design review", true, "live meeting with others"),
                 SmartArmingReport.Item("b", "Dentist", true, "appointment with a person"),
@@ -153,7 +151,6 @@ class StoreScreenshots {
         CalarmTheme(s.accent, s.appearance) {
             Column(Modifier.padding(16.dp)) {
                 SmartArmingReportSection(worked)
-                SmartArmingReportSection(busy)
             }
         }
     }

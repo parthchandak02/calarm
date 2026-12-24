@@ -143,14 +143,11 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         return if (override.copy(ringWhenDeclined = null) != EventOverride()) emptyList() else null
     }
 
-    /** What actually rings: stored or default offsets after the declined-meeting rule, plus any alarm smart arming added. */
+    /** What actually rings: stored or default offsets after the declined-meeting rule, then what smart arming decided. */
     fun effectiveAlarmOffsets(occurrenceId: String, isDeclined: Boolean, seriesId: String? = null): List<AlarmOffset> =
         SmartArming.offsets(
             baseAlarmOffsets(occurrenceId, isDeclined, seriesId),
-            hasUserChoice = hasUserChoice(occurrenceId, seriesId),
-            isDeclined = isDeclined,
-            enabled = smartArmingEnabled,
-            decision = smartArmingDecisions[occurrenceId],
+            smartArmingEffect(occurrenceId, isDeclined, seriesId),
             autoOffset = defaultOffset.enablingFallback,
         )
 
@@ -181,21 +178,23 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             ?: emptyList()
         set(value) = store.putString(SmartArming.KEY_EXAMPLES, json.encodeToString(ListSerializer(SmartArmingExample.serializer()), value))
 
-    /** The model's reason, only while its arm is what actually rings. */
-    fun smartArmReason(occurrenceId: String, isDeclined: Boolean, seriesId: String? = null): String? {
-        val decision = smartArmingDecisions[occurrenceId]
-        val applies = SmartArming.applies(
-            baseOffsetsEmpty = baseAlarmOffsets(occurrenceId, isDeclined, seriesId).isEmpty(),
-            hasUserChoice = hasUserChoice(occurrenceId, seriesId),
-            isDeclined = isDeclined,
-            enabled = smartArmingEnabled,
-            decision = decision,
-        )
-        return if (applies) decision?.reason else null
+    private fun smartArmingEffect(occurrenceId: String, isDeclined: Boolean, seriesId: String?): SmartArmingEffect =
+        SmartArming.effect(hasUserChoice(occurrenceId, seriesId), isDeclined, smartArmingEnabled, smartArmingDecisions[occurrenceId])
+
+    /** The model's answer, only while it is what decides: an alarm it rings, or a default alarm it left off. */
+    fun smartArmingMark(occurrenceId: String, isDeclined: Boolean, seriesId: String? = null): SmartArmingMark? {
+        val decision = smartArmingDecisions[occurrenceId] ?: return null
+        val decides = when (smartArmingEffect(occurrenceId, isDeclined, seriesId)) {
+            SmartArmingEffect.NONE -> false
+            SmartArmingEffect.ARMED -> true
+            SmartArmingEffect.SILENCED -> baseAlarmOffsets(occurrenceId, isDeclined, seriesId).isNotEmpty()
+        }
+        return if (decides) SmartArmingMark(decision.arm, decision.reason, decision.decidedAt) else null
     }
 
-    fun isArmedWithoutModel(occurrenceId: String, isDeclined: Boolean, seriesId: String? = null): Boolean =
-        baseAlarmOffsets(occurrenceId, isDeclined, seriesId).isNotEmpty()
+    /** The earliest ring without the model, for choosing what to ask it about. */
+    fun leadWithoutModelSeconds(occurrenceId: String, isDeclined: Boolean, seriesId: String? = null): Long? =
+        baseAlarmOffsets(occurrenceId, isDeclined, seriesId).maxOfOrNull { it.leadSeconds }
 
     /** Arming a series is the user's choice for each occurrence in it, so smart arming stays out. */
     fun hasUserChoice(occurrenceId: String, seriesId: String?): Boolean =

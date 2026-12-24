@@ -84,8 +84,8 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                     )
                 }
                 if (event.isDeclined) Text("You declined this meeting.", style = CalarmType.subheadline, color = c.textSecondary)
-                event.smartReason?.let {
-                    IconLine(R.drawable.ic_sparkles, SmartArmingReport.eventNote(it, event.smartDecidedAt))
+                event.smartMark?.let {
+                    IconLine(R.drawable.ic_sparkles, SmartArmingReport.eventNote(it))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

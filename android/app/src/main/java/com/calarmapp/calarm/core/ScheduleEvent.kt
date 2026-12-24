@@ -18,10 +18,8 @@ data class ScheduleEvent(
     val isBusyOnly: Boolean = false,
     /** Attendees, organiser, RSVP and repetition, for smart arming only. */
     val facts: MeetingFacts = MeetingFacts(),
-    /** Why smart arming armed it, while that alarm still stands. */
-    val smartReason: String? = null,
-    /** When it did, in Unix time. */
-    val smartDecidedAt: Long? = null,
+    /** What smart arming decided and why, while that is what decides. */
+    val smartMark: SmartArmingMark? = null,
     /** Names the series when the event repeats ([SeriesArming]), null for a one-off. */
     val seriesId: String? = null,
     /** Every occurrence of the series is armed. */

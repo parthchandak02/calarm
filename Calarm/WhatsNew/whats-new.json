@@ -5,8 +5,8 @@
       "version": "1.0.5",
       "date": "2026-12-24",
       "notes": [
-        { "title": "See what Smart arming did", "detail": "A sparkle and a short reason sit under each event it armed. Open the event for when and why." },
-        { "title": "Smart arming explains itself", "detail": "Settings → Alarms lists what it armed and left off, or says why it had nothing to decide." }
+        { "title": "Smart arming now decides", "detail": "With it on, on-device AI picks which events ring, whatever your default alarm is. The rest stay silent. What you set yourself always wins." },
+        { "title": "See what Smart arming did", "detail": "A sparkle and a short reason sit under each event it armed or left off, with the full list in Settings → Alarms." }
       ]
     },
     {

@@ -2,11 +2,14 @@
 //  SmartArming.swift
 //  Calarm
 //
-//  Settings → Alarms → Smart arming: the on-device language model picks upcoming meetings
-//  worth an alarm. It can only add one. An event the user armed or disarmed by hand keeps
-//  that choice, declined meetings stay silent, and a model that is missing, refuses, fails
-//  or times out changes nothing. A wrong answer costs at most an extra ring, never a
-//  missed meeting (STATUS.md, Direction: a model deciding to skip an alarm was rejected).
+//  Settings → Alarms → Smart arming: while it is on, the on-device language model decides
+//  which upcoming events ring, whatever the default alarm is (owner's call, 2026-12-24; until
+//  1.0.5 it could only add alarms). A yes rings at the default alarm's time, a no is silent.
+//
+//  A silent meeting is this app's worst outcome, so a no counts only when the model really
+//  gave one about this exact event. No answer yet, a refusal, a failure, a timeout, a model
+//  that went away, an event that changed since, or one shared only as "busy" all leave the
+//  default alarm ringing. An event the user set by hand keeps their choice.
 //
 //  Everything here is pure; the model sits behind `SmartArmingClassifier`.
 //
@@ -41,8 +44,30 @@ nonisolated struct SmartArmingCandidate: Equatable, Sendable {
     /// The user armed, disarmed, paused or re-timed it by hand.
     let hasUserChoice: Bool
     let isDeclined: Bool
-    /// It already rings without the model (the default alarm, say).
-    let isArmedWithoutModel: Bool
+    /// How long before the start it rings without the model (the default alarm, say), or nil
+    /// when nothing else rings it.
+    let leadWithoutModel: TimeInterval?
+
+    /// Its title is hidden, so the model has nothing to judge: it may add an alarm here, but
+    /// never take the default one away.
+    var keepsDefault: Bool { input.isBusyOnly && leadWithoutModel != nil }
+}
+
+/// What the model's answer does to one event right now.
+nonisolated enum SmartArmingEffect: Equatable, Sendable {
+    case none
+    case armed
+    case silenced
+}
+
+/// The model's answer as the schedule and the event page show it, only while it decides.
+nonisolated struct SmartArmingMark: Equatable, Sendable {
+    let armed: Bool
+    let reason: String
+    let decidedAt: TimeInterval?
+
+    var rowText: String { armed ? reason : "left off: \(reason)" }
+    var spoken: String { armed ? "armed by smart arming: \(reason)" : "left off by smart arming: \(reason)" }
 }
 
 nonisolated struct SmartArmingDecision: Codable, Equatable, Sendable {
@@ -52,6 +77,9 @@ nonisolated struct SmartArmingDecision: Codable, Equatable, Sendable {
     let inputKey: String
     /// Unix time of the answer. Nil for answers saved before 1.0.5.
     var decidedAt: TimeInterval?
+    /// Whether a skip may silence the default alarm. Nil for answers saved before 1.0.5, when
+    /// a skip promised to change nothing; those are asked again.
+    var maySilence: Bool?
 }
 
 /// A choice the user made by hand, shown to the model so it follows their habits.
@@ -125,48 +153,43 @@ nonisolated enum SmartArming {
 
     // MARK: Applying decisions
 
-    /// Whether a stored decision arms this event. Only an event nothing else rings, that the
-    /// user never touched and did not decline, can be armed by the model.
-    static func applies(
-        baseOffsetsEmpty: Bool,
+    /// `modelAvailable` is false when the model can no longer be asked: its yeses stand, its
+    /// noes stop silencing.
+    static func effect(
         hasUserChoice: Bool,
         isDeclined: Bool,
         enabled: Bool,
+        modelAvailable: Bool,
         decision: SmartArmingDecision?
-    ) -> Bool {
-        enabled && baseOffsetsEmpty && !hasUserChoice && !isDeclined && decision?.arm == true
+    ) -> SmartArmingEffect {
+        guard enabled, !hasUserChoice, !isDeclined, let decision else { return .none }
+        if decision.arm { return .armed }
+        return modelAvailable && decision.maySilence == true ? .silenced : .none
     }
 
-    static func offsets<Offset>(
-        _ base: [Offset],
-        hasUserChoice: Bool,
-        isDeclined: Bool,
-        enabled: Bool,
-        decision: SmartArmingDecision?,
-        autoOffset: Offset
-    ) -> [Offset] {
-        applies(
-            baseOffsetsEmpty: base.isEmpty,
-            hasUserChoice: hasUserChoice,
-            isDeclined: isDeclined,
-            enabled: enabled,
-            decision: decision
-        ) ? [autoOffset] : base
+    static func offsets<Offset>(_ base: [Offset], effect: SmartArmingEffect, autoOffset: Offset) -> [Offset] {
+        switch effect {
+        case .none: base
+        case .armed: base.isEmpty ? [autoOffset] : base
+        case .silenced: []
+        }
     }
 
     // MARK: Choosing what to ask
 
-    /// Upcoming, in the horizon, untouched by the user, not declined and not already ringing.
-    /// Nearest first.
+    /// Upcoming, in the horizon, untouched by the user and not declined. Nearest first. One
+    /// whose alarm is about to ring or has rung is left alone: a late "no" would cancel a
+    /// ringing or snoozed alarm.
     static func eligible(_ candidates: [SmartArmingCandidate], now: Date, horizon: TimeInterval = SmartArming.horizon) -> [SmartArmingInput] {
         candidates
             .filter { candidate in
                 let start = candidate.input.startDate
-                return start > now.addingTimeInterval(60)
+                let ring = start.addingTimeInterval(-(candidate.leadWithoutModel ?? 0))
+                return ring > now.addingTimeInterval(60)
                     && start <= now.addingTimeInterval(horizon)
                     && !candidate.hasUserChoice
                     && !candidate.isDeclined
-                    && !candidate.isArmedWithoutModel
+                    && !candidate.keepsDefault
             }
             .map(\.input)
             .sorted { $0.startDate < $1.startDate }
@@ -177,7 +200,7 @@ nonisolated enum SmartArming {
     static func needsClassification(_ decision: SmartArmingDecision?, inputKey: String) -> Bool {
         guard let decision else { return true }
         if decision.arm { return false }
-        return decision.inputKey != inputKey
+        return decision.maySilence == nil || decision.inputKey != inputKey
     }
 
     /// New answers over stored ones, except that a stored arm is never replaced.
@@ -215,6 +238,18 @@ nonisolated enum SmartArming {
             hash = hash &* 0x0000_0100_0000_01b3
         }
         return String(hash, radix: 16)
+    }
+
+    /// Stored answers without the skips whose event has changed since, so an edited event rings
+    /// by default until the model has seen it as it is now.
+    static func droppingStaleSkips(_ stored: [String: SmartArmingDecision], for inputs: [SmartArmingInput]) -> [String: SmartArmingDecision] {
+        var result = stored
+        for input in inputs {
+            if let decision = stored[input.occurrenceID], !decision.arm, decision.inputKey != inputKey(input) {
+                result[input.occurrenceID] = nil
+            }
+        }
+        return result
     }
 
     // MARK: Prompt
@@ -312,7 +347,8 @@ nonisolated enum SmartArming {
                 arm: answer.arm,
                 reason: cleanReason(answer.reason),
                 inputKey: inputKey(input),
-                decidedAt: Date().timeIntervalSince1970
+                decidedAt: Date().timeIntervalSince1970,
+                maySilence: !input.isBusyOnly
             )
         }
         return decisions

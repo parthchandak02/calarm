@@ -1,3 +1,3 @@
-See what Smart arming did. A sparkle and a short reason sit under each event it armed. Open the event for when and why.
+Smart arming now decides. With it on, on-device AI picks which events ring, whatever your default alarm is. The rest stay silent. What you set yourself always wins.
 
-Smart arming explains itself. Settings → Alarms lists what it armed and left off, or says why it had nothing to decide.
+See what Smart arming did. A sparkle and a short reason sit under each event it armed or left off, with the full list in Settings → Alarms.

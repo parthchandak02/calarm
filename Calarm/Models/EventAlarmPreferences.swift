@@ -72,10 +72,7 @@ final class EventAlarmPreferences {
     func effectiveAlarmOffsets(for occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> [AlarmOffsetOption] {
         SmartArming.offsets(
             baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID),
-            hasUserChoice: hasUserChoice(for: occurrenceID, seriesID: seriesID),
-            isDeclined: isDeclined,
-            enabled: smartArmingEnabled,
-            decision: smartArmingDecisions[occurrenceID],
+            effect: smartArmingEffect(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID),
             autoOffset: defaultAlarmOffset.enablingFallback
         )
     }
@@ -91,6 +88,9 @@ final class EventAlarmPreferences {
     }
 
     // MARK: Smart arming
+
+    /// Set by the store from `SmartArmingModel`.
+    var smartArmingModelAvailable = true
 
     var smartArmingEnabled: Bool {
         get { CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled) }
@@ -113,22 +113,33 @@ final class EventAlarmPreferences {
         set { CalarmPersistence.encode(newValue, forKey: CalarmPersistence.Key.smartArmingExamples) }
     }
 
-    /// The model's reason, only while its arm is what actually rings.
-    func smartArmReason(for occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> String? {
-        let decision = smartArmingDecisions[occurrenceID]
-        guard SmartArming.applies(
-            baseOffsetsEmpty: baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty,
+    private func smartArmingEffect(for occurrenceID: String, isDeclined: Bool, seriesID: String?) -> SmartArmingEffect {
+        SmartArming.effect(
             hasUserChoice: hasUserChoice(for: occurrenceID, seriesID: seriesID),
             isDeclined: isDeclined,
             enabled: smartArmingEnabled,
-            decision: decision
-        ) else { return nil }
-        return decision?.reason
+            modelAvailable: smartArmingModelAvailable,
+            decision: smartArmingDecisions[occurrenceID]
+        )
     }
 
-    /// Whether the event rings without the model, for choosing what to ask it about.
-    func isArmedWithoutModel(_ occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> Bool {
-        !baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty
+    /// The model's answer, only while it is what decides: an alarm it rings, or a default
+    /// alarm it left off.
+    func smartArmingMark(for occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> SmartArmingMark? {
+        guard let decision = smartArmingDecisions[occurrenceID] else { return nil }
+        switch smartArmingEffect(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID) {
+        case .none:
+            return nil
+        case .silenced where baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty:
+            return nil
+        case .armed, .silenced:
+            return SmartArmingMark(armed: decision.arm, reason: decision.reason, decidedAt: decision.decidedAt)
+        }
+    }
+
+    /// The earliest ring without the model, for choosing what to ask it about.
+    func leadWithoutModel(_ occurrenceID: String, isDeclined: Bool, seriesID: String? = nil) -> TimeInterval? {
+        baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).map(\.leadTime).max()
     }
 
     /// Arming a series is the user's choice for each occurrence in it, so smart arming stays out.

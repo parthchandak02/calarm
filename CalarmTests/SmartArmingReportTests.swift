@@ -11,38 +11,36 @@ final class SmartArmingReportTests: XCTestCase {
     override func setUp() async throws { TestPersistence.reset() }
     override func tearDown() async throws { TestPersistence.reset() }
 
-    private func candidate(_ id: String, inHours hours: Double = 3, mine: Bool = false, declined: Bool = false, armed: Bool = false) -> SmartArmingCandidate {
+    private func candidate(_ id: String, inHours hours: Double = 3, mine: Bool = false, declined: Bool = false, lead: TimeInterval? = nil, busy: Bool = false) -> SmartArmingCandidate {
         SmartArmingCandidate(
             input: SmartArmingInput(
                 occurrenceID: id, title: id, calendarTitle: "Personal",
                 startDate: now.addingTimeInterval(hours * 3600), durationMinutes: 30,
-                facts: MeetingFacts(), isBusyOnly: false
+                facts: MeetingFacts(), isBusyOnly: busy
             ),
-            hasUserChoice: mine, isDeclined: declined, isArmedWithoutModel: armed
+            hasUserChoice: mine, isDeclined: declined, leadWithoutModel: lead
         )
     }
 
     private func decision(_ candidate: SmartArmingCandidate, arm: Bool, _ reason: String, key: String? = nil, at: TimeInterval? = nil) -> SmartArmingDecision {
-        SmartArmingDecision(arm: arm, reason: reason, inputKey: key ?? SmartArming.inputKey(candidate.input), decidedAt: at)
+        SmartArmingDecision(arm: arm, reason: reason, inputKey: key ?? SmartArming.inputKey(candidate.input), decidedAt: at, maySilence: true)
     }
 
     private func make(_ candidates: [SmartArmingCandidate], _ decisions: [String: SmartArmingDecision] = [:], defaultAlarm: String? = nil) -> SmartArmingReport {
         SmartArmingReport.make(candidates: candidates, decisions: decisions, defaultAlarm: defaultAlarm, now: now, timeZone: utc, locale: english)
     }
 
-    func testADefaultAlarmThatRingsEverythingIsNamed() {
-        let report = make([candidate("a", armed: true), candidate("b", armed: true)], defaultAlarm: "1 minute before")
+    func testADefaultAlarmLeavesTheModelDeciding() {
+        let report = make([candidate("a", lead: 60), candidate("b", lead: 60)], defaultAlarm: "1 minute before")
         XCTAssertEqual(
             report.status,
-            "Nothing to decide. All 2 events in the next 7 days already ring from your default alarm (1 minute before). "
-                + "Smart arming only looks at events with no alarm. With the default alarm OFF it would choose, and events it leaves off would not ring."
+            "Still to check: 2 events in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings."
         )
-        XCTAssertTrue(report.items.isEmpty)
     }
 
     func testNothingToDecideSaysWhoDecided() {
-        let report = make([candidate("a", mine: true, armed: true), candidate("b", mine: true), candidate("c", declined: true)])
-        XCTAssertEqual(report.status, "Nothing to decide. Of the 3 events in the next 7 days, 2 you set yourself, 1 you declined.")
+        let report = make([candidate("a", mine: true, lead: 600), candidate("b", mine: true), candidate("c", declined: true), candidate("d", lead: 60, busy: true)])
+        XCTAssertEqual(report.status, "Nothing to decide. Of the 4 events in the next 7 days, 2 you set yourself, 1 you declined, 1 shared only as busy, so your default alarm rings.")
     }
 
     func testNoEventsInTheWindow() {
@@ -59,15 +57,19 @@ final class SmartArmingReportTests: XCTestCase {
             "b": decision(b, arm: false, "errand", at: 1_799_990_000),
             "changed": decision(changed, arm: false, "stale", key: "old"),
             "mine": decision(mine, arm: true, "yours now"),
-        ])
+        ], defaultAlarm: "1 minute before")
         XCTAssertEqual(report.items.map(\.id), ["b", "a"])
         XCTAssertEqual(report.items.map(\.detail), ["Left off: errand", "Armed: client call"])
-        XCTAssertTrue(report.status.hasPrefix("Armed 1 and left 1 off, of the events in the next 7 days that had no alarm. Still to check: 1 event in the next 7 days, the next time CALarm syncs while open. Last decision Fri"), report.status)
+        XCTAssertTrue(report.status.hasPrefix("Armed 1 and left 1 off, of the events in the next 7 days you haven’t set yourself. Still to check: 1 event in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings. Last decision Fri"), report.status)
     }
 
     func testEventNoteSaysWhenAndWhy() {
-        XCTAssertEqual(SmartArmingReport.eventNote(reason: "client call", decidedAt: nil), "Armed by smart arming: client call. Turn it off and it stays off.")
-        XCTAssertTrue(SmartArmingReport.eventNote(reason: "client call", decidedAt: 1_800_000_000, timeZone: utc, locale: english).hasPrefix("Armed by smart arming Fri"))
+        let armed = SmartArmingMark(armed: true, reason: "client call", decidedAt: nil)
+        XCTAssertEqual(SmartArmingReport.eventNote(armed), "Armed by smart arming: client call. Turn it off and it stays off.")
+        let left = SmartArmingMark(armed: false, reason: "errand", decidedAt: 1_800_000_000)
+        let note = SmartArmingReport.eventNote(left, timeZone: utc, locale: english)
+        XCTAssertTrue(note.hasPrefix("Left off by smart arming Fri"), note)
+        XCTAssertTrue(note.hasSuffix(": errand. It will not ring unless you add an alarm."), note)
     }
 
     func testAnswersSavedBeforeTheTimeWasKeptStillLoad() throws {
