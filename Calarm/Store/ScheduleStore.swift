@@ -540,6 +540,23 @@ final class ScheduleStore: ObservableObject {
         return preferences.smartArmReason(for: eventID, isDeclined: event.isDeclined, seriesID: event.seriesID)
     }
 
+    /// Event detail's line under Alarms, for an event the model armed.
+    func smartArmNote(for eventID: String) -> String? {
+        smartArmReason(for: eventID).map {
+            SmartArmingReport.eventNote(reason: $0, decidedAt: preferences.smartArmingDecisions[eventID]?.decidedAt)
+        }
+    }
+
+    /// Settings → Alarms, under Smart arming.
+    var smartArmingReport: SmartArmingReport {
+        SmartArmingReport.make(
+            candidates: smartArmingCandidates,
+            decisions: preferences.smartArmingDecisions,
+            defaultAlarm: defaultAlarmOffset == .noAlarm ? nil : defaultAlarmOffset.title,
+            now: Date()
+        )
+    }
+
     // MARK: Every occurrence
 
     func isSeriesArmed(for eventID: String) -> Bool {
@@ -582,17 +599,8 @@ final class ScheduleStore: ObservableObject {
         preferences.recordSmartArmingChoice(title: event.title, armed: event.alarmEnabled)
     }
 
-    /// Foreground only: the model is rate-limited in the background, and a sync from the
-    /// morning refresh task must not spend that budget. One run at a time; whatever it does
-    /// not reach, a later sync does.
-    private func runSmartArmingIfNeeded() {
-        guard smartArmingEnabled, !ScreenshotMode.isEnabled, smartArmingTask == nil,
-              UIApplication.shared.applicationState == .active else { return }
-        refreshSmartArmingAvailability()
-        guard let classifier = SmartArmingModel.classifier() else { return }
-
-        let stored = preferences.smartArmingDecisions
-        let candidates = events.map { event in
+    private var smartArmingCandidates: [SmartArmingCandidate] {
+        events.map { event in
             SmartArmingCandidate(
                 input: SmartArmingInput(
                     occurrenceID: event.id,
@@ -608,7 +616,19 @@ final class ScheduleStore: ObservableObject {
                 isArmedWithoutModel: preferences.isArmedWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID)
             )
         }
-        let pending = SmartArming.eligible(candidates, now: Date()).filter {
+    }
+
+    /// Foreground only: the model is rate-limited in the background, and a sync from the
+    /// morning refresh task must not spend that budget. One run at a time; whatever it does
+    /// not reach, a later sync does.
+    private func runSmartArmingIfNeeded() {
+        guard smartArmingEnabled, !ScreenshotMode.isEnabled, smartArmingTask == nil,
+              UIApplication.shared.applicationState == .active else { return }
+        refreshSmartArmingAvailability()
+        guard let classifier = SmartArmingModel.classifier() else { return }
+
+        let stored = preferences.smartArmingDecisions
+        let pending = SmartArming.eligible(smartArmingCandidates, now: Date()).filter {
             SmartArming.needsClassification(stored[$0.occurrenceID], inputKey: SmartArming.inputKey($0))
         }
         guard !pending.isEmpty else { return }

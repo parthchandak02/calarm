@@ -38,6 +38,7 @@ class ScheduleRepository(context: Context) {
 
     fun load(now: Instant = Instant.now()): List<ScheduleEvent> {
         val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.disabledCalendarIds)
+        val decisions = preferences.smartArmingDecisions
         val events = raw.map {
             ScheduleEvent(
                 id = it.occurrenceId,
@@ -52,6 +53,7 @@ class ScheduleRepository(context: Context) {
                 isDeclined = it.isDeclined,
                 facts = it.facts,
                 smartReason = preferences.smartArmReason(it.occurrenceId, it.isDeclined, it.seriesId),
+                smartDecidedAt = decisions[it.occurrenceId]?.decidedAt,
                 seriesId = it.seriesId,
                 seriesArmed = preferences.seriesOffsets(it.seriesId) != null,
                 skippedInSeries = preferences.isSkippedInSeries(it.occurrenceId, it.seriesId),

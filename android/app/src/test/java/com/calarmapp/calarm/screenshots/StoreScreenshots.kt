@@ -2,18 +2,24 @@ package com.calarmapp.calarm.screenshots
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.ui.EventScreen
 import com.calarmapp.calarm.ui.ScheduleScreen
 import com.calarmapp.calarm.ui.ScheduleUiState
 import com.calarmapp.calarm.ui.ScheduleViewModel
 import com.calarmapp.calarm.ui.SettingsSheet
+import com.calarmapp.calarm.ui.SmartArmingReportSection
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import com.calarmapp.calarm.ui.theme.CalarmTheme
@@ -109,6 +115,47 @@ class StoreScreenshots {
     @Test fun whatsNew() = shoot("whatsnew-banner") {
         val s = state()
         CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, whatsNew = viewModel.whatsNewReleases.take(1)) }
+    }
+
+    /** Not for the store: Smart arming's row, event line and Settings report, to check them by eye. */
+    private val smartEvents = events.map {
+        when (it.id) {
+            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartReason = "live meeting with others", smartDecidedAt = now.epochSecond)
+            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartReason = "appointment with a person", smartDecidedAt = now.epochSecond)
+            else -> it
+        }
+    }
+
+    @Test fun smartSchedule() = shoot("smart-schedule") {
+        val s = state(CalarmAccent.VIOLET).copy(events = smartEvents)
+        CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}) }
+    }
+
+    @Test fun smartEvent() = shoot("smart-event") {
+        val s = state(CalarmAccent.VIOLET)
+        CalarmTheme(s.accent, s.appearance) { EventScreen(smartEvents[1], now, viewModel) {} }
+    }
+
+    @Test fun smartReport() = shoot("smart-report") {
+        val s = state(CalarmAccent.VIOLET)
+        val busy = SmartArmingReport(
+            "Nothing to decide. All 8 events in the next 7 days already ring from your default alarm (1 minute before). Smart arming only looks at events with no alarm. With the default alarm OFF it would choose, and events it leaves off would not ring.",
+            emptyList(),
+        )
+        val worked = SmartArmingReport(
+            "Armed 2 and left 1 off, of the events in the next 7 days that had no alarm. Last decision Wed 9:17 AM.",
+            listOf(
+                SmartArmingReport.Item("a", "Design review", true, "live meeting with others"),
+                SmartArmingReport.Item("b", "Dentist", true, "appointment with a person"),
+                SmartArmingReport.Item("c", "Water plants", false, "personal reminder"),
+            ),
+        )
+        CalarmTheme(s.accent, s.appearance) {
+            Column(Modifier.padding(16.dp)) {
+                SmartArmingReportSection(worked)
+                SmartArmingReportSection(busy)
+            }
+        }
     }
 
     /** Not for the store: the update prompt and its Settings row, to check them by eye. */

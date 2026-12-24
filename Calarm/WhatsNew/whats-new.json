@@ -2,6 +2,14 @@
   "_comment": "What users see after an update and in Settings → What's new, on iPhone and Android. The one source: iOS bundles this file, Android reads it as an asset, and scripts/whats-new.py writes the App Store and Play release notes from it. Newest version first. A note without \"platforms\" is on both; otherwise list \"ios\" and/or \"android\". Keep titles to a few words and details to one short sentence.",
   "versions": [
     {
+      "version": "1.0.5",
+      "date": "2026-12-24",
+      "notes": [
+        { "title": "See what Smart arming did", "detail": "A sparkle and a short reason sit under each event it armed. Open the event for when and why." },
+        { "title": "Smart arming explains itself", "detail": "Settings → Alarms lists what it armed and left off, or says why it had nothing to decide." }
+      ]
+    },
+    {
       "version": "1.0.4",
       "date": "2026-12-21",
       "notes": [

@@ -507,10 +507,14 @@ private struct EventRow: View {
                             .foregroundStyle(rowColor)
                             .lineLimit(1)
                         if let smartReason {
-                            Text("AI · \(smartReason)")
-                                .font(CalarmFont.boardDetail)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .foregroundStyle(theme.accent)
+                                Text(smartReason)
+                                    .foregroundStyle(theme.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            .font(CalarmFont.boardDetail)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

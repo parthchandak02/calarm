@@ -41,7 +41,13 @@ data class SmartArmingCandidate(
 )
 
 @Serializable
-data class SmartArmingDecision(val arm: Boolean, val reason: String, val inputKey: String)
+data class SmartArmingDecision(
+    val arm: Boolean,
+    val reason: String,
+    val inputKey: String,
+    /** Unix time of the answer. Null for answers saved before 1.0.5. */
+    val decidedAt: Long? = null,
+)
 
 /** A choice the user made by hand, shown to the model so it follows their habits. */
 @Serializable
@@ -259,7 +265,7 @@ object SmartArming {
                 null
             }
             val verdict = text?.let(::parse) ?: continue
-            decisions[input.occurrenceId] = SmartArmingDecision(verdict.arm, verdict.reason, inputKey(input))
+            decisions[input.occurrenceId] = SmartArmingDecision(verdict.arm, verdict.reason, inputKey(input), Instant.now().epochSecond)
         }
         return decisions
     }

@@ -214,6 +214,10 @@ struct SettingsAlarmsPage: View {
             .padding(.top, 10)
             .fixedSize(horizontal: false, vertical: true)
             .onAppear { store.refreshSmartArmingAvailability() }
+
+        if store.smartArmingAvailability.isAvailable, store.smartArmingEnabled {
+            SmartArmingReportView(report: store.smartArmingReport)
+        }
     }
 
     /// The day alarms resume: the pause ends at local midnight starting it.

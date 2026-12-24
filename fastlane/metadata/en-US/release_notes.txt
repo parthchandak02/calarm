@@ -1,1 +1,3 @@
-Tells you when an update is out. CALarm checks the App Store once a day and links you to the new version.
+See what Smart arming did. A sparkle and a short reason sit under each event it armed. Open the event for when and why.
+
+Smart arming explains itself. Settings → Alarms lists what it armed and left off, or says why it had nothing to decide.

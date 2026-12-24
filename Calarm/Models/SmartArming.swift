@@ -50,6 +50,8 @@ nonisolated struct SmartArmingDecision: Codable, Equatable, Sendable {
     let reason: String
     /// `SmartArming.inputKey` of the event the model saw. A skip is asked again once it changes.
     let inputKey: String
+    /// Unix time of the answer. Nil for answers saved before 1.0.5.
+    var decidedAt: TimeInterval?
 }
 
 /// A choice the user made by hand, shown to the model so it follows their habits.
@@ -309,7 +311,8 @@ nonisolated enum SmartArming {
             decisions[input.occurrenceID] = SmartArmingDecision(
                 arm: answer.arm,
                 reason: cleanReason(answer.reason),
-                inputKey: inputKey(input)
+                inputKey: inputKey(input),
+                decidedAt: Date().timeIntervalSince1970
             )
         }
         return decisions

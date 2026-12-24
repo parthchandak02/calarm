@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-23** — update this date whenever you change this file.
+**Last updated: 2026-12-24** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -23,7 +23,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
-| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.4 / Android 1.0.4 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
+| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.5 / Android 1.0.5 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
@@ -232,8 +232,9 @@ features or redesign until Gate 1 has data.
   from the repo release `model-gemma3-1b-calarm-v1` (576 MB, SHA-256 in
   `SmartArmingModelSource`). Owner's rules: LLM only, no keyword rules; same answers on both
   platforms (holdout agreement 84%, kappa 0.56; see `scripts/smart-arming-eval/results/report.md`).
-  To check on device: turn it on, confirm the download on Android, AI rows read "AI · …", a
-  hand disarm sticks, S10e speed (1.6 s/event on the Mac CPU). Retrain with
+  To check on device: set Default alarm to OFF (with a default set, every new event already
+  rings and the model has nothing to decide; Settings says so since 1.0.5), turn it on, confirm
+  the download on Android, armed rows show a sparkle and the reason, a hand disarm sticks, S10e speed (1.6 s/event on the Mac CPU). Retrain with
   `scripts/smart-arming-eval/finetune.sh` when the shared rules change.
 - **Merged 2026-12-13 in PR 27 (not yet on a phone; Mac mini: iOS 432 tests, Android 221 tests, builds and lint pass):** ring again if unanswered (iOS: a backup alarm at
   ring + 3 + N min for the 8 soonest rings, cancelled by Stop/Snooze; Android: 3-min ring then one

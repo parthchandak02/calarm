@@ -15,6 +15,18 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-24
+
+### Added
+
+- **Smart arming shows what it did, on both platforms.** A sparkle and the model's reason sit
+  under each event it armed (replacing the plain "AI · reason" line; the owner chose this over a
+  tap-for-why sheet and a header list, 2026-12-24), and the event page adds when. Settings →
+  Alarms lists its armed and left-off decisions, or says why it had nothing to do. The common
+  case is a default alarm other than OFF, which already rings every new event, so the model is
+  never asked. Wording is pure and shared: `SmartArmingReport`. Decisions now store `decidedAt`.
+  Starts 1.0.5.
+
 ## Build 20261223.0332 — 2026-12-21
 
 ### Added

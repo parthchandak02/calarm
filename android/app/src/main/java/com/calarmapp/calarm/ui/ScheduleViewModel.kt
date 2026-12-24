@@ -31,6 +31,7 @@ import com.calarmapp.calarm.core.SmartArmingInput
 import com.calarmapp.calarm.core.ModelDownload
 import com.calarmapp.calarm.core.ModelDownloadSnapshot
 import com.calarmapp.calarm.core.SmartArmingModelSource
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.data.GemmaModel
 import com.calarmapp.calarm.data.ModelDownloadWorker
@@ -86,6 +87,7 @@ data class ScheduleUiState(
     /** Settings offers smart arming only on phones with the RAM to run the model. */
     val smartArmingOffered: Boolean = false,
     val smartArmingModel: SmartArmingModelState = SmartArmingModelState.Absent,
+    val smartArmingReport: SmartArmingReport? = null,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
@@ -173,6 +175,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
             val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()) }
             val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
+            val report = withContext(Dispatchers.IO) { smartArmingReport(snapshot.events) }
             val previous = _state.value
             _state.value = ScheduleUiState(
                 events = snapshot.events,
@@ -207,6 +210,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 smartArming = prefs.smartArmingEnabled,
                 smartArmingOffered = previous.smartArmingOffered,
                 smartArmingModel = previous.smartArmingModel,
+                smartArmingReport = report,
             )
             runSmartArming()
         }
@@ -282,6 +286,36 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun smartArmingCandidates(events: List<ScheduleEvent>): List<SmartArmingCandidate> =
+        events.map { event ->
+            SmartArmingCandidate(
+                input = SmartArmingInput(
+                    occurrenceId = event.id,
+                    title = event.title,
+                    calendarTitle = event.calendarTitle,
+                    start = event.start,
+                    durationMinutes = java.time.Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
+                    facts = event.facts,
+                    isBusyOnly = event.isBusyOnly,
+                ),
+                hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
+                isDeclined = event.isDeclined,
+                isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined, event.seriesId),
+            )
+        }
+
+    /** Settings → Alarms, under Smart arming; null while it is off. */
+    private fun smartArmingReport(events: List<ScheduleEvent>): SmartArmingReport? {
+        if (!prefs.smartArmingEnabled) return null
+        val default = prefs.defaultOffset
+        return SmartArmingReport.make(
+            smartArmingCandidates(events),
+            prefs.smartArmingDecisions,
+            defaultAlarm = default.title.takeIf { default != AlarmOffset.NO_ALARM },
+            now = Instant.now(),
+        )
+    }
+
     /**
      * Asks Gemma about each untouched, unarmed upcoming event, from the view model only, so it
      * runs while CALarm is on screen and never from a background sync. The engine is loaded for
@@ -296,23 +330,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val events = _state.value.events
             val (pending, examples) = withContext(Dispatchers.IO) {
                 val stored = prefs.smartArmingDecisions
-                val candidates = events.map { event ->
-                    SmartArmingCandidate(
-                        input = SmartArmingInput(
-                            occurrenceId = event.id,
-                            title = event.title,
-                            calendarTitle = event.calendarTitle,
-                            start = event.start,
-                            durationMinutes = java.time.Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
-                            facts = event.facts,
-                            isBusyOnly = event.isBusyOnly,
-                        ),
-                        hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
-                        isDeclined = event.isDeclined,
-                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined, event.seriesId),
-                    )
-                }
-                SmartArming.eligible(candidates, now).filter {
+                SmartArming.eligible(smartArmingCandidates(events), now).filter {
                     SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it))
                 } to prefs.smartArmingExamples
             }
@@ -333,7 +351,12 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
                 added.size
             }
-            if (armed > 0) reload(reportAlarmChanges = false)
+            if (armed > 0) {
+                reload(reportAlarmChanges = false)
+            } else {
+                val report = withContext(Dispatchers.IO) { smartArmingReport(_state.value.events) }
+                _state.value = _state.value.copy(smartArmingReport = report)
+            }
         }
     }
 
