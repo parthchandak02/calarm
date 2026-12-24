@@ -507,12 +507,12 @@ private struct EventRow: View {
                             .foregroundStyle(rowColor)
                             .lineLimit(1)
                         if let smartMark {
-                            HStack(spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Image(systemName: "sparkles")
                                     .foregroundStyle(smartMark.armed ? theme.accent : theme.textSecondary)
                                 Text(smartMark.rowText)
                                     .foregroundStyle(theme.textSecondary)
-                                    .lineLimit(1)
+                                    .lineLimit(2)
                             }
                             .font(CalarmFont.boardDetail)
                         }

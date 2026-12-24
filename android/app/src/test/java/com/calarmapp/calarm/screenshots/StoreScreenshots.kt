@@ -2,13 +2,17 @@ package com.calarmapp.calarm.screenshots
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.ScheduleEvent
@@ -24,6 +28,7 @@ import com.calarmapp.calarm.ui.SmartArmingReportSection
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import com.calarmapp.calarm.ui.theme.CalarmTheme
+import com.calarmapp.calarm.ui.theme.LocalCalarm
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -57,6 +62,9 @@ class StoreScreenshots {
     @Before fun setUp() {
         assumeTrue(System.getProperty("calarm.screenshots") == "true")
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        // The manifest turns off WorkManager's own start-up, and the view model asks for it.
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        if (!WorkManager.isInitialized()) WorkManager.initialize(context, Configuration.Builder().build())
     }
 
     private fun at(dayOffset: Long, h: Int, m: Int): Instant = today.plusDays(dayOffset).atTime(LocalTime.of(h, m)).atZone(zone).toInstant()
@@ -149,7 +157,7 @@ class StoreScreenshots {
             ),
         )
         CalarmTheme(s.accent, s.appearance) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxSize().background(LocalCalarm.current.background).padding(16.dp)) {
                 SmartArmingReportSection(worked)
             }
         }
