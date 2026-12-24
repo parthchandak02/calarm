@@ -157,17 +157,17 @@ class SeriesArmingTest {
         assertFalse(prefs.hasUserChoice("other_1", null))
     }
 
-    @Test fun syncKeepsASeriesWhileItAppearsAndDropsItAfterThirtyDaysAway() {
+    @Test fun syncKeepsASeriesWhileItAppearsAndDropsItAfterOverAYearAway() {
         armSeries(listOf(AlarmOffset.TEN_MINUTES))
         val later = NOW.plus(Duration.ofDays(60))
 
         prefs.recordSeenSeries(setOf(series), later)
         assertNotNull(prefs.seriesOffsets(series))
 
-        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(29)))
+        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(399)))
         assertNotNull(prefs.seriesOffsets(series))
 
-        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(31)))
+        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(401)))
         assertNull(prefs.seriesOffsets(series))
     }
 
