@@ -52,6 +52,7 @@ class ScheduleRepository(context: Context) {
                 calendarColor = it.calendarColor,
                 alarmOffsets = preferences.effectiveAlarmOffsets(it.occurrenceId, it.isDeclined, it.seriesId),
                 isDeclined = it.isDeclined,
+                isTitleHidden = it.isTitleHidden,
                 facts = it.facts,
                 smartMark = preferences.smartArmingMark(it.occurrenceId, it.isDeclined, it.seriesId),
                 seriesId = it.seriesId,

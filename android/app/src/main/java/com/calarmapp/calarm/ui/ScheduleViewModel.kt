@@ -337,9 +337,10 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val changed = withContext(Dispatchers.IO) {
                 if (!prefs.smartArmingEnabled) return@withContext 0
                 val keep = _state.value.events.map { it.id }.toSet()
-                // Asked again of the clock: an alarm may have rung while the model was thinking.
-                val stillOpen = SmartArming.eligible(smartArmingCandidates(_state.value.events), Instant.now()).map { it.occurrenceId }.toSet()
-                val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh.filterKeys { it in stillOpen }, keep)
+                // Asked again of the clock and the calendar: while the model was thinking an alarm
+                // may have rung or a sync may have brought an edited event.
+                val stillOpen = SmartArming.eligible(smartArmingCandidates(_state.value.events), Instant.now())
+                val decisions = SmartArming.merged(prefs.smartArmingDecisions, SmartArming.current(fresh, stillOpen), keep)
                 prefs.smartArmingDecisions = decisions
                 val rings = { event: ScheduleEvent -> prefs.effectiveAlarmOffsets(event.id, event.isDeclined, event.seriesId).isNotEmpty() }
                 val added = _state.value.events.filter { !it.alarmEnabled && rings(it) }
@@ -355,7 +356,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun recordSmartArmingChoice(event: ScheduleEvent, armed: Boolean) {
-        if (!event.isBusyOnly) prefs.recordSmartArmingChoice(event.title, armed)
+        if (!SmartArmingInput.of(event).isBusyOnly) prefs.recordSmartArmingChoice(event.title, armed)
     }
 
     override fun onCleared() {

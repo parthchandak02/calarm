@@ -37,6 +37,16 @@ this file exists so an agent can see the shape of the project's history without 
   (`maySilence` is nil). Measured on the holdout set, Apple's model missed 1 of 37 events that
   should ring, the Android model 0 of 37.
 
+### Fixed
+
+- **Smart arming could silence two kinds of event it had not really judged** (found in review
+  before 1.0.5 shipped). A "no" about an event that was edited while the model was thinking was
+  applied to the edited one (`SmartArming.current` now drops it). Events with a hidden title were
+  only recognised on free/busy-only calendars connected through Google sign-in; now placeholder
+  titles ("Busy", "Untitled", "(No title)", "Private appointment") count on every source, and
+  Android also checks the calendar's free/busy access level. Android's parser no longer reads an
+  echoed "SKIP|ARM" as a no.
+
 ## Build 20261223.0332 — 2026-12-21
 
 ### Added

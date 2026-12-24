@@ -28,6 +28,7 @@ data class RawEvent(
     val isDeclined: Boolean,
     val facts: MeetingFacts = MeetingFacts(),
     val seriesId: String? = null,
+    val isTitleHidden: Boolean = false,
 )
 
 /**
@@ -63,10 +64,19 @@ class CalendarRepository(private val context: Context) {
         return result.sortedWith(compareBy({ it.account.lowercase() }, { it.title.lowercase() }))
     }
 
+    /** Calendars shared as free/busy only. Never costs a sync: any error reads as none. */
+    private fun freeBusyCalendarIds(): Set<String> = runCatching {
+        context.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID),
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} = ${CalendarContract.Calendars.CAL_ACCESS_FREEBUSY}", null, null,
+        )?.use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0).toString()) } }
+    }.getOrNull().orEmpty()
+
     /** Timed events from now to `days` ahead. All-day events never ring, matching iOS. */
     fun upcoming(now: Instant, days: Int, disabledCalendarIds: Set<String>): List<RawEvent> {
         if (!hasPermission()) return emptyList()
         val end = now.plus(Duration.ofDays(days.toLong()))
+        val freeBusyCalendars = freeBusyCalendarIds()
         val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(builder, now.minus(Duration.ofHours(12)).toEpochMilli())
         ContentUris.appendId(builder, end.toEpochMilli())
@@ -119,6 +129,7 @@ class CalendarRepository(private val context: Context) {
                         showsAsFree = if (c.isNull(13)) null else c.getInt(13) == CalendarContract.Events.AVAILABILITY_FREE,
                     ),
                     seriesId = SeriesArming.androidSeriesId(calendarId, c.getLong(0), hasRule = !c.isNull(11), originalId = c.getString(12)),
+                    isTitleHidden = calendarId in freeBusyCalendars,
                 )
             }
         }

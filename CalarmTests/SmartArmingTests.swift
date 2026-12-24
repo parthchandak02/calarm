@@ -282,6 +282,25 @@ final class SmartArmingTests: XCTestCase {
         XCTAssertTrue(decisions.isEmpty)
     }
 
+    func testANoToAnEventEditedMeanwhileIsDropped() {
+        let asked = input("a", title: "Focus time")
+        let no = SmartArmingDecision(arm: false, reason: "focus", inputKey: SmartArming.inputKey(asked), maySilence: true)
+        let yes = SmartArmingDecision(arm: true, reason: "call", inputKey: SmartArming.inputKey(asked))
+        XCTAssertEqual(SmartArming.current(["a": no], for: [asked]), ["a": no])
+        XCTAssertEqual(SmartArming.current(["a": no], for: [input("a", title: "Interview")]), [:])
+        XCTAssertEqual(SmartArming.current(["a": yes], for: [input("a", title: "Interview")]), ["a": yes], "a yes stands")
+        XCTAssertEqual(SmartArming.current(["a": yes], for: []), [:], "no longer open")
+    }
+
+    func testPlaceholderTitlesAreHidden() {
+        for title in ["Busy", " busy ", "Untitled", "(No title)", "", "Private appointment"] {
+            XCTAssertTrue(SmartArming.hidesTitle(title), title)
+        }
+        for title in ["Busy bees playdate", "Private lesson", "Standup"] {
+            XCTAssertFalse(SmartArming.hidesTitle(title), title)
+        }
+    }
+
     func testRunStopsAtTheLimit() async {
         let classifier = StubClassifier { _ in SmartArmingVerdict(arm: true, reason: "x") }
         let decisions = await SmartArming.run((0..<5).map { input("e\($0)") }, examples: [], classifier: classifier, limit: 2)

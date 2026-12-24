@@ -608,7 +608,7 @@ final class ScheduleStore: ObservableObject {
     }
 
     private func recordSmartArmingChoice(_ eventID: String) {
-        guard let event = event(with: eventID), !event.isBusyOnly else { return }
+        guard let event = event(with: eventID), !smartArmingInput(for: event).isBusyOnly else { return }
         preferences.recordSmartArmingChoice(title: event.title, armed: event.alarmEnabled)
     }
 
@@ -620,7 +620,7 @@ final class ScheduleStore: ObservableObject {
             startDate: event.startDate,
             durationMinutes: max(0, Int(event.endDate.timeIntervalSince(event.startDate) / 60)),
             facts: event.facts,
-            isBusyOnly: event.isBusyOnly
+            isBusyOnly: event.isBusyOnly || SmartArming.hidesTitle(event.title)
         )
     }
 
@@ -660,11 +660,12 @@ final class ScheduleStore: ObservableObject {
     private func applySmartArming(_ fresh: [String: SmartArmingDecision], asked: Int) {
         smartArmingTask = nil
         guard smartArmingEnabled else { return }
-        // Asked again of the clock: an alarm may have rung while the model was thinking.
-        let stillOpen = Set(SmartArming.eligible(smartArmingCandidates, now: Date()).map(\.occurrenceID))
+        // Asked again of the clock and the calendar: while the model was thinking an alarm may
+        // have rung or a sync may have brought an edited event.
+        let stillOpen = SmartArming.eligible(smartArmingCandidates, now: Date())
         let decisions = SmartArming.merged(
             preferences.smartArmingDecisions,
-            with: fresh.filter { stillOpen.contains($0.key) },
+            with: SmartArming.current(fresh, for: stillOpen),
             keeping: Set(events.map(\.id))
         )
         preferences.smartArmingDecisions = decisions
