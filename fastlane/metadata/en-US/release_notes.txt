@@ -1,1 +1,3 @@
-Tells you when an update is out. CALarm checks the App Store once a day and links you to the new version.
+Smart arming now decides. With it on, on-device AI picks which events ring, whatever your default alarm is. The rest stay silent. What you set yourself always wins.
+
+See what Smart arming did. A sparkle and a short reason sit under each event it armed or left off, with the full list in Settings → Alarms.

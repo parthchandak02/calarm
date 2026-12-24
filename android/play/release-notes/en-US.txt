@@ -1,2 +1,2 @@
-• Update without leaving CALarm
-• Fixed a last-second lost ring
+• Smart arming now decides
+• See what Smart arming did

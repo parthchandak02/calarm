@@ -10,7 +10,7 @@ FEATURES
 • A next-alarm widget for the Home Screen and Lock Screen
 • Pause all alarms until a date, for a holiday; they come back by themselves
 • A quiet notice when a calendar change moves or removes an alarm you armed
-• Experimental: on-device Apple Intelligence suggests which meetings need an alarm, and only ever adds alarms
+• Experimental: on-device Apple Intelligence can decide which events ring and which stay silent, and shows why
 • Live countdowns on the Lock Screen and in the Dynamic Island
 • Works with the calendars already on your iPhone
 • Optional: connect Google Calendar or Outlook directly

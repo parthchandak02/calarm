@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.ui.components.FlapPicker
 import com.calarmapp.calarm.ui.components.GlassIconButton
 import com.calarmapp.calarm.ui.theme.CalarmType
@@ -83,8 +84,8 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                     )
                 }
                 if (event.isDeclined) Text("You declined this meeting.", style = CalarmType.subheadline, color = c.textSecondary)
-                event.smartReason?.let {
-                    Text("Armed by smart arming: $it. Turn it off and it stays off.", style = CalarmType.subheadline, color = c.textSecondary)
+                event.smartMark?.let {
+                    IconLine(R.drawable.ic_sparkles, SmartArmingReport.eventNote(it))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

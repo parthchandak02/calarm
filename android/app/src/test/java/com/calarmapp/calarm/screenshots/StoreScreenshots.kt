@@ -2,21 +2,33 @@ package com.calarmapp.calarm.screenshots
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AppUpdateState
 import com.calarmapp.calarm.core.ScheduleEvent
+import com.calarmapp.calarm.core.SmartArmingMark
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.data.CalendarInfo
 import com.calarmapp.calarm.ui.EventScreen
 import com.calarmapp.calarm.ui.ScheduleScreen
 import com.calarmapp.calarm.ui.ScheduleUiState
 import com.calarmapp.calarm.ui.ScheduleViewModel
 import com.calarmapp.calarm.ui.SettingsSheet
+import com.calarmapp.calarm.ui.SmartArmingReportSection
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import com.calarmapp.calarm.ui.theme.CalarmTheme
+import com.calarmapp.calarm.ui.theme.LocalCalarm
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -50,6 +62,9 @@ class StoreScreenshots {
     @Before fun setUp() {
         assumeTrue(System.getProperty("calarm.screenshots") == "true")
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        // The manifest turns off WorkManager's own start-up, and the view model asks for it.
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        if (!WorkManager.isInitialized()) WorkManager.initialize(context, Configuration.Builder().build())
     }
 
     private fun at(dayOffset: Long, h: Int, m: Int): Instant = today.plusDays(dayOffset).atTime(LocalTime.of(h, m)).atZone(zone).toInstant()
@@ -109,6 +124,43 @@ class StoreScreenshots {
     @Test fun whatsNew() = shoot("whatsnew-banner") {
         val s = state()
         CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}, whatsNew = viewModel.whatsNewReleases.take(1)) }
+    }
+
+    /** Not for the store: Smart arming's row, event line and Settings report, to check them by eye. */
+    private val smartEvents = events.map {
+        when (it.id) {
+            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "live meeting with others", now.epochSecond))
+            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "appointment with a person", now.epochSecond))
+            "3_c" -> it.copy(alarmOffsets = emptyList(), smartMark = SmartArmingMark(false, "personal lunch", now.epochSecond))
+            else -> it
+        }
+    }
+
+    @Test fun smartSchedule() = shoot("smart-schedule") {
+        val s = state(CalarmAccent.VIOLET).copy(events = smartEvents)
+        CalarmTheme(s.accent, s.appearance) { ScheduleScreen(s, emptyList(), now, viewModel, {}, {}, {}) }
+    }
+
+    @Test fun smartEvent() = shoot("smart-event") {
+        val s = state(CalarmAccent.VIOLET)
+        CalarmTheme(s.accent, s.appearance) { EventScreen(smartEvents[1], now, viewModel) {} }
+    }
+
+    @Test fun smartReport() = shoot("smart-report") {
+        val s = state(CalarmAccent.VIOLET)
+        val worked = SmartArmingReport(
+            "Armed 2 and left 1 off, of the events in the next 7 days you haven’t set yourself. Last decision Wed 9:17 AM.",
+            listOf(
+                SmartArmingReport.Item("a", "Design review", true, "live meeting with others"),
+                SmartArmingReport.Item("b", "Dentist", true, "appointment with a person"),
+                SmartArmingReport.Item("c", "Water plants", false, "personal reminder"),
+            ),
+        )
+        CalarmTheme(s.accent, s.appearance) {
+            Column(Modifier.fillMaxSize().background(LocalCalarm.current.background).padding(16.dp)) {
+                SmartArmingReportSection(worked)
+            }
+        }
     }
 
     /** Not for the store: the update prompt and its Settings row, to check them by eye. */

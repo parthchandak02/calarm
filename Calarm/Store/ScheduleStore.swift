@@ -265,6 +265,7 @@ final class ScheduleStore: ObservableObject {
             // Memory is empty after a cold launch or a background refresh: the stored
             // baseline says what was armed, or a meeting moved or cancelled on the web keeps
             // ringing at its old time.
+            updateSmartArmingAvailability()
             let storedPrevious: [EventContinuity.Occurrence]? = events.isEmpty
                 ? AlarmChangeNotifier.baseline.map {
                     RemovedAlarmPolicy.occurrences(
@@ -446,6 +447,12 @@ final class ScheduleStore: ObservableObject {
                 previousIDs: storedPrevious.map { Set($0.map(\.id)) } ?? Set(events.map(\.id)),
                 to: &mergedEvents
             )
+            preferences.smartArmingDecisions = SmartArming.droppingStaleSkips(
+                preferences.smartArmingDecisions,
+                for: mergedEvents.map(smartArmingInput)
+            )
+            // Also picks up an answer that arrived while the calendars were loading.
+            editor.refreshAll(&mergedEvents)
             // In-memory events already hold any arm or disarm made while this sync ran; the
             // stored baseline stands in at launch, before the first sync fills them.
             let previousRings: [AlarmChangeSummary.Ring]? = events.isEmpty ? AlarmChangeNotifier.baseline : AlarmChangeNotifier.rings(for: events)
@@ -461,8 +468,10 @@ final class ScheduleStore: ObservableObject {
                 canLoadEventKit ? "ios \(eventKitEvents.count)" : nil,
             ].compactMap { $0 }.joined(separator: " · "))
             if reportingAlarmChanges, !ScreenshotMode.isEnabled, let previousRings {
+                // Smart arming leaving one off is not the calendar removing it.
+                let leftOff = Set(mergedEvents.map(\.id).filter { smartArmingMark(for: $0)?.armed == false })
                 AlarmChangeNotifier.report(AlarmChangeSummary.changes(
-                    previous: previousRings,
+                    previous: previousRings.filter { !leftOff.contains($0.occurrenceID) },
                     current: currentRings,
                     moved: moves,
                     now: Date()
@@ -534,10 +543,20 @@ final class ScheduleStore: ObservableObject {
 
     // MARK: Smart arming
 
-    /// The model's reason for an alarm it added, while that alarm still stands.
-    func smartArmReason(for eventID: String) -> String? {
+    /// The model's answer for an event, while it is what decides.
+    func smartArmingMark(for eventID: String) -> SmartArmingMark? {
         guard smartArmingEnabled, let event = event(with: eventID) else { return nil }
-        return preferences.smartArmReason(for: eventID, isDeclined: event.isDeclined, seriesID: event.seriesID)
+        return preferences.smartArmingMark(for: eventID, isDeclined: event.isDeclined, seriesID: event.seriesID)
+    }
+
+    /// Settings → Alarms, under Smart arming.
+    var smartArmingReport: SmartArmingReport {
+        SmartArmingReport.make(
+            candidates: smartArmingCandidates,
+            decisions: preferences.smartArmingDecisions,
+            defaultAlarm: defaultAlarmOffset == .noAlarm ? nil : defaultAlarmOffset.title,
+            now: Date()
+        )
     }
 
     // MARK: Every occurrence
@@ -560,10 +579,21 @@ final class ScheduleStore: ObservableObject {
     }
 
     func refreshSmartArmingAvailability() {
-        smartArmingAvailability = SmartArmingModel.availability()
+        guard updateSmartArmingAvailability(), smartArmingEnabled, !events.isEmpty else { return }
+        editor.refreshAll(&events)
+        requestReschedule()
     }
 
-    /// Off removes every alarm the model added; the user's own choices stay as they were.
+    /// Returns whether the model came or went, which decides if its noes still silence.
+    @discardableResult
+    private func updateSmartArmingAvailability() -> Bool {
+        smartArmingAvailability = SmartArmingModel.availability()
+        let changed = preferences.smartArmingModelAvailable != smartArmingAvailability.isAvailable
+        preferences.smartArmingModelAvailable = smartArmingAvailability.isAvailable
+        return changed
+    }
+
+    /// Off undoes everything the model decided and the default alarm applies again; the user's own choices stay as they were.
     func setSmartArmingEnabled(_ enabled: Bool) {
         preferences.smartArmingEnabled = enabled
         smartArmingEnabled = enabled
@@ -582,6 +612,29 @@ final class ScheduleStore: ObservableObject {
         preferences.recordSmartArmingChoice(title: event.title, armed: event.alarmEnabled)
     }
 
+    private func smartArmingInput(for event: ScheduleEvent) -> SmartArmingInput {
+        SmartArmingInput(
+            occurrenceID: event.id,
+            title: event.title,
+            calendarTitle: event.calendarTitle,
+            startDate: event.startDate,
+            durationMinutes: max(0, Int(event.endDate.timeIntervalSince(event.startDate) / 60)),
+            facts: event.facts,
+            isBusyOnly: event.isBusyOnly
+        )
+    }
+
+    private var smartArmingCandidates: [SmartArmingCandidate] {
+        events.map { event in
+            SmartArmingCandidate(
+                input: smartArmingInput(for: event),
+                hasUserChoice: preferences.hasUserChoice(for: event.id, seriesID: event.seriesID),
+                isDeclined: event.isDeclined,
+                leadWithoutModel: preferences.leadWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID)
+            )
+        }
+    }
+
     /// Foreground only: the model is rate-limited in the background, and a sync from the
     /// morning refresh task must not spend that budget. One run at a time; whatever it does
     /// not reach, a later sync does.
@@ -592,23 +645,7 @@ final class ScheduleStore: ObservableObject {
         guard let classifier = SmartArmingModel.classifier() else { return }
 
         let stored = preferences.smartArmingDecisions
-        let candidates = events.map { event in
-            SmartArmingCandidate(
-                input: SmartArmingInput(
-                    occurrenceID: event.id,
-                    title: event.title,
-                    calendarTitle: event.calendarTitle,
-                    startDate: event.startDate,
-                    durationMinutes: max(0, Int(event.endDate.timeIntervalSince(event.startDate) / 60)),
-                    facts: event.facts,
-                    isBusyOnly: event.isBusyOnly
-                ),
-                hasUserChoice: preferences.hasUserChoice(for: event.id, seriesID: event.seriesID),
-                isDeclined: event.isDeclined,
-                isArmedWithoutModel: preferences.isArmedWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID)
-            )
-        }
-        let pending = SmartArming.eligible(candidates, now: Date()).filter {
+        let pending = SmartArming.eligible(smartArmingCandidates, now: Date()).filter {
             SmartArming.needsClassification(stored[$0.occurrenceID], inputKey: SmartArming.inputKey($0))
         }
         guard !pending.isEmpty else { return }
@@ -623,7 +660,13 @@ final class ScheduleStore: ObservableObject {
     private func applySmartArming(_ fresh: [String: SmartArmingDecision], asked: Int) {
         smartArmingTask = nil
         guard smartArmingEnabled else { return }
-        let decisions = SmartArming.merged(preferences.smartArmingDecisions, with: fresh, keeping: Set(events.map(\.id)))
+        // Asked again of the clock: an alarm may have rung while the model was thinking.
+        let stillOpen = Set(SmartArming.eligible(smartArmingCandidates, now: Date()).map(\.occurrenceID))
+        let decisions = SmartArming.merged(
+            preferences.smartArmingDecisions,
+            with: fresh.filter { stillOpen.contains($0.key) },
+            keeping: Set(events.map(\.id))
+        )
         preferences.smartArmingDecisions = decisions
         let before = Set(events.filter(\.alarmEnabled).map(\.id))
         editor.refreshAll(&events)
@@ -631,8 +674,12 @@ final class ScheduleStore: ObservableObject {
         for event in added {
             ActivityLog.record(.smart, "armed \(event.title) · \(decisions[event.id]?.reason ?? "")")
         }
-        ActivityLog.record(.smart, "asked \(min(asked, SmartArming.perRunLimit)) · answered \(fresh.count) · armed \(added.count)")
-        if !added.isEmpty { requestReschedule() }
+        let silenced = events.filter { !$0.alarmEnabled && before.contains($0.id) }
+        for event in silenced {
+            ActivityLog.record(.smart, "left off \(event.title) · \(decisions[event.id]?.reason ?? "")")
+        }
+        ActivityLog.record(.smart, "asked \(min(asked, SmartArming.perRunLimit)) · answered \(fresh.count) · armed \(added.count) · left off \(silenced.count)")
+        if !added.isEmpty || !silenced.isEmpty { requestReschedule() }
     }
 
     private static func responseText(_ status: EKParticipantStatus) -> String? {

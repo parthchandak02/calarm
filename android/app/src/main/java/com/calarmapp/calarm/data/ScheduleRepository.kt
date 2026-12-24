@@ -13,6 +13,8 @@ import com.calarmapp.calarm.core.EventContinuity
 import com.calarmapp.calarm.core.NextAlarmSnapshot
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SoundPolicy
+import com.calarmapp.calarm.core.SmartArming
+import com.calarmapp.calarm.core.SmartArmingInput
 import com.calarmapp.calarm.core.SourcePolicy
 import com.calarmapp.calarm.widget.NextAlarmWidgets
 import java.time.Instant
@@ -38,7 +40,7 @@ class ScheduleRepository(context: Context) {
 
     fun load(now: Instant = Instant.now()): List<ScheduleEvent> {
         val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.disabledCalendarIds)
-        val events = raw.map {
+        val read = raw.map {
             ScheduleEvent(
                 id = it.occurrenceId,
                 title = it.title,
@@ -51,11 +53,24 @@ class ScheduleRepository(context: Context) {
                 alarmOffsets = preferences.effectiveAlarmOffsets(it.occurrenceId, it.isDeclined, it.seriesId),
                 isDeclined = it.isDeclined,
                 facts = it.facts,
-                smartReason = preferences.smartArmReason(it.occurrenceId, it.isDeclined, it.seriesId),
+                smartMark = preferences.smartArmingMark(it.occurrenceId, it.isDeclined, it.seriesId),
                 seriesId = it.seriesId,
                 seriesArmed = preferences.seriesOffsets(it.seriesId) != null,
                 skippedInSeries = preferences.isSkippedInSeries(it.occurrenceId, it.seriesId),
             )
+        }
+        val decisions = preferences.smartArmingDecisions
+        val current = SmartArming.droppingStaleSkips(decisions, read.map(SmartArmingInput::of))
+        val events = if (current == decisions) {
+            read
+        } else {
+            preferences.smartArmingDecisions = current
+            read.map {
+                it.copy(
+                    alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId),
+                    smartMark = preferences.smartArmingMark(it.id, it.isDeclined, it.seriesId),
+                )
+            }
         }
         return SourcePolicy.hidingBusyTwins(SourcePolicy.dedupe(events))
     }
@@ -76,7 +91,11 @@ class ScheduleRepository(context: Context) {
             preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
             val rings = rings(events)
             val baseline = preferences.alarmChangeBaseline
-            if (reportAlarmChanges && baseline != null) reportChanges(AlarmChangeSummary.changes(baseline, rings, moves, now), now)
+            if (reportAlarmChanges && baseline != null) {
+                // Smart arming leaving one off is not the calendar removing it.
+                val leftOff = events.filter { it.smartMark?.armed == false }.map { it.id }.toSet()
+                reportChanges(AlarmChangeSummary.changes(baseline.filter { it.occurrenceId !in leftOff }, rings, moves, now), now)
+            }
             preferences.alarmChangeBaseline = rings
         }
         if (previous.size != events.size) ActivityLog.record(store, ActivityLog.Kind.SYNC, "${events.size} events", now)
@@ -125,6 +144,7 @@ class ScheduleRepository(context: Context) {
                 it.copy(
                     alarmOffsets = preferences.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId),
                     skippedInSeries = preferences.isSkippedInSeries(it.id, it.seriesId),
+                    smartMark = preferences.smartArmingMark(it.id, it.isDeclined, it.seriesId),
                 )
             } else {
                 it

@@ -15,6 +15,28 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-24
+
+### Added
+
+- **Smart arming shows what it did, on both platforms.** A sparkle and the model's reason sit
+  under each event it armed or left off (the owner chose this over a tap-for-why sheet and a
+  header list, 2026-12-24), and the event page adds when. Settings → Alarms lists its decisions,
+  what is still to check, or why there is nothing to decide. Wording is pure and shared:
+  `SmartArmingReport`. Starts 1.0.5.
+
+### Changed
+
+- **Smart arming decides whatever the default alarm is.** It used to look only at events with no
+  alarm, so with any default set it did nothing. Owner's call (2026-12-24): the toggle alone
+  decides. A yes rings at the default's time (10 minutes when the default is OFF); a no is
+  silent. Fail-open limits: the default rings until the model has answered, when it fails or is
+  unavailable (iOS) or deleted (Android), when the event changed since (`droppingStaleSkips`), and
+  for events shared only as busy; an event whose alarm is about to ring or has rung is not asked
+  about. Skips saved by older versions promised to change nothing, so they are asked again
+  (`maySilence` is nil). Measured on the holdout set, Apple's model missed 1 of 37 events that
+  should ring, the Android model 0 of 37.
+
 ## Build 20261223.0332 — 2026-12-21
 
 ### Added

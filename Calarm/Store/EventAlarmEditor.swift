@@ -35,7 +35,7 @@ struct EventAlarmEditor {
                 if preferences.hasPausedAlarms(for: eventID) {
                     preferences.resumeAlarms(for: eventID, defaultOffset: defaultOffset)
                 } else {
-                    preferences.addAlarmOffset(defaultOffset.enablingFallback, for: eventID)
+                    arm(events[index], with: defaultOffset.enablingFallback)
                 }
             }
             if events[index].isDeclined {
@@ -52,9 +52,10 @@ struct EventAlarmEditor {
         guard !events[index].alarmOffsets.contains(offset) else { return false }
 
         let seriesID = events[index].seriesID
-        // A smart-armed alarm, or one the series gives, is not stored as this occurrence's
-        // own; keep what rings now beside the one they add.
-        if preferences.smartArmReason(for: eventID, isDeclined: events[index].isDeclined, seriesID: seriesID) != nil
+        // What smart arming decided, or what the series gives, is not stored as this
+        // occurrence's own; keep what rings now (nothing, if the model left it off) beside the
+        // one they add.
+        if preferences.smartArmingMark(for: eventID, isDeclined: events[index].isDeclined, seriesID: seriesID) != nil
             || (!preferences.hasOverride(for: eventID) && preferences.seriesOffsets(for: seriesID) != nil) {
             preferences.setAlarmOffsets(events[index].alarmOffsets, for: eventID)
         }
@@ -85,6 +86,16 @@ struct EventAlarmEditor {
             refresh(other, in: &events)
         }
         return true
+    }
+
+    /// Arms an event nothing rings. One the model left off still has the default stored, so
+    /// adding that same offset would change nothing and it would stay silent.
+    private func arm(_ event: ScheduleEvent, with offset: AlarmOffsetOption) {
+        if preferences.smartArmingMark(for: event.id, isDeclined: event.isDeclined, seriesID: event.seriesID) != nil {
+            preferences.setAlarmOffsets([offset], for: event.id)
+        } else {
+            preferences.addAlarmOffset(offset, for: event.id)
+        }
     }
 
     private func refresh(_ index: Int, in events: inout [ScheduleEvent]) {
@@ -130,7 +141,7 @@ struct EventAlarmEditor {
         if enabled {
             for index in events.indices where !events[index].isAlarmInPast && events[index].alarmOffsets.isEmpty
                 && (!events[index].isDeclined || ringDeclined) {
-                preferences.addAlarmOffset(offset, for: events[index].id)
+                arm(events[index], with: offset)
                 refresh(index, in: &events)
                 changed = true
             }

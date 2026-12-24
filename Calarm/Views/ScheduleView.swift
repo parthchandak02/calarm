@@ -343,7 +343,7 @@ struct ScheduleView: View {
                                 isNextAlarm: store.nextUpcomingAlarm?.id == event.id,
                                 hasTooSoonWarning: store.tooSoonWarnings.contains(event.id),
                                 hasMissedAlarm: missedIDs.contains(event.id),
-                                smartReason: store.smartArmReason(for: event.id),
+                                smartMark: store.smartArmingMark(for: event.id),
                                 isSkippedInSeries: !event.alarmEnabled && store.isSkippedInSeries(event.id),
                                 armTip: event.id == anchorID ? scheduleTips.currentTip as? ArmAlarmTip : nil,
                                 openTip: event.id == anchorID ? scheduleTips.currentTip as? OpenEventTip : nil,
@@ -468,7 +468,7 @@ private struct EventRow: View {
     let isNextAlarm: Bool
     let hasTooSoonWarning: Bool
     let hasMissedAlarm: Bool
-    var smartReason: String?
+    var smartMark: SmartArmingMark?
     var isSkippedInSeries = false
     var armTip: ArmAlarmTip?
     var openTip: OpenEventTip?
@@ -506,11 +506,15 @@ private struct EventRow: View {
                             .font(CalarmFont.boardTitle)
                             .foregroundStyle(rowColor)
                             .lineLimit(1)
-                        if let smartReason {
-                            Text("AI · \(smartReason)")
-                                .font(CalarmFont.boardDetail)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
+                        if let smartMark {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .foregroundStyle(smartMark.armed ? theme.accent : theme.textSecondary)
+                                Text(smartMark.rowText)
+                                    .foregroundStyle(theme.textSecondary)
+                                    .lineLimit(2)
+                            }
+                            .font(CalarmFont.boardDetail)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -524,7 +528,7 @@ private struct EventRow: View {
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : isSkippedInSeries ? "skipped this time" : event.alarmSummary)\(smartReason.map { ", armed by smart arming: \($0)" } ?? "")")
+                .accessibilityLabel("\(event.title), \(CalarmTheme.eventTimeString(event.startDate)), \(hasMissedAlarm ? "alarm missed" : isSkippedInSeries ? "skipped this time" : event.alarmSummary)\(smartMark.map { ", \($0.spoken)" } ?? "")")
             }
             .buttonStyle(.plain)
             .popoverTip(openTip, arrowEdge: .top)

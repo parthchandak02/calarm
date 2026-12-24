@@ -68,6 +68,7 @@ import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ModelDownload
 import com.calarmapp.calarm.core.SmartArmingModelState
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.core.RingHealth
 import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
@@ -75,6 +76,7 @@ import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.AlarmSoundPreview
 import androidx.core.content.IntentCompat
+import com.calarmapp.calarm.ui.components.ArmSquare
 import com.calarmapp.calarm.ui.components.ArmSquareToggle
 import com.calarmapp.calarm.ui.components.BoardButton
 import com.calarmapp.calarm.ui.components.BoardLine
@@ -393,7 +395,7 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
     val model = state.smartArmingModel
     BoardSectionLabel("Smart arming · experimental")
     FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
-    Footnote("An on-device model (Google's Gemma 3 1B, tuned for CALarm) arms upcoming meetings it thinks you shouldn't miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
+    Footnote("An on-device model (Google's Gemma 3 1B, tuned for CALarm) decides which upcoming events ring, whatever your default alarm is. The ones it picks ring at your default time (${state.defaultOffset.enablingFallback.title}); the rest stay silent. It can be wrong, so check what it left off. Until it has checked an event, your default alarm applies. Anything you set yourself stays your call, and it learns from it. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
     if (!state.smartArming && model is SmartArmingModelState.Absent) return
     Footnote(
         ModelDownload.describe(model),
@@ -406,6 +408,19 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
             BoardButton("Delete model", viewModel::deleteSmartArmingModel)
         SmartArmingModelState.Unconfigured -> Unit
     }
+    if (state.smartArming && model == SmartArmingModelState.Ready) state.smartArmingReport?.let { SmartArmingReportSection(it) }
+}
+
+/** What smart arming did, or why it did nothing (iOS `SmartArmingReportView`). */
+@Composable
+internal fun SmartArmingReportSection(report: SmartArmingReport) {
+    var showsAll by remember { mutableStateOf(false) }
+    val shown = if (showsAll) report.items else report.items.take(SmartArmingReport.COLLAPSED_ITEM_COUNT)
+    Footnote(report.status, color = LocalCalarm.current.accent)
+    shown.forEach { item ->
+        BoardLine(item.title, Modifier.semantics(mergeDescendants = true) {}, detail = item.detail) { ArmSquare(item.armed) }
+    }
+    if (report.items.size > shown.size) BoardButton("Show all ${report.items.size}", { showsAll = true }, Modifier.padding(top = 10.dp))
 }
 
 /** Settings → Alarms → Pause all alarms: the day alarms resume, at local midnight starting it. */

@@ -29,19 +29,54 @@ data class SmartArmingInput(
     val durationMinutes: Int,
     val facts: MeetingFacts = MeetingFacts(),
     val isBusyOnly: Boolean = false,
-)
+) {
+    companion object {
+        fun of(event: ScheduleEvent) = SmartArmingInput(
+            occurrenceId = event.id,
+            title = event.title,
+            calendarTitle = event.calendarTitle,
+            start = event.start,
+            durationMinutes = Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
+            facts = event.facts,
+            isBusyOnly = event.isBusyOnly,
+        )
+    }
+}
 
 data class SmartArmingCandidate(
     val input: SmartArmingInput,
     /** The user armed, disarmed, paused or re-timed it by hand. */
     val hasUserChoice: Boolean,
     val isDeclined: Boolean,
-    /** It already rings without the model (the default alarm, say). */
-    val isArmedWithoutModel: Boolean,
-)
+    /** How long before the start it rings without the model (the default alarm, say), null when nothing else rings it. */
+    val leadWithoutModelSeconds: Long? = null,
+) {
+    /** Its title is hidden, so the model has nothing to judge: it may add an alarm here, but never take the default one away. */
+    val keepsDefault: Boolean get() = input.isBusyOnly && leadWithoutModelSeconds != null
+}
+
+/** What the model's answer does to one event right now. */
+enum class SmartArmingEffect { NONE, ARMED, SILENCED }
+
+/** The model's answer as the schedule and the event page show it, only while it decides. */
+data class SmartArmingMark(val armed: Boolean, val reason: String, val decidedAt: Long? = null) {
+    val rowText: String get() = if (armed) reason else "left off: $reason"
+    val spoken: String get() = if (armed) "armed by smart arming: $reason" else "left off by smart arming: $reason"
+}
 
 @Serializable
-data class SmartArmingDecision(val arm: Boolean, val reason: String, val inputKey: String)
+data class SmartArmingDecision(
+    val arm: Boolean,
+    val reason: String,
+    val inputKey: String,
+    /** Unix time of the answer. Null for answers saved before 1.0.5. */
+    val decidedAt: Long? = null,
+    /**
+     * Whether a skip may silence the default alarm. Null for answers saved before 1.0.5, when a
+     * skip promised to change nothing; those are asked again.
+     */
+    val maySilence: Boolean? = null,
+)
 
 /** A choice the user made by hand, shown to the model so it follows their habits. */
 @Serializable
@@ -58,10 +93,15 @@ fun interface SmartArmingModel {
 }
 
 /**
- * Settings → Alarms → Smart arming (iOS `SmartArming`): the on-device model (Gemma 3 1B)
- * picks upcoming meetings worth an alarm. It can only add one. An event the user armed or
- * disarmed by hand keeps that choice, declined meetings stay silent, and a model that is
- * missing, refuses, fails, times out or answers in a shape we cannot read changes nothing.
+ * Settings → Alarms → Smart arming (iOS `SmartArming`): while it is on, the on-device model
+ * (Gemma 3 1B) decides which upcoming events ring, whatever the default alarm is (owner's call,
+ * 2026-12-24; until 1.0.5 it could only add alarms). A yes rings at the default alarm's time, a
+ * no is silent.
+ *
+ * A silent meeting is this app's worst outcome, so a no counts only when the model really gave one
+ * about this exact event. No answer yet, a refusal, a failure, a timeout, a deleted model, an event
+ * that changed since, or one shared only as "busy" all leave the default alarm ringing. An event
+ * the user set by hand keeps their choice.
  */
 object SmartArming {
     /** Same key as iOS. */
@@ -103,21 +143,36 @@ object SmartArming {
 
     // Applying decisions
 
-    fun applies(baseOffsetsEmpty: Boolean, hasUserChoice: Boolean, isDeclined: Boolean, enabled: Boolean, decision: SmartArmingDecision?): Boolean =
-        enabled && baseOffsetsEmpty && !hasUserChoice && !isDeclined && decision?.arm == true
+    fun effect(hasUserChoice: Boolean, isDeclined: Boolean, enabled: Boolean, decision: SmartArmingDecision?): SmartArmingEffect = when {
+        !enabled || hasUserChoice || isDeclined || decision == null -> SmartArmingEffect.NONE
+        decision.arm -> SmartArmingEffect.ARMED
+        decision.maySilence == true -> SmartArmingEffect.SILENCED
+        else -> SmartArmingEffect.NONE
+    }
 
-    fun <T> offsets(base: List<T>, hasUserChoice: Boolean, isDeclined: Boolean, enabled: Boolean, decision: SmartArmingDecision?, autoOffset: T): List<T> =
-        if (applies(base.isEmpty(), hasUserChoice, isDeclined, enabled, decision)) listOf(autoOffset) else base
+    fun <T> offsets(base: List<T>, effect: SmartArmingEffect, autoOffset: T): List<T> = when (effect) {
+        SmartArmingEffect.NONE -> base
+        SmartArmingEffect.ARMED -> base.ifEmpty { listOf(autoOffset) }
+        SmartArmingEffect.SILENCED -> emptyList()
+    }
+
+    /** Without the model nothing can be asked again, so its noes stop silencing; its yeses stand. */
+    fun withoutSkips(stored: Map<String, SmartArmingDecision>): Map<String, SmartArmingDecision> = stored.filterValues { it.arm }
 
     // Choosing what to ask
 
-    /** Upcoming, in the horizon, untouched by the user, not declined and not already ringing. Nearest first. */
+    /**
+     * Upcoming, in the horizon, untouched by the user and not declined. Nearest first. One whose
+     * alarm is about to ring or has rung is left alone: a late "no" would cancel a ringing or
+     * snoozed alarm.
+     */
     fun eligible(candidates: List<SmartArmingCandidate>, now: Instant, horizon: Duration = SmartArming.horizon): List<SmartArmingInput> =
         candidates
             .filter {
                 val start = it.input.start
-                start.isAfter(now.plusSeconds(60)) && !start.isAfter(now.plus(horizon)) &&
-                    !it.hasUserChoice && !it.isDeclined && !it.isArmedWithoutModel
+                val ring = start.minusSeconds(it.leadWithoutModelSeconds ?: 0)
+                ring.isAfter(now.plusSeconds(60)) && !start.isAfter(now.plus(horizon)) &&
+                    !it.hasUserChoice && !it.isDeclined && !it.keepsDefault
             }
             .map { it.input }
             .sortedBy { it.start }
@@ -126,7 +181,7 @@ object SmartArming {
     fun needsClassification(decision: SmartArmingDecision?, inputKey: String): Boolean = when {
         decision == null -> true
         decision.arm -> false
-        else -> decision.inputKey != inputKey
+        else -> decision.maySilence == null || decision.inputKey != inputKey
     }
 
     /** New answers over stored ones, except that a stored arm is never replaced. */
@@ -160,6 +215,17 @@ object SmartArming {
             hash *= 0x100000001b3L
         }
         return java.lang.Long.toUnsignedString(hash, 16)
+    }
+
+    /**
+     * Stored answers without the skips whose event has changed since, so an edited event rings by
+     * default until the model has seen it as it is now.
+     */
+    fun droppingStaleSkips(stored: Map<String, SmartArmingDecision>, inputs: List<SmartArmingInput>): Map<String, SmartArmingDecision> {
+        val stale = inputs.filter { input ->
+            stored[input.occurrenceId]?.let { !it.arm && it.inputKey != inputKey(input) } == true
+        }.map { it.occurrenceId }.toSet()
+        return if (stale.isEmpty()) stored else stored - stale
     }
 
     // Prompt
@@ -259,7 +325,7 @@ object SmartArming {
                 null
             }
             val verdict = text?.let(::parse) ?: continue
-            decisions[input.occurrenceId] = SmartArmingDecision(verdict.arm, verdict.reason, inputKey(input))
+            decisions[input.occurrenceId] = SmartArmingDecision(verdict.arm, verdict.reason, inputKey(input), Instant.now().epochSecond, maySilence = !input.isBusyOnly)
         }
         return decisions
     }

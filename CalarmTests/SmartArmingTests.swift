@@ -1,8 +1,9 @@
 import XCTest
 @testable import Calarm
 
-/// Smart arming may only add alarms. These pin that: the user's own choices, declined
-/// meetings and a failing model all leave the schedule exactly as it was.
+/// While smart arming is on the model decides which events ring. These pin where it may not:
+/// the user's own choices, declined meetings, and any event it has not really answered about,
+/// which keeps its default alarm.
 @MainActor
 final class SmartArmingTests: XCTestCase {
     private var preferences: EventAlarmPreferences!
@@ -19,7 +20,7 @@ final class SmartArmingTests: XCTestCase {
         TestPersistence.reset()
     }
 
-    private func input(_ id: String, title: String = "Design review", inHours hours: Double = 3, facts: MeetingFacts = MeetingFacts()) -> SmartArmingInput {
+    private func input(_ id: String, title: String = "Design review", inHours hours: Double = 3, facts: MeetingFacts = MeetingFacts(), busy: Bool = false) -> SmartArmingInput {
         SmartArmingInput(
             occurrenceID: id,
             title: title,
@@ -27,12 +28,12 @@ final class SmartArmingTests: XCTestCase {
             startDate: now.addingTimeInterval(hours * 3600),
             durationMinutes: 30,
             facts: facts,
-            isBusyOnly: false
+            isBusyOnly: busy
         )
     }
 
-    private func candidate(_ id: String, inHours hours: Double = 3, userChoice: Bool = false, declined: Bool = false, armed: Bool = false) -> SmartArmingCandidate {
-        SmartArmingCandidate(input: input(id, inHours: hours), hasUserChoice: userChoice, isDeclined: declined, isArmedWithoutModel: armed)
+    private func candidate(_ id: String, inHours hours: Double = 3, userChoice: Bool = false, declined: Bool = false, lead: TimeInterval? = nil, busy: Bool = false) -> SmartArmingCandidate {
+        SmartArmingCandidate(input: input(id, inHours: hours, busy: busy), hasUserChoice: userChoice, isDeclined: declined, leadWithoutModel: lead)
     }
 
     private func arm(_ id: String, reason: String = "weekly 1:1") {
@@ -45,20 +46,73 @@ final class SmartArmingTests: XCTestCase {
         preferences.smartArmingEnabled = true
         arm("a")
         XCTAssertEqual(preferences.effectiveAlarmOffsets(for: "a", isDeclined: false), [.tenMinutes], "default is No alarm")
-        XCTAssertEqual(preferences.smartArmReason(for: "a", isDeclined: false), "weekly 1:1")
+        XCTAssertEqual(preferences.smartArmingMark(for: "a", isDeclined: false)?.rowText, "weekly 1:1")
     }
 
     func testNothingIsArmedWhileTheSettingIsOff() {
         arm("a")
         XCTAssertEqual(preferences.effectiveAlarmOffsets(for: "a", isDeclined: false), [])
-        XCTAssertNil(preferences.smartArmReason(for: "a", isDeclined: false))
+        XCTAssertNil(preferences.smartArmingMark(for: "a", isDeclined: false))
     }
 
-    func testASkipNeverDisarmsTheDefaultAlarm() {
+    private func skip(_ id: String, maySilence: Bool? = true) {
+        preferences.smartArmingDecisions[id] = SmartArmingDecision(arm: false, reason: "lunch", inputKey: "k", maySilence: maySilence)
+    }
+
+    private func rings(_ id: String) -> [AlarmOffsetOption] {
+        preferences.effectiveAlarmOffsets(for: id, isDeclined: false)
+    }
+
+    func testTheModelDecidesWhateverTheDefaultIs() {
         preferences.smartArmingEnabled = true
         preferences.defaultAlarmOffset = .fiveMinutes
-        preferences.smartArmingDecisions["a"] = SmartArmingDecision(arm: false, reason: "lunch", inputKey: "k")
-        XCTAssertEqual(preferences.effectiveAlarmOffsets(for: "a", isDeclined: false), [.fiveMinutes])
+        arm("yes")
+        skip("no")
+        XCTAssertEqual(rings("yes"), [.fiveMinutes])
+        XCTAssertEqual(rings("no"), [])
+        XCTAssertEqual(preferences.smartArmingMark(for: "no", isDeclined: false)?.rowText, "left off: lunch")
+        preferences.defaultAlarmOffset = .noAlarm
+        XCTAssertNil(preferences.smartArmingMark(for: "no", isDeclined: false), "nothing was left off")
+    }
+
+    func testWithoutARealAnswerTheDefaultRings() {
+        preferences.smartArmingEnabled = true
+        preferences.defaultAlarmOffset = .fiveMinutes
+        skip("old", maySilence: nil)
+        skip("busy", maySilence: false)
+        skip("no")
+        XCTAssertEqual(rings("not asked"), [.fiveMinutes])
+        XCTAssertEqual(rings("old"), [.fiveMinutes], "saved when a skip changed nothing")
+        XCTAssertEqual(rings("busy"), [.fiveMinutes])
+        preferences.smartArmingModelAvailable = false
+        XCTAssertEqual(rings("no"), [.fiveMinutes], "the model is gone")
+        preferences.smartArmingModelAvailable = true
+        preferences.smartArmingEnabled = false
+        XCTAssertEqual(rings("no"), [.fiveMinutes])
+    }
+
+    func testTheUsersChoiceBeatsASkip() {
+        preferences.smartArmingEnabled = true
+        preferences.defaultAlarmOffset = .fiveMinutes
+        ["toggled", "added", "all"].forEach { skip($0) }
+        var events = ["toggled", "added", "all"].map { TestEvents.event($0, start: Date().addingTimeInterval(86_400), offsets: []) }
+
+        editor.toggle("toggled", in: &events, defaultOffset: .fiveMinutes)
+        editor.addOffset(.thirtyMinutes, for: "added", in: &events)
+        XCTAssertEqual(rings("toggled"), [.fiveMinutes])
+        XCTAssertEqual(rings("added"), [.thirtyMinutes], "only the one they added")
+        editor.setAll(true, offset: .fiveMinutes, ringDeclined: false, in: &events)
+        XCTAssertEqual(rings("all"), [.fiveMinutes])
+    }
+
+    func testAnEditedEventRingsUntilItIsCheckedAgain() {
+        let seen = SmartArming.inputKey(input("a", title: "Focus time"))
+        let stored = [
+            "a": SmartArmingDecision(arm: false, reason: "", inputKey: seen, maySilence: true),
+            "b": SmartArmingDecision(arm: true, reason: "", inputKey: "old"),
+        ]
+        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Focus time"), input("b")]), stored)
+        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Interview"), input("b")]).keys.sorted(), ["b"])
     }
 
     func testDeclinedMeetingsStaySilent() {
@@ -76,7 +130,7 @@ final class SmartArmingTests: XCTestCase {
 
         XCTAssertEqual(events[0].alarmOffsets, [])
         XCTAssertEqual(preferences.effectiveAlarmOffsets(for: "a", isDeclined: false), [], "the next sync keeps it off")
-        XCTAssertNil(preferences.smartArmReason(for: "a", isDeclined: false))
+        XCTAssertNil(preferences.smartArmingMark(for: "a", isDeclined: false))
     }
 
     func testAddingATimeKeepsTheModelsAlarm() {
@@ -89,16 +143,16 @@ final class SmartArmingTests: XCTestCase {
         XCTAssertEqual(Set(preferences.effectiveAlarmOffsets(for: "a", isDeclined: false)), [.tenMinutes, .thirtyMinutes])
     }
 
-    func testAPureMergeKeepsABaseThatAlreadyRings() {
-        let decision = SmartArmingDecision(arm: true, reason: "r", inputKey: "k")
-        XCTAssertEqual(SmartArming.offsets([1], hasUserChoice: false, isDeclined: false, enabled: true, decision: decision, autoOffset: 9), [1])
-        XCTAssertEqual(SmartArming.offsets([Int](), hasUserChoice: true, isDeclined: false, enabled: true, decision: decision, autoOffset: 9), [])
-        XCTAssertEqual(SmartArming.offsets([Int](), hasUserChoice: false, isDeclined: false, enabled: true, decision: decision, autoOffset: 9), [9])
+    func testOffsetsFollowTheEffect() {
+        XCTAssertEqual(SmartArming.offsets([1], effect: .armed, autoOffset: 9), [1])
+        XCTAssertEqual(SmartArming.offsets([Int](), effect: .armed, autoOffset: 9), [9])
+        XCTAssertEqual(SmartArming.offsets([1], effect: .silenced, autoOffset: 9), [])
+        XCTAssertEqual(SmartArming.offsets([1], effect: .none, autoOffset: 9), [1])
     }
 
     // MARK: Choosing
 
-    func testOnlyUntouchedUnarmedUpcomingEventsInTheHorizonAreAsked() {
+    func testOnlyUntouchedUpcomingEventsInTheHorizonAreAsked() {
         let eligible = SmartArming.eligible([
             candidate("later", inHours: 5),
             candidate("soon", inHours: 1),
@@ -106,17 +160,21 @@ final class SmartArmingTests: XCTestCase {
             candidate("far", inHours: 24 * 8),
             candidate("mine", userChoice: true),
             candidate("declined", declined: true),
-            candidate("ringing", armed: true),
+            candidate("default", inHours: 2, lead: 600),
+            candidate("about to ring", inHours: 1, lead: 3600),
+            candidate("busy, rings by default", lead: 600, busy: true),
+            candidate("busy, silent", inHours: 6, busy: true),
         ], now: now)
-        XCTAssertEqual(eligible.map(\.occurrenceID), ["soon", "later"])
+        XCTAssertEqual(eligible.map(\.occurrenceID), ["soon", "default", "later", "busy, silent"])
     }
 
     func testAnArmIsFinalAndASkipIsAskedAgainWhenTheEventChanges() {
         let key = SmartArming.inputKey(input("a"))
         XCTAssertTrue(SmartArming.needsClassification(nil, inputKey: key))
         XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: true, reason: "", inputKey: "old"), inputKey: key))
-        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key), inputKey: key))
-        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: "old"), inputKey: key))
+        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key, maySilence: true), inputKey: key))
+        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: "old", maySilence: true), inputKey: key))
+        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key), inputKey: key), "saved when a skip changed nothing")
     }
 
     func testMergeNeverReplacesAStoredArmAndDropsGoneEvents() {

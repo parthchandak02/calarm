@@ -31,6 +31,7 @@ import com.calarmapp.calarm.core.SmartArmingInput
 import com.calarmapp.calarm.core.ModelDownload
 import com.calarmapp.calarm.core.ModelDownloadSnapshot
 import com.calarmapp.calarm.core.SmartArmingModelSource
+import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.data.GemmaModel
 import com.calarmapp.calarm.data.ModelDownloadWorker
@@ -86,6 +87,7 @@ data class ScheduleUiState(
     /** Settings offers smart arming only on phones with the RAM to run the model. */
     val smartArmingOffered: Boolean = false,
     val smartArmingModel: SmartArmingModelState = SmartArmingModelState.Absent,
+    val smartArmingReport: SmartArmingReport? = null,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
@@ -173,6 +175,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
             val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()) }
             val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
+            val report = withContext(Dispatchers.IO) { smartArmingReport(snapshot.events) }
             val previous = _state.value
             _state.value = ScheduleUiState(
                 events = snapshot.events,
@@ -207,6 +210,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 smartArming = prefs.smartArmingEnabled,
                 smartArmingOffered = previous.smartArmingOffered,
                 smartArmingModel = previous.smartArmingModel,
+                smartArmingReport = report,
             )
             runSmartArming()
         }
@@ -268,25 +272,49 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         if (ModelDownload.isValidSha256(SmartArmingModelSource.SHA256)) ModelDownloadWorker.start(getApplication())
     }
 
-    /** Frees the space. Alarms the model already added stay until smart arming is turned off. */
+    /** Frees the space. Alarms the model already added stay until smart arming is turned off; what it left off rings by default again. */
     fun deleteSmartArmingModel() {
         smartArmingJob?.cancel()
         ModelDownloadWorker.cancel(getApplication())
         viewModelScope.launch {
             val state = withContext(Dispatchers.IO) {
                 modelFiles.delete()
+                prefs.smartArmingDecisions = SmartArming.withoutSkips(prefs.smartArmingDecisions)
                 ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "model deleted")
                 modelState(null)
             }
             _state.value = _state.value.copy(smartArmingModel = state)
+            reload(reportAlarmChanges = false)
         }
     }
 
+    private fun smartArmingCandidates(events: List<ScheduleEvent>): List<SmartArmingCandidate> =
+        events.map { event ->
+            SmartArmingCandidate(
+                input = SmartArmingInput.of(event),
+                hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
+                isDeclined = event.isDeclined,
+                leadWithoutModelSeconds = prefs.leadWithoutModelSeconds(event.id, event.isDeclined, event.seriesId),
+            )
+        }
+
+    /** Settings → Alarms, under Smart arming; null while it is off. */
+    private fun smartArmingReport(events: List<ScheduleEvent>): SmartArmingReport? {
+        if (!prefs.smartArmingEnabled) return null
+        val default = prefs.defaultOffset
+        return SmartArmingReport.make(
+            smartArmingCandidates(events),
+            prefs.smartArmingDecisions,
+            defaultAlarm = default.title.takeIf { default != AlarmOffset.NO_ALARM },
+            now = Instant.now(),
+        )
+    }
+
     /**
-     * Asks Gemma about each untouched, unarmed upcoming event, from the view model only, so it
+     * Asks Gemma about each untouched upcoming event, from the view model only, so it
      * runs while CALarm is on screen and never from a background sync. The engine is loaded for
      * the run and closed after it, freeing about 1 GB. One run at a time; what it does not
-     * reach, the next refresh does. The model can only add alarms (see [SmartArming]).
+     * reach, the next refresh does; until then the default alarm applies (see [SmartArming]).
      */
     private fun runSmartArming() {
         if (!prefs.smartArmingEnabled || !_state.value.smartArmingOffered || smartArmingJob?.isActive == true) return
@@ -296,23 +324,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val events = _state.value.events
             val (pending, examples) = withContext(Dispatchers.IO) {
                 val stored = prefs.smartArmingDecisions
-                val candidates = events.map { event ->
-                    SmartArmingCandidate(
-                        input = SmartArmingInput(
-                            occurrenceId = event.id,
-                            title = event.title,
-                            calendarTitle = event.calendarTitle,
-                            start = event.start,
-                            durationMinutes = java.time.Duration.between(event.start, event.end).toMinutes().toInt().coerceAtLeast(0),
-                            facts = event.facts,
-                            isBusyOnly = event.isBusyOnly,
-                        ),
-                        hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
-                        isDeclined = event.isDeclined,
-                        isArmedWithoutModel = prefs.isArmedWithoutModel(event.id, event.isDeclined, event.seriesId),
-                    )
-                }
-                SmartArming.eligible(candidates, now).filter {
+                SmartArming.eligible(smartArmingCandidates(events), now).filter {
                     SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it))
                 } to prefs.smartArmingExamples
             }
@@ -322,18 +334,23 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val usable = examples.takeLast(SmartArming.EXAMPLE_LIMIT)
             val gemma = GemmaModel.open(modelFiles.model, modelFiles.cacheDir) ?: return@launch
             val fresh = gemma.use { SmartArming.run(pending, usable, it) }
-            val armed = withContext(Dispatchers.IO) {
+            val changed = withContext(Dispatchers.IO) {
                 if (!prefs.smartArmingEnabled) return@withContext 0
                 val keep = _state.value.events.map { it.id }.toSet()
-                val before = _state.value.events.filter { it.alarmEnabled }.map { it.id }.toSet()
-                val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh, keep)
+                // Asked again of the clock: an alarm may have rung while the model was thinking.
+                val stillOpen = SmartArming.eligible(smartArmingCandidates(_state.value.events), Instant.now()).map { it.occurrenceId }.toSet()
+                val decisions = SmartArming.merged(prefs.smartArmingDecisions, fresh.filterKeys { it in stillOpen }, keep)
                 prefs.smartArmingDecisions = decisions
-                val added = _state.value.events.filter { it.id !in before && prefs.effectiveAlarmOffsets(it.id, it.isDeclined, it.seriesId).isNotEmpty() }
+                val rings = { event: ScheduleEvent -> prefs.effectiveAlarmOffsets(event.id, event.isDeclined, event.seriesId).isNotEmpty() }
+                val added = _state.value.events.filter { !it.alarmEnabled && rings(it) }
+                val silenced = _state.value.events.filter { it.alarmEnabled && !rings(it) }
                 added.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "armed ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
-                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size}")
-                added.size
+                silenced.forEach { ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "left off ${it.title} · ${decisions[it.id]?.reason.orEmpty()}") }
+                ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "asked ${minOf(pending.size, SmartArming.PER_RUN_LIMIT)} · answered ${fresh.size} · armed ${added.size} · left off ${silenced.size}")
+                fresh.size
             }
-            if (armed > 0) reload(reportAlarmChanges = false)
+            // Any answer changes a row: even a yes to an event the default already rings gets its reason.
+            if (changed > 0) reload(reportAlarmChanges = false)
         }
     }
 

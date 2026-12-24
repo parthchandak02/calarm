@@ -201,7 +201,9 @@ pattern; keep their behaviour in step with the Swift versions they port.
   defaults to showing it, deliberately. **One owner-approved exception (2026-12-02):** a
   meeting the user *declined* gets no alarm by default (`DeclinedEventPolicy`); it still
   shows, reads `declined`, and rings if armed by hand or with Settings → Alarms →
-  Declined meetings → RING. Do not widen this to other filters.
+  Declined meetings → RING. **A second (2026-12-24):** with Smart arming ON the on-device
+  model decides, so its "no" silences the default alarm (`SmartArming.effect`). Only a real
+  answer about that exact event does; everything else rings. Do not widen this to other filters.
 
 ## Code conventions
 

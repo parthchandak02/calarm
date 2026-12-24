@@ -10,16 +10,19 @@ import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** Smart arming may only add alarms; mirrors CalarmTests/SmartArmingTests.swift. */
+/**
+ * While smart arming is on the model decides which events ring, but never over the user's own
+ * choice or without a real answer; mirrors CalarmTests/SmartArmingTests.swift.
+ */
 class SmartArmingTest {
     private val prefs = EventAlarmPreferences(InMemoryStore())
     private val now = Instant.ofEpochSecond(1_800_000_000)
 
-    private fun input(id: String, title: String = "Design review", hours: Long = 3, facts: MeetingFacts = MeetingFacts()) =
-        SmartArmingInput(id, title, "Personal", now.plusSeconds(hours * 3600), 30, facts)
+    private fun input(id: String, title: String = "Design review", hours: Long = 3, facts: MeetingFacts = MeetingFacts(), busy: Boolean = false) =
+        SmartArmingInput(id, title, "Personal", now.plusSeconds(hours * 3600), 30, facts, busy)
 
-    private fun candidate(id: String, hours: Long = 3, userChoice: Boolean = false, declined: Boolean = false, armed: Boolean = false) =
-        SmartArmingCandidate(input(id, hours = hours), userChoice, declined, armed)
+    private fun candidate(id: String, hours: Long = 3, userChoice: Boolean = false, declined: Boolean = false, lead: Long? = null, busy: Boolean = false) =
+        SmartArmingCandidate(input(id, hours = hours, busy = busy), userChoice, declined, lead)
 
     private fun arm(id: String, reason: String = "weekly 1:1") {
         prefs.smartArmingDecisions = prefs.smartArmingDecisions + (id to SmartArmingDecision(true, reason, "k"))
@@ -29,20 +32,66 @@ class SmartArmingTest {
         prefs.smartArmingEnabled = true
         arm("a_1")
         assertEquals(listOf(AlarmOffset.TEN_MINUTES), prefs.effectiveAlarmOffsets("a_1", false))
-        assertEquals("weekly 1:1", prefs.smartArmReason("a_1", false))
+        assertEquals("weekly 1:1", prefs.smartArmingMark("a_1", false)?.rowText)
     }
 
     @Test fun nothingIsArmedWhileTheSettingIsOff() {
         arm("a_1")
         assertEquals(emptyList<AlarmOffset>(), prefs.effectiveAlarmOffsets("a_1", false))
-        assertNull(prefs.smartArmReason("a_1", false))
+        assertNull(prefs.smartArmingMark("a_1", false))
     }
 
-    @Test fun aSkipNeverDisarmsTheDefaultAlarm() {
+    private fun skip(id: String, maySilence: Boolean? = true) {
+        prefs.smartArmingDecisions = prefs.smartArmingDecisions + (id to SmartArmingDecision(false, "lunch", "k", maySilence = maySilence))
+    }
+
+    private fun rings(id: String) = prefs.effectiveAlarmOffsets(id, false)
+
+    @Test fun theModelDecidesWhateverTheDefaultIs() {
         prefs.smartArmingEnabled = true
         prefs.defaultOffset = AlarmOffset.FIVE_MINUTES
-        prefs.smartArmingDecisions = mapOf("a_1" to SmartArmingDecision(false, "lunch", "k"))
-        assertEquals(listOf(AlarmOffset.FIVE_MINUTES), prefs.effectiveAlarmOffsets("a_1", false))
+        arm("yes_1")
+        skip("no_1")
+        assertEquals(listOf(AlarmOffset.FIVE_MINUTES), rings("yes_1"))
+        assertEquals(emptyList<AlarmOffset>(), rings("no_1"))
+        assertEquals("left off: lunch", prefs.smartArmingMark("no_1", false)?.rowText)
+        prefs.defaultOffset = AlarmOffset.NO_ALARM
+        assertNull("nothing was left off", prefs.smartArmingMark("no_1", false))
+    }
+
+    @Test fun withoutARealAnswerTheDefaultRings() {
+        prefs.smartArmingEnabled = true
+        prefs.defaultOffset = AlarmOffset.FIVE_MINUTES
+        skip("old_1", maySilence = null)
+        skip("busy_1", maySilence = false)
+        skip("no_1")
+        val default = listOf(AlarmOffset.FIVE_MINUTES)
+        assertEquals(default, rings("notasked_1"))
+        assertEquals("saved when a skip changed nothing", default, rings("old_1"))
+        assertEquals(default, rings("busy_1"))
+        prefs.smartArmingDecisions = SmartArming.withoutSkips(prefs.smartArmingDecisions)
+        assertEquals("the model was deleted", default, rings("no_1"))
+        skip("no_1")
+        prefs.smartArmingEnabled = false
+        assertEquals(default, rings("no_1"))
+    }
+
+    @Test fun theUsersChoiceBeatsASkip() {
+        prefs.smartArmingEnabled = true
+        prefs.defaultOffset = AlarmOffset.FIVE_MINUTES
+        skip("a_1")
+        prefs.toggleArmed("a_1", isDeclined = false)
+        assertEquals(listOf(AlarmOffset.FIVE_MINUTES), rings("a_1"))
+        assertNull(prefs.smartArmingMark("a_1", false))
+    }
+
+    @Test fun anEditedEventRingsUntilItIsCheckedAgain() {
+        val stored = mapOf(
+            "a" to SmartArmingDecision(false, "", SmartArming.inputKey(input("a", title = "Focus time")), maySilence = true),
+            "b" to SmartArmingDecision(true, "", "old"),
+        )
+        assertEquals(stored, SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Focus time"), input("b"))))
+        assertEquals(setOf("b"), SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Interview"), input("b"))).keys)
     }
 
     @Test fun declinedMeetingsStaySilent() {
@@ -56,10 +105,10 @@ class SmartArmingTest {
         arm("a_1")
         prefs.toggleArmed("a_1", isDeclined = false)
         assertEquals(emptyList<AlarmOffset>(), prefs.effectiveAlarmOffsets("a_1", false))
-        assertNull(prefs.smartArmReason("a_1", false))
+        assertNull(prefs.smartArmingMark("a_1", false))
     }
 
-    @Test fun onlyUntouchedUnarmedUpcomingEventsInTheHorizonAreAsked() {
+    @Test fun onlyUntouchedUpcomingEventsInTheHorizonAreAsked() {
         val eligible = SmartArming.eligible(
             listOf(
                 candidate("later", hours = 5),
@@ -68,19 +117,23 @@ class SmartArmingTest {
                 candidate("far", hours = 24L * 8),
                 candidate("mine", userChoice = true),
                 candidate("declined", declined = true),
-                candidate("ringing", armed = true),
+                candidate("default", hours = 2, lead = 600),
+                candidate("about to ring", hours = 1, lead = 3600),
+                candidate("busy, rings by default", lead = 600, busy = true),
+                candidate("busy, silent", hours = 6, busy = true),
             ),
             now,
         )
-        assertEquals(listOf("soon", "later"), eligible.map { it.occurrenceId })
+        assertEquals(listOf("soon", "default", "later", "busy, silent"), eligible.map { it.occurrenceId })
     }
 
     @Test fun anArmIsFinalAndASkipIsAskedAgainWhenTheEventChanges() {
         val key = SmartArming.inputKey(input("a"))
         assertTrue(SmartArming.needsClassification(null, key))
         assertFalse(SmartArming.needsClassification(SmartArmingDecision(true, "", "old"), key))
-        assertFalse(SmartArming.needsClassification(SmartArmingDecision(false, "", key), key))
-        assertTrue(SmartArming.needsClassification(SmartArmingDecision(false, "", "old"), key))
+        assertFalse(SmartArming.needsClassification(SmartArmingDecision(false, "", key, maySilence = true), key))
+        assertTrue(SmartArming.needsClassification(SmartArmingDecision(false, "", "old", maySilence = true), key))
+        assertTrue("saved when a skip changed nothing", SmartArming.needsClassification(SmartArmingDecision(false, "", key), key))
     }
 
     @Test fun mergeNeverReplacesAStoredArmAndDropsGoneEvents() {

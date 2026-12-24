@@ -194,7 +194,8 @@ struct SettingsAlarmsPage: View {
     @ViewBuilder
     private var smartArmingSection: some View {
         BoardSectionLabel(title: "Smart arming · experimental")
-        if store.smartArmingAvailability.isAvailable {
+        // Stays while on, so it can always be turned off.
+        if store.smartArmingAvailability.isAvailable || store.smartArmingEnabled {
             FlapPicker(
                 options: [false, true],
                 selection: store.smartArmingEnabled,
@@ -207,13 +208,17 @@ struct SettingsAlarmsPage: View {
         }
 
         Text(store.smartArmingAvailability.isAvailable
-            ? "The on-device model arms upcoming meetings it thinks you shouldn’t miss, and learns from the alarms you set or clear yourself. It only adds alarms: anything you armed or disarmed stays your call. \(store.smartArmingAvailability.note)"
+            ? "The on-device model decides which upcoming events ring, whatever your default alarm is. The ones it picks ring at your default time (\(store.defaultAlarmOffset.enablingFallback.title)); the rest stay silent. It can be wrong, so check what it left off. Until it has checked an event, your default alarm applies. Anything you set yourself stays your call, and it learns from it. \(store.smartArmingAvailability.note)"
             : store.smartArmingAvailability.note)
             .font(CalarmFont.boardDetail)
             .foregroundStyle(theme.textSecondary)
             .padding(.top, 10)
             .fixedSize(horizontal: false, vertical: true)
             .onAppear { store.refreshSmartArmingAvailability() }
+
+        if store.smartArmingAvailability.isAvailable, store.smartArmingEnabled {
+            SmartArmingReportView(report: store.smartArmingReport)
+        }
     }
 
     /// The day alarms resume: the pause ends at local midnight starting it.
