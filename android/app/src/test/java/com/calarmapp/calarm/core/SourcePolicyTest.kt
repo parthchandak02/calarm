@@ -10,6 +10,13 @@ class SourcePolicyTest {
         assertEquals(listOf("1_1"), SourcePolicy.dedupe(listOf(a, b)).map { it.id })
     }
 
+    @Test fun aDeclinedCopyGivesWayToOneThatIsStillOn() {
+        val declined = event(id = "1_1", declined = true, offsets = emptyList())
+        val accepted = event(id = "2_1")
+        assertEquals(listOf("2_1"), SourcePolicy.dedupe(listOf(declined, accepted)).map { it.id })
+        assertEquals(listOf("2_1"), SourcePolicy.dedupe(listOf(accepted, declined)).map { it.id })
+    }
+
     @Test fun dedupeKeepsDifferentTitlesAndSortsByStart() {
         val later = event(id = "b_1", title = "B", startMinutesFromNow = 90)
         val sooner = event(id = "a_1", title = "A", startMinutesFromNow = 30)

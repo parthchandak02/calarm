@@ -44,6 +44,14 @@ class AlarmJournalTest {
         assertTrue(AlarmJournal.missed(listOf(scheduled()), fire.plusSeconds(25 * 3600)).isEmpty())
     }
 
+    @Test fun anAlarmArmedDaysAheadIsStillNoticedWhenItNeverRings() {
+        val store = InMemoryStore()
+        val early = NOW.minusSeconds(6 * 86_400)
+        AlarmJournal.record(store, listOf(scheduled().copy(atMillis = early.toEpochMilli())), early)
+        AlarmJournal.record(store, listOf(at(AlarmJournal.Kind.STOPPED, -7200).copy(key = "other")), NOW)
+        assertEquals(1, AlarmJournal.missed(AlarmJournal.load(store), NOW).size)
+    }
+
     @Test fun recordKeepsTwoDays() {
         val store = InMemoryStore()
         val old = AlarmJournal.Entry(AlarmJournal.Kind.RANG, "old", NOW.minusSeconds(3 * 86_400).toEpochMilli())

@@ -23,7 +23,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
-| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.5 / Android 1.0.5 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
+| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.6 / Android 1.0.6 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
@@ -45,6 +45,27 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Code review of 2026-12-24 (1.0.6).** The clear bugs are fixed, see the CHANGELOG. To check on
+device: disconnect Google and see its alarms go (iPhone); let a second meeting ring over a first
+(Android). Found and not fixed:
+- iPhone: background refresh probably does nothing when iOS has to launch the app for it: the
+  store is created by the window's `.task` (`MorningSyncScheduler`). Needs a device test.
+- iPhone: connecting one Google account hides EventKit calendars of every other Google account
+  (`CalendarService.isGoogleMirroredCalendar` matches any "google" or "gmail" source).
+- iPhone: one failing Google or Outlook calendar freezes that whole source.
+- iPhone: a ring AlarmKit delivers late is cancelled if CALarm is opened first
+  (`isStaleAlarm` has no grace); one that rings hours early uses up the real one.
+- iPhone: tapping the Island on a cold launch can open only the list; the "Event unavailable"
+  alert never shows (`resolveDeepLinkIfNeeded` clears its own message).
+- iPhone: a lapsed Google sign-in is not shown in Status. Both: the board and widget keep
+  counting down when alarm permission is off.
+- Android: `allowBackup` sends event titles to the user's Google backup, which the privacy page
+  rules out, and restores calendar IDs that mean something else on the new phone. Owner's call.
+- Android: calendars hidden in the phone's calendar app are missing without a word. Owner's call.
+- Both: accent text on the light background is far below the contrast guideline. Owner's call.
+- App Review notes (`fastlane/metadata/review_information/notes.txt`) mention neither Outlook,
+  Smart arming nor the update check. The auto-ship logic has no tests.
 
 **Update prompt (1.0.4, PR from `claude/project-thread-lgl0i5`).** Merging it ships 1.0.4 to
 both stores. It can only be seen for real once a version *newer* than 1.0.4 is live: then

@@ -58,10 +58,10 @@ class SeriesArmingTest {
         assertEquals(NOW.epochSecond, SeriesArming.refreshed(stored, setOf("android:1:1"), NOW)["android:1:1"]?.lastSeen)
     }
 
-    @Test fun unseenSeriesIsKeptForThirtyDaysThenDropped() {
+    @Test fun unseenSeriesIsKeptForOverAYearThenDropped() {
         val stored = mapOf(
-            "recent" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 29 * day),
-            "stale" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 31 * day),
+            "recent" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 366 * day),
+            "stale" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 401 * day),
         )
         assertEquals(setOf("recent"), SeriesArming.refreshed(stored, emptySet(), NOW).keys)
     }

@@ -15,6 +15,39 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-24 (1.0.6)
+
+### Fixed
+
+Found by a review of the whole code base, seven agents by area (owner's request, 2026-12-24).
+
+- **iPhone: alarms could stay unset after two syncs overlapped.** A cancelled reschedule saved its
+  fingerprint as if it had finished, so the next pass skipped the alarms it never reached.
+- **iPhone: opening CALarm before Google had signed in undid the 1.0.3 moved-meeting fix** and
+  could announce "removed" for alarms still set. The baseline now keeps the rings of any source a
+  sync could not check (`RemovedAlarmPolicy.unverified`), and nothing is rescheduled before the
+  first load. Google sign-in is also retried when the app comes to the front.
+- **iPhone: disconnecting a source, or turning all its calendars off, left its alarms ringing**
+  with no row to turn them off.
+- **iPhone: the ring-again backup ignored the chosen sound; Dismiss on a sync error did nothing.**
+- **Android: the check before each ring could silence a meeting that was still on**, when one
+  occurrence had been edited or answered, or another tool had re-created the event
+  (`RingCheck.matches`).
+- **Android: a failed or suddenly empty calendar read cancelled every alarm.** Alarms and
+  remembered settings are now kept, as on iPhone.
+- **Android: one moved occurrence of a repeating meeting lost its alarm** (it gets its own event
+  ID there); it is now matched by series.
+- **Android: the alarm screen kept the first meeting when a second one rang**, and stayed open
+  after the sound ended. It follows the ring now, and the replaced meeting counts as unanswered.
+- **Android: "Turn all alarms on" armed declined meetings; alarms armed over two days ahead were
+  never reported missed; a failed sync stopped change detection until the app was opened.**
+- **Both: a copy declined on one account beat the same meeting accepted on another**, so nothing
+  rang. **A one-off meeting moved by more than a day lost its alarm.** **"Every occurrence" was
+  forgotten after 30 days**, so for every quarterly meeting; it is now kept for 400.
+- **Auto-ship:** a merge touching many files could be read as "no app code" and never ship
+  (SIGPIPE under `pipefail`); it waits while any version is in review, not only the one on `main`;
+  a Google Play failure no longer stops the iPhone release; record commits rebase before pushing.
+
 ## Unreleased — 2026-12-24
 
 ### Added

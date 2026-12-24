@@ -1,3 +1,5 @@
-Smart arming now decides. With it on, on-device AI picks which events ring, whatever your default alarm is. The rest stay silent. What you set yourself always wins.
+More reliable alarms. Fixes several rare cases where an alarm was lost after a sync, a moved meeting or a calendar that could not be read.
 
-See what Smart arming did. A sparkle and a short reason sit under each event it armed or left off, with the full list in Settings → Alarms.
+Invited twice, declined once. A meeting you declined on one account but not on another now keeps its alarm.
+
+Disconnected calendars stop ringing. Disconnect a calendar account or turn all its calendars off, and its alarms go too.

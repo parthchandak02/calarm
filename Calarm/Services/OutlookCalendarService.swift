@@ -29,6 +29,10 @@ final class OutlookCalendarService: ObservableObject {
     var isConnected: Bool { preferences.isConnected && authManager.isSignedIn }
     /// The user connected Outlook and has not disconnected, even if the sign-in lapsed.
     var isWanted: Bool { preferences.isConnected }
+    /// Every calendar was turned off by hand, so an empty fetch is expected.
+    var allCalendarsOff: Bool {
+        !availableCalendars.isEmpty && !availableCalendars.contains { preferences.isCalendarEnabled($0.id) }
+    }
     var connectedAccount: String? { authManager.accountName ?? preferences.connectedAccount }
 
     /// The app uses `init()` (in `OutlookWebSignIn.swift`); tests inject a stubbed network.

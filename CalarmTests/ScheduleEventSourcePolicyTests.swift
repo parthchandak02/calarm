@@ -64,6 +64,14 @@ final class ScheduleEventSourcePolicyTests: XCTestCase {
         )
     }
 
+    func testADeclinedCopyGivesWayToOneThatIsStillOn() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var declined = event(id: "google.a_1", title: "Review", start: start, source: .google)
+        declined.isDeclined = true
+        let accepted = event(id: "EK_1", title: "Review", start: start, source: .eventKit)
+        XCTAssertEqual(ScheduleEventSourcePolicy.merge(eventKit: [accepted], google: [declined]).map(\.id), ["EK_1"])
+    }
+
     /// The double-booking regression. A Google account added to iOS as a generic CalDAV
     /// entry escapes `isGoogleMirroredCalendar`'s name match, so the same meeting arrives
     /// through both sources with different identifiers. Without a title-and-time dedup

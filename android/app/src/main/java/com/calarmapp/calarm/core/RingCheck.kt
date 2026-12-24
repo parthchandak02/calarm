@@ -23,6 +23,16 @@ object RingCheck {
     data class Row(val begin: Instant, val cancelled: Boolean)
 
     /**
+     * Whether a calendar row can stand for the occurrence. Its own event, unless that was
+     * [deleted]; a changed occurrence of the same series, which gets a row of its own; or the
+     * same title, for an event another tool or account re-created. Without the last two, an
+     * edited location was enough to call a meeting gone and keep its alarm silent.
+     */
+    fun matches(eventId: String, title: String?, deleted: Boolean, rowEventId: String, rowOriginalId: String?, rowTitle: String?): Boolean =
+        (rowEventId == eventId && !deleted) || rowOriginalId == eventId ||
+            (!title.isNullOrBlank() && title.trim().equals(rowTitle?.trim(), ignoreCase = true))
+
+    /**
      * [rows]: null when the query failed. An occurrence is still on when an uncancelled
      * instance of its event starts within [tolerance] of the start it was armed for.
      */

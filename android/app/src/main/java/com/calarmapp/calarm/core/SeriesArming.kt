@@ -19,8 +19,12 @@ data class SeriesOverride(val alarmOffsets: List<String>, val lastSeen: Long)
  * is not arming each declined occurrence by hand.
  */
 object SeriesArming {
-    /** How long a series keeps its choice after its last occurrence left the sync window. */
-    val retention: Duration = Duration.ofDays(30)
+    /**
+     * How long a series keeps its choice after its last occurrence left the sync window. Over a
+     * year, because the window is about a week: with 30 days a quarterly or yearly meeting lost
+     * its choice every time.
+     */
+    val retention: Duration = Duration.ofDays(400)
 
     enum class Source { OCCURRENCE, SERIES, FALLBACK }
 

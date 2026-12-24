@@ -25,8 +25,9 @@ nonisolated struct SeriesOverride: Codable, Equatable, Sendable {
 /// not an event re-created by another tool, which gets a new series too.
 nonisolated enum SeriesArming {
     /// How long a series keeps its choice after its last occurrence left the sync window, so a
-    /// meeting that pauses over a holiday comes back armed.
-    static let retention: TimeInterval = 30 * 24 * 60 * 60
+    /// meeting that pauses over a holiday comes back armed. Over a year, because the window is
+    /// about a week: with 30 days a quarterly or yearly meeting lost its choice every time.
+    static let retention: TimeInterval = 400 * 24 * 60 * 60
 
     enum Source: Equatable, Sendable {
         case occurrence

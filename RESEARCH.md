@@ -1132,8 +1132,10 @@ and **nobody has ever seen the diagnostic**. Pure helpers and DTOs need explicit
   previous task and immediately overwrites `inFlightTask` without awaiting cancellation, so
   two overlapping passes can interleave `AlarmManager` calls. The generation token guards
   only `lastSummary`, which is **written and never read**. Everything is `@MainActor` so
-  interleaving only happens at `await` points and the reconcile converges — but the race is
-  open and has zero tests.
+  interleaving only happens at `await` points. **Corrected 2026-12-24:** this said the
+  reconcile converges. It did not: a cancelled pass saved its fingerprint, so the next pass
+  skipped the alarms it never reached. Fixed in 1.0.6 (a cancelled pass saves nothing); the
+  overlap itself still has no tests.
 - **`CalarmPersistence` grows without bound.** One override per *occurrence*, nothing prunes.
   `removeOverride` is called only from a test's `defer`. Fine at year one, not at year three.
 - **Schema version 3 has no migration.** `currentSchemaVersion = 3`, the guard is

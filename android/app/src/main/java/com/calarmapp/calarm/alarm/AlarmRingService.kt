@@ -29,6 +29,9 @@ import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.data.SharedPrefsStore
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Plays the alarm itself. A notification's sound obeys the ringer: on a Galaxy S10e in silent
@@ -46,21 +49,23 @@ class AlarmRingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var ring: RingInfo? = null
     private val timeout = Runnable {
-        ring?.let { unanswered ->
-            val now = Instant.now()
-            // Before the first unlock the setting cannot be read and the default applies, so a
-            // ring after an overnight reboot still re-rings.
-            val option = SharedPrefsStore.preferencesOrDefaults(this).reRing
-            if (ReRing.reRings(unanswered.key, option)) {
-                runCatching { AlarmScheduler(this).reRing(unanswered, option, now) }
-            }
-            val store = SharedPrefsStore.storeIfUnlocked(this) ?: return@let
-            if (unanswered.key.isNotEmpty()) {
-                AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.TIMED_OUT, unanswered.key, now.toEpochMilli())), now)
-            }
-            ActivityLog.record(store, ActivityLog.Kind.FAIL, ReRing.unansweredText(unanswered.title, unanswered.key, option), now)
-        }
+        ring?.let(::wentUnanswered)
         stopRinging()
+    }
+
+    private fun wentUnanswered(unanswered: RingInfo) {
+        val now = Instant.now()
+        // Before the first unlock the setting cannot be read and the default applies, so a
+        // ring after an overnight reboot still re-rings.
+        val option = SharedPrefsStore.preferencesOrDefaults(this).reRing
+        if (ReRing.reRings(unanswered.key, option)) {
+            runCatching { AlarmScheduler(this).reRing(unanswered, option, now) }
+        }
+        val store = SharedPrefsStore.storeIfUnlocked(this) ?: return
+        if (unanswered.key.isNotEmpty()) {
+            AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.TIMED_OUT, unanswered.key, now.toEpochMilli())), now)
+        }
+        ActivityLog.record(store, ActivityLog.Kind.FAIL, ReRing.unansweredText(unanswered.title, unanswered.key, option), now)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -71,14 +76,17 @@ class AlarmRingService : Service() {
             return START_NOT_STICKY
         }
         val info = RingInfo.from(intent)
+        // A second meeting takes over the sound and the screen: the first went unanswered.
+        val replaced = ring?.takeIf { it.key != info.key }
         ring = info
-        isRinging = true
+        _ringing.value = info
         ServiceCompat.startForeground(
             this,
             AlarmNotifications.NOTIFICATION_ID,
             AlarmNotifications.ringing(this, info),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
         )
+        replaced?.let(::wentUnanswered)
         // Before the first unlock after a reboot the settings cannot be read: ring with sound.
         val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         val dndOn = isDoNotDisturbOn(this)
@@ -214,7 +222,7 @@ class AlarmRingService : Service() {
     private fun stopRinging() {
         handler.removeCallbacks(timeout)
         ring = null
-        isRinging = false
+        _ringing.value = null
         stopSound()
         vibrator()?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -222,7 +230,7 @@ class AlarmRingService : Service() {
     }
 
     override fun onDestroy() {
-        isRinging = false
+        _ringing.value = null
         stopSound()
         super.onDestroy()
     }
@@ -231,9 +239,13 @@ class AlarmRingService : Service() {
         const val ACTION_STOP = "com.calarmapp.calarm.STOP_RINGING"
         private const val ON_CALL_VOLUME = 0.15f
 
+        private val _ringing = MutableStateFlow<RingInfo?>(null)
+
+        /** What is sounding now, null in silence. The alarm screen follows it. */
+        val ringing: StateFlow<RingInfo?> = _ringing.asStateFlow()
+
         /** An alarm is sounding in this process, so restarting for an update would cut it off. */
-        @Volatile var isRinging = false
-            private set
+        val isRinging: Boolean get() = _ringing.value != null
 
         fun start(context: Context, ring: RingInfo) {
             ContextCompat.startForegroundService(context, ring.writeTo(Intent(context, AlarmRingService::class.java)))

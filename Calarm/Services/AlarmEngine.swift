@@ -961,7 +961,8 @@ final class AlarmEngine {
                 preAlert: LiveActivityWindow.alertOnlyPreAlert,
                 postAlert: snoozeSeconds,
                 vibrates: instance.vibrates,
-                tint: useCalendarTint ? event.calendarColorHex.map { .calendar(hex: $0) } ?? .accent : .accent
+                tint: useCalendarTint ? event.calendarColorHex.map { .calendar(hex: $0) } ?? .accent : .accent,
+                sound: instance.sound
             )
             do {
                 try await controller.schedule(request)

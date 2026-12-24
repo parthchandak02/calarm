@@ -15,7 +15,8 @@ import Foundation
 ///
 /// Absence is believed only from a source that fetched this sync: a failed Google or Outlook
 /// fetch, or EventKit without access, cancels nothing (fail open). A source that came back
-/// empty while it had several armed events before is treated as a bad fetch too.
+/// empty while it had several armed events before is treated as a bad fetch too. A source the
+/// user disconnected or switched off is the exception: its absence is what they asked for.
 nonisolated enum RemovedAlarmPolicy {
     /// A source that drops from this many armed events to none is distrusted. One is allowed
     /// to go: a user who deletes their only meeting expects its alarm gone.
@@ -51,17 +52,45 @@ nonisolated enum RemovedAlarmPolicy {
         return result
     }
 
+    /// Sources whose missing events are really gone.
+    static func trustedSources(
+        previous: Set<String>,
+        current: Set<String>,
+        fetched: Set<CalendarSource>,
+        switchedOff: Set<CalendarSource> = []
+    ) -> Set<CalendarSource> {
+        fetched.filter { source in
+            let before = previous.filter { Self.source(ofOccurrenceID: $0) == source }.count
+            let after = current.filter { Self.source(ofOccurrenceID: $0) == source }.count
+            return !(after == 0 && before >= suspiciousEmptyCount)
+        }.union(switchedOff)
+    }
+
+    /// Upcoming rings of events a sync could not check. They stay in the baseline: dropping
+    /// them, as a launch before Google signs in did, made the next good sync blind to a meeting
+    /// that had moved, and its old alarm rang.
+    static func unverified(
+        _ rings: [AlarmChangeSummary.Ring],
+        current: Set<String>,
+        trusted: Set<CalendarSource>,
+        now: Date
+    ) -> [AlarmChangeSummary.Ring] {
+        rings.filter {
+            $0.kind == .event
+                && $0.ringDate > now
+                && !current.contains($0.occurrenceID)
+                && !trusted.contains(source(ofOccurrenceID: $0.occurrenceID))
+        }
+    }
+
     /// IDs in `previous` and not in `current`, from sources whose absence can be trusted.
     static func removedIDs(
         previous: Set<String>,
         current: Set<String>,
-        fetched: Set<CalendarSource>
+        fetched: Set<CalendarSource>,
+        switchedOff: Set<CalendarSource> = []
     ) -> Set<String> {
-        let trusted = fetched.filter { source in
-            let before = previous.filter { Self.source(ofOccurrenceID: $0) == source }.count
-            let after = current.filter { Self.source(ofOccurrenceID: $0) == source }.count
-            return !(after == 0 && before >= suspiciousEmptyCount)
-        }
+        let trusted = trustedSources(previous: previous, current: current, fetched: fetched, switchedOff: switchedOff)
         return previous.subtracting(current).filter { trusted.contains(source(ofOccurrenceID: $0)) }
     }
 }

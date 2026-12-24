@@ -19,9 +19,13 @@ import java.util.concurrent.TimeUnit
  */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        ScheduleRepository(applicationContext).sync()
-        // Appended, because KEEP would see this running request and enqueue nothing.
-        if (tags.contains(TAG_CONTENT)) enqueueContentTrigger(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        val synced = runCatching { ScheduleRepository(applicationContext).sync() }.isSuccess
+        if (!tags.contains(TAG_CONTENT)) return if (synced) Result.success() else Result.retry()
+        // Even after a failed sync, or changes went unnoticed until the app was opened. Appended,
+        // because KEEP would see this running request and enqueue nothing; success, because work
+        // appended to a failed request never runs.
+        enqueueContentTrigger(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        if (!synced) syncNow(applicationContext)
         return Result.success()
     }
 

@@ -46,11 +46,11 @@ final class SeriesArmingTests: XCTestCase {
         XCTAssertEqual(result["google:a"]?.lastSeen, now.timeIntervalSince1970)
     }
 
-    func testUnseenSeriesIsKeptForThirtyDaysThenDropped() {
+    func testUnseenSeriesIsKeptForOverAYearThenDropped() {
         let day: TimeInterval = 24 * 3600
         let stored = [
-            "google:recent": SeriesOverride(alarmOffsets: ["10"], lastSeen: now.timeIntervalSince1970 - 29 * day),
-            "google:stale": SeriesOverride(alarmOffsets: ["10"], lastSeen: now.timeIntervalSince1970 - 31 * day),
+            "google:recent": SeriesOverride(alarmOffsets: ["10"], lastSeen: now.timeIntervalSince1970 - 366 * day),
+            "google:stale": SeriesOverride(alarmOffsets: ["10"], lastSeen: now.timeIntervalSince1970 - 401 * day),
         ]
         let result = SeriesArming.refreshed(stored, seen: [], now: now)
         XCTAssertEqual(Set(result.keys), ["google:recent"])

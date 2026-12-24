@@ -99,6 +99,7 @@ finish() {
 PIPELINE_COMMITS=(--grep='^Ship build ' --grep='^Record App Store submission' --grep='^Start version '
   --grep='^Update release notes')
 AUTO_STATE="$CI_DIR/autoship-last-commit"
+PLAY_FAILED="$CI_DIR/autoship-play-failed"
 
 auto_report_failure() {
   local log="$1" title="Auto-ship failed"
@@ -130,16 +131,25 @@ run_auto() {
   local target last
   target="$(git log -1 --format=%H --invert-grep "${PIPELINE_COMMITS[@]}" origin/main)"
   last="$(cat "$AUTO_STATE" 2>/dev/null || true)"
-  [[ "$target" == "$last" ]] && exit 0
+  [[ "$target" == "$last" && ! -f "$PLAY_FAILED" ]] && exit 0
   local log
   # Android ships whenever android/'s versionCode is newer than Play's.
   if [[ -f "$PLAY_KEY" ]]; then
     log="$ROOT/build/logs/play-$(date +%Y%m%d-%H%M%S).log"
-    if ! "$SCRIPT_DIR/ship.sh" _play "$target" >"$log" 2>&1; then auto_report_failure "$log"; exit 1; fi
+    # Reported, but the iPhone release still runs: a Google outage must not hold it back. The
+    # marker makes the next run try Play again.
+    if ! "$SCRIPT_DIR/ship.sh" _play "$target" >"$log" 2>&1; then
+      auto_report_failure "$log"
+      touch "$PLAY_FAILED"
+    else rm -f "$PLAY_FAILED"; fi
   fi
+  [[ "$target" == "$last" ]] && exit 0
   # Only app code ships to the App Store. Docs, the website, Android and CI changes do not.
-  if [[ -n "$last" ]] && ! git log --format= --name-only --invert-grep "${PIPELINE_COMMITS[@]}" \
-      "$last..$target" | grep -v '^$' | grep -qvE '^(docs/|android/|scripts/|fastlane/|\.github/|\.claude/|[^/]+\.md$)'; then
+  # The list is captured first: piped into `grep -q`, a long one died of SIGPIPE, which
+  # pipefail read as "no app code", and a large merge was marked shipped without shipping.
+  local changed
+  changed="$(git log --format= --name-only --invert-grep "${PIPELINE_COMMITS[@]}" "${last:+$last..}$target")"
+  if [[ -n "$last" ]] && ! grep -qvE '^$|^(docs/|android/|scripts/|fastlane/|\.github/|\.claude/|[^/]+\.md$)' <<<"$changed"; then
     echo "$target" > "$AUTO_STATE"; exit 0
   fi
 
@@ -153,13 +163,19 @@ run_auto() {
 }
 
 auto_ship() {
-  local target="$1" version state next
+  local target="$1" version state next reviewing
   step "Auto-ship $(git log -1 --format='%h %s' "$target")"
   update_checkout
   load_asc_env
   version="$(marketing_version)"
   state="$(asc_version_state "$version")"
   echo "    App Store version $version is ${state:-not created}"
+  # Apple takes no new version while another is in review.
+  reviewing="$(asc_version_in_review)"
+  if [[ -n "$reviewing" && "$reviewing" != "$version" ]]; then
+    echo "    $reviewing is in review; retrying on a later run"
+    return 0
+  fi
   case "$state" in
     WAITING_FOR_REVIEW|IN_REVIEW|PENDING_CONTRACT)
       # The binary in review cannot be swapped without pulling the submission. Ship once
@@ -260,6 +276,7 @@ case "${1:-}" in
     set_marketing_version "$version"
     git add "$(pbxproj)"
     git commit -q -m "Start version $version"
+    git pull -q --rebase origin main
     git push -q origin main
     echo "Next: add a ## Unreleased CHANGELOG entry, ship.sh beta, test, then ship.sh release."
     echo "Before release: review the website for $version and bump its marker (ship.sh site)."

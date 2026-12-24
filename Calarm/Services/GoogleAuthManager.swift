@@ -15,6 +15,8 @@ final class GoogleAuthManager: ObservableObject, GoogleAuthProviding {
     @Published private(set) var userEmail: String?
     @Published private(set) var lastError: String?
 
+    private var isRestoring = false
+
     var isSignedInPublisher: AnyPublisher<Bool, Never> { $isSignedIn.eraseToAnyPublisher() }
 
     func configure() {
@@ -28,9 +30,11 @@ final class GoogleAuthManager: ObservableObject, GoogleAuthProviding {
     }
 
     func restorePreviousSignIn() {
-        guard isConfigured else { return }
+        guard isConfigured, !isRestoring else { return }
+        isRestoring = true
         GIDSignIn.sharedInstance.restorePreviousSignIn { [weak self] user, error in
             Task { @MainActor in
+                self?.isRestoring = false
                 if let user {
                     self?.apply(user: user)
                 } else {

@@ -72,9 +72,12 @@ class CalendarRepository(private val context: Context) {
         )?.use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0).toString()) } }
     }.getOrNull().orEmpty()
 
-    /** Timed events from now to `days` ahead. All-day events never ring, matching iOS. */
-    fun upcoming(now: Instant, days: Int, disabledCalendarIds: Set<String>): List<RawEvent> {
-        if (!hasPermission()) return emptyList()
+    /**
+     * Timed events from now to `days` ahead. All-day events never ring, matching iOS. Null when
+     * the calendar could not be read, which is not the same as an empty one.
+     */
+    fun upcoming(now: Instant, days: Int, disabledCalendarIds: Set<String>): List<RawEvent>? {
+        if (!hasPermission()) return null
         val end = now.plus(Duration.ofDays(days.toLong()))
         val freeBusyCalendars = freeBusyCalendarIds()
         val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
@@ -99,11 +102,12 @@ class CalendarRepository(private val context: Context) {
             CalendarContract.Instances.HAS_ATTENDEE_DATA,
         )
         val result = mutableListOf<RawEvent>()
-        context.contentResolver.query(
+        val cursor = context.contentResolver.query(
             builder.build(), projection,
             "${CalendarContract.Instances.VISIBLE} = 1", null,
             "${CalendarContract.Instances.BEGIN} ASC",
-        )?.use { c ->
+        ) ?: return null
+        cursor.use { c ->
             while (c.moveToNext()) {
                 val calendarId = c.getLong(5).toString()
                 val endTime = Instant.ofEpochMilli(c.getLong(3))
@@ -137,26 +141,32 @@ class CalendarRepository(private val context: Context) {
     }
 
     /**
-     * Instances of [eventId] within a day of [start], for `RingCheck`. Null when the provider
-     * cannot be read (no permission, locked after a reboot, any error), which rings.
+     * Instances that can stand for [eventId] within a day of [start] (`RingCheck.matches`). Null
+     * when the provider cannot be read (no permission, locked after a reboot, any error), which rings.
      */
-    fun ringCheckRows(eventId: String, start: Instant): List<RingCheck.Row>? = runCatching {
+    fun ringCheckRows(eventId: String, start: Instant, title: String?): List<RingCheck.Row>? = runCatching {
         if (!hasPermission()) return null
         val deleted = context.contentResolver.query(
             ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId.toLong()),
             arrayOf(CalendarContract.Events.DELETED), null, null, null,
         )?.use { c -> if (c.moveToFirst()) !c.isNull(0) && c.getInt(0) == 1 else true } ?: return null
-        if (deleted) return emptyList()
         val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(builder, start.minus(Duration.ofDays(1)).toEpochMilli())
         ContentUris.appendId(builder, start.plus(Duration.ofDays(1)).toEpochMilli())
         context.contentResolver.query(
             builder.build(),
-            arrayOf(CalendarContract.Instances.BEGIN, CalendarContract.Instances.STATUS),
-            "${CalendarContract.Instances.EVENT_ID} = ?", arrayOf(eventId), null,
+            arrayOf(
+                CalendarContract.Instances.BEGIN,
+                CalendarContract.Instances.STATUS,
+                CalendarContract.Instances.EVENT_ID,
+                CalendarContract.Instances.ORIGINAL_ID,
+                CalendarContract.Instances.TITLE,
+            ),
+            null, null, null,
         )?.use { c ->
             buildList {
                 while (c.moveToNext()) {
+                    if (!RingCheck.matches(eventId, title, deleted, c.getLong(2).toString(), c.getString(3), c.getString(4))) continue
                     val cancelled = !c.isNull(1) && c.getInt(1) == CalendarContract.Events.STATUS_CANCELED
                     add(RingCheck.Row(Instant.ofEpochMilli(c.getLong(0)), cancelled))
                 }

@@ -15,6 +15,8 @@ nonisolated enum EventContinuity {
         let title: String
         let startDate: Date
         let endDate: Date
+        /// Nil for an event that does not repeat.
+        var seriesID: String? = nil
 
         var baseIdentifier: String? {
             EventOccurrenceID(rawValue: id)?.eventIdentifier
@@ -23,7 +25,8 @@ nonisolated enum EventContinuity {
 
     /// How far a meeting may move and still be matched by its underlying event. EventKit
     /// gives every occurrence of a recurring series the same identifier, so an unbounded match
-    /// handed a deleted occurrence's setting to one a week away.
+    /// handed a deleted occurrence's setting to one a week away. An event that does not repeat
+    /// has one identifier of its own, so it may move any distance.
     static let maximumMove: TimeInterval = 24 * 60 * 60
 
     /// Old ID → new ID for each removed occurrence that reappeared.
@@ -54,7 +57,7 @@ nonisolated enum EventContinuity {
                     && !taken.contains($0.id)
                     && $0.baseIdentifier != nil
                     && $0.baseIdentifier == old.baseIdentifier
-                    && abs($0.startDate.timeIntervalSince(old.startDate)) <= maximumMove
+                    && ($0.seriesID == nil || abs($0.startDate.timeIntervalSince(old.startDate)) <= maximumMove)
             }
             let match = sameEvent.min {
                 abs($0.startDate.timeIntervalSince(old.startDate))

@@ -35,6 +35,18 @@ class RingCheckTest {
         assertEquals(RingCheck.Lookup.UNKNOWN, RingCheck.lookup("garbage", emptyList()))
     }
 
+    private fun matches(rowId: String, original: String? = null, title: String? = "Lunch", deleted: Boolean = false) =
+        RingCheck.matches("42", "Standup", deleted, rowId, original, title)
+
+    @Test fun aChangedOccurrenceOrARecreatedEventStandsForTheMeeting() {
+        assertTrue(matches("42"))
+        assertFalse("its own row was deleted", matches("42", deleted = true))
+        assertTrue("an exception row of the same series", matches("99", original = "42"))
+        assertTrue("re-created under a new ID", matches("99", title = "standup ", deleted = true))
+        assertFalse(matches("99"))
+        assertFalse("no title is no evidence", RingCheck.matches("42", null, true, "99", null, null))
+    }
+
     @Test fun skipsOnlyWhenEveryMeetingInTheRingIsGone() {
         val key = "${occurrence}|0"
         assertTrue(RingCheck.shouldSkip(key, listOf(RingCheck.Lookup.GONE, RingCheck.Lookup.GONE)))

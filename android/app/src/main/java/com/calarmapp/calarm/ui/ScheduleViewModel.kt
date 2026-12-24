@@ -173,7 +173,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val now = Instant.now()
             val snapshot = withContext(Dispatchers.IO) { repository.sync(now, reportAlarmChanges) }
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
-            val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()) }
+            val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()).orEmpty() }
             val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
             val report = withContext(Dispatchers.IO) { smartArmingReport(snapshot.events) }
             val previous = _state.value
@@ -395,7 +395,9 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     /** The bell menu. Turning all on with "No alarm" as default uses 10 minutes, as iOS asks. */
     fun setAllArmed(on: Boolean) = change {
         val now = Instant.now()
-        _state.value.events.filter { it.isUpcoming(now) && it.alarmEnabled != on }.forEach { event ->
+        // Declined meetings stay off, as on iOS, unless Settings says they ring.
+        val events = _state.value.events.filter { !on || !it.isDeclined || prefs.ringDeclinedEvents }
+        events.filter { it.isUpcoming(now) && it.alarmEnabled != on }.forEach { event ->
             if (on) {
                 prefs.resumeAlarms(event.id)
                 if (event.isDeclined) prefs.markArmedByHandWhileDeclined(event.id)
