@@ -743,6 +743,16 @@ markers. A real `AlarmManager.shared.schedule()` call typechecks clean under
 direct experiment.** What remains unknown is runtime XPC/sandbox policy and whether
 authorization resolves for an extension caller.
 
+**Runtime answer (checked 2026-12-21): an NSE cannot use AlarmKit.** A developer whose app is
+authorized saw `authorizationState == .notDetermined` inside the NSE, `requestAuthorization()`
+threw `com.apple.AlarmKit.Alarm Code=1`, and `mobiletimerd` logged *"Client has not provided
+an NSAlarmKitUsageDescription value"* although the key was in the `.appex`. An Apple WWDR
+engineer replied that AlarmKit is **not supported from a Notification Service Extension**
+and suggested a push at the target time or the Critical Alerts entitlement instead.
+*Apple staff reply, no documentation cited.*
+[thread/863185](https://developer.apple.com/forums/thread/863185). So the NSE can only show
+a "your schedule changed" banner; re-arming waits for the app to open.
+
 ---
 
 ## Competitive landscape
@@ -862,7 +872,8 @@ Cloudflare Worker  ── holds the refresh token (single-tenant)
    │
    ├── APNs direct (ES256/WebCrypto, no Firebase)
    │      └──► VISIBLE time-sensitive push, mutable-content: 1
-   │             └──► NSE re-arms alarms  [GATED on STATUS.md gate 2]
+   │             └──► NSE shows "schedule changed"; app re-arms on tap
+   │                  (an NSE cannot call AlarmKit: Apple, thread/863185)
    │
    └── read endpoint ◄── calarm on every foreground
 ```
