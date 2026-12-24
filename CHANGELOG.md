@@ -15,7 +15,7 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
-## Unreleased — 2026-12-24 (1.0.6)
+## Unreleased — 2026-12-24
 
 ### Fixed
 
@@ -48,7 +48,7 @@ Found by a review of the whole code base, seven agents by area (owner's request,
   (SIGPIPE under `pipefail`); it waits while any version is in review, not only the one on `main`;
   a Google Play failure no longer stops the iPhone release; record commits rebase before pushing.
 
-## Unreleased — 2026-12-24
+## Build 20261224.1529 — 2026-12-24
 
 ### Added
 
