@@ -73,6 +73,8 @@ enum CalarmPersistence {
         static let smartArmingDecisions = "calarm.smartArming.decisions"
         /// `[SmartArmingExample]`, the user's latest hand-made choices.
         static let smartArmingExamples = "calarm.smartArming.examples"
+        /// `[String]`, the user's own rules for the model, in their words.
+        static let smartArmingRules = "calarm.smartArming.rules"
     }
 
     /// Standard app preferences — persisted across updates for the same bundle ID.

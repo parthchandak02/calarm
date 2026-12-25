@@ -63,7 +63,7 @@ class ScheduleRepository(context: Context) {
             )
         }
         val decisions = preferences.smartArmingDecisions
-        val current = SmartArming.droppingStaleSkips(decisions, read.map(SmartArmingInput::of))
+        val current = SmartArming.droppingStaleSkips(decisions, read.map(SmartArmingInput::of), SmartArming.rulesKey(preferences.smartArmingRules))
         val events = if (current == decisions) {
             read
         } else {

@@ -32,6 +32,7 @@ data class SmartArmingReport(
             now: Instant,
             zone: ZoneId = ZoneId.systemDefault(),
             locale: Locale = Locale.getDefault(),
+            rulesKey: String? = null,
         ): SmartArmingReport {
             val window = "in the next ${SmartArming.horizon.toDays()} days"
             val inWindow = candidates.filter {
@@ -43,7 +44,7 @@ data class SmartArmingReport(
             val decided = open.mapNotNull { candidate ->
                 val input = candidate.input
                 val decision = decisions[input.occurrenceId]
-                if (decision == null || SmartArming.needsClassification(decision, SmartArming.inputKey(input))) null else input to decision
+                if (decision == null || SmartArming.needsClassification(decision, SmartArming.inputKey(input), rulesKey)) null else input to decision
             }
             val items = decided.map { (input, decision) -> Item(input.occurrenceId, input.title, decision.arm, decision.reason) }
             val decidedIds = items.map { it.id }.toSet()

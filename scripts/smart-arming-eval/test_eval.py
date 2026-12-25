@@ -98,6 +98,18 @@ class SameRulesTests(unittest.TestCase):
         self.assertEqual(self.kotlin_const("CRITERIA"), sa.CRITERIA)
         self.assertEqual(self.kotlin_const("ANSWER_FORMAT"), sa.ANSWER_FORMAT)
 
+    def test_kotlin_rule_check(self):
+        self.assertEqual(self.kotlin_const("CHECK_INSTRUCTIONS"), sa.CHECK_INSTRUCTIONS)
+        rules = ["Don't ring for Kai's demos"]
+        self.assertEqual(sa.parse_check("don’t ring for Kai’s demos | **SKIP**.", rules), "SKIP")
+        self.assertEqual(sa.parse_check("Never ring for meetings|SKIP", rules), "NONE")
+        self.assertIsNone(sa.parse_check("I think so", rules))
+
+    def test_swift_rules(self):
+        self.assertIn('return instructions + "\\nThe person\'s own rules come before everything above:\\n" + rules.map { "- \\($0)" }',
+                      read("Calarm/Models/SmartArming.swift"))
+        self.assertEqual(sa.with_rules("x", ["a"]), "x\nThe person's own rules come before everything above:\n- a")
+
     def test_apple_runner_uses_ios_instructions(self):
         line = next(l for l in read("scripts/smart-arming-eval/run_apple.swift").splitlines()
                     if l.startswith("let instructions = "))

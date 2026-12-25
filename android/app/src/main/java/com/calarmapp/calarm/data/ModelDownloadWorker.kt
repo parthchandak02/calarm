@@ -35,9 +35,17 @@ class SmartArmingModelFiles(context: Context) {
 
     fun isReady(): Boolean = model.isFile
 
+    /** A model an earlier version of CALarm downloaded; this one does not load it. */
+    fun hasOutdated(): Boolean = outdated().isNotEmpty()
+
+    fun deleteOutdated() {
+        if (outdated().onEach { it.delete() }.isNotEmpty()) cacheDir.deleteRecursively()
+    }
+
+    private fun outdated(): List<File> = dir.listFiles().orEmpty().filter { it != model && it != partial }
+
     fun delete() {
-        partial.delete()
-        model.delete()
+        dir.deleteRecursively()
         cacheDir.deleteRecursively()
     }
 
@@ -61,6 +69,8 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         if (files.isReady()) return@withContext Result.success()
         if (!ModelDownload.isValidSha256(SmartArmingModelSource.SHA256)) return@withContext fail("no checksum for the model in this build")
         files.dir.mkdirs()
+        // First, so an update never needs room for two.
+        files.deleteOutdated()
         try {
             download()
         } catch (e: IOException) {

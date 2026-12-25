@@ -36,6 +36,7 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var pausedUntil = AlarmPause.persistedUntil
     @Published private(set) var notifyAlarmChanges = AlarmChangeNotifier.isEnabled
     @Published private(set) var smartArmingEnabled = CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled)
+    @Published private(set) var smartArmingRules = CalarmPersistence.decode([String].self, forKey: CalarmPersistence.Key.smartArmingRules) ?? []
     @Published private(set) var smartArmingAvailability = SmartArmingModel.availability()
 
     /// Set by the first load that finished; until then empty `events` says nothing.
@@ -459,7 +460,8 @@ final class ScheduleStore: ObservableObject {
             )
             preferences.smartArmingDecisions = SmartArming.droppingStaleSkips(
                 preferences.smartArmingDecisions,
-                for: mergedEvents.map(smartArmingInput)
+                for: mergedEvents.map(smartArmingInput),
+                rulesKey: SmartArming.rulesKey(smartArmingRules)
             )
             // Also picks up an answer that arrived while the calendars were loading.
             editor.refreshAll(&mergedEvents)
@@ -581,6 +583,7 @@ final class ScheduleStore: ObservableObject {
             candidates: smartArmingCandidates,
             decisions: preferences.smartArmingDecisions,
             hasDefaultAlarm: defaultAlarmOffset != .noAlarm,
+            rulesKey: SmartArming.rulesKey(smartArmingRules),
             now: Date()
         )
     }
@@ -633,6 +636,33 @@ final class ScheduleStore: ObservableObject {
         if enabled { runSmartArmingIfNeeded() }
     }
 
+    func addSmartArmingRule(_ text: String) {
+        setSmartArmingRules(SmartArming.addingRule(text, to: smartArmingRules))
+    }
+
+    func removeSmartArmingRule(_ rule: String) {
+        setSmartArmingRules(smartArmingRules.filter { $0 != rule })
+    }
+
+    /// Every event is asked about again under the new rules; what was left off rings by default
+    /// until then.
+    private func setSmartArmingRules(_ rules: [String]) {
+        guard rules != smartArmingRules else { return }
+        preferences.smartArmingRules = rules
+        smartArmingRules = rules
+        ActivityLog.record(.smart, "rules: \(rules.count)")
+        smartArmingTask?.cancel()
+        smartArmingTask = nil
+        preferences.smartArmingDecisions = SmartArming.droppingStaleSkips(
+            preferences.smartArmingDecisions,
+            for: [],
+            rulesKey: SmartArming.rulesKey(rules)
+        )
+        editor.refreshAll(&events)
+        requestReschedule()
+        runSmartArmingIfNeeded()
+    }
+
     private func recordSmartArmingChoice(_ eventID: String) {
         guard let event = event(with: eventID), !smartArmingInput(for: event).isBusyOnly else { return }
         preferences.recordSmartArmingChoice(title: event.title, armed: event.alarmEnabled)
@@ -656,7 +686,8 @@ final class ScheduleStore: ObservableObject {
                 input: smartArmingInput(for: event),
                 hasUserChoice: preferences.hasUserChoice(for: event.id, seriesID: event.seriesID),
                 isDeclined: event.isDeclined,
-                leadWithoutModel: preferences.leadWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID)
+                leadWithoutModel: preferences.leadWithoutModel(event.id, isDeclined: event.isDeclined, seriesID: event.seriesID),
+                currentLead: event.alarmOffsets.map(\.leadTime).max()
             )
         }
     }
@@ -668,17 +699,21 @@ final class ScheduleStore: ObservableObject {
         guard smartArmingEnabled, !ScreenshotMode.isEnabled, smartArmingTask == nil,
               UIApplication.shared.applicationState == .active else { return }
         refreshSmartArmingAvailability()
-        guard let classifier = SmartArmingModel.classifier() else { return }
+        let rules = smartArmingRules
+        guard let classifier = SmartArmingModel.classifier(rules: rules) else { return }
 
         let stored = preferences.smartArmingDecisions
+        let rulesKey = SmartArming.rulesKey(rules)
         let pending = SmartArming.eligible(smartArmingCandidates, now: Date()).filter {
-            SmartArming.needsClassification(stored[$0.occurrenceID], inputKey: SmartArming.inputKey($0))
+            SmartArming.needsClassification(stored[$0.occurrenceID], inputKey: SmartArming.inputKey($0), rulesKey: rulesKey)
         }
         guard !pending.isEmpty else { return }
         let examples = Array(preferences.smartArmingExamples.suffix(SmartArming.exampleCount(contextSize: SmartArmingModel.contextSize())))
 
         smartArmingTask = Task { [weak self] in
-            let fresh = await SmartArming.run(pending, examples: examples, classifier: classifier)
+            let fresh = await SmartArming.run(pending, examples: examples, rulesKey: rulesKey, classifier: classifier)
+            // Cancelled by a rule change or by turning it off; a newer run may own the slot.
+            guard !Task.isCancelled else { return }
             self?.applySmartArming(fresh, asked: pending.count)
         }
     }
@@ -691,7 +726,7 @@ final class ScheduleStore: ObservableObject {
         let stillOpen = SmartArming.eligible(smartArmingCandidates, now: Date())
         let decisions = SmartArming.merged(
             preferences.smartArmingDecisions,
-            with: SmartArming.current(fresh, for: stillOpen),
+            with: SmartArming.current(fresh, for: stillOpen, rulesKey: SmartArming.rulesKey(smartArmingRules)),
             keeping: Set(events.map(\.id))
         )
         preferences.smartArmingDecisions = decisions
@@ -707,6 +742,8 @@ final class ScheduleStore: ObservableObject {
         }
         ActivityLog.record(.smart, "asked \(min(asked, SmartArming.perRunLimit)) · answered \(fresh.count) · armed \(added.count) · left off \(silenced.count)")
         if !added.isEmpty || !silenced.isEmpty { requestReschedule() }
+        // A new rule reopens the whole week, more than one run asks about.
+        if asked > SmartArming.perRunLimit, !fresh.isEmpty { runSmartArmingIfNeeded() }
     }
 
     private static func responseText(_ status: EKParticipantStatus) -> String? {

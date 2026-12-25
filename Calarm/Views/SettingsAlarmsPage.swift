@@ -154,6 +154,7 @@ struct SettingsAlarmsPage: View {
             .padding(.horizontal, CalarmTheme.rowPaddingH)
             .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .boardNavigationTitle("Alarms")
         .onDisappear { AlarmSoundPreview.shared.stop() }
         .confirmationDialog(
@@ -201,6 +202,7 @@ struct SettingsAlarmsPage: View {
             .onAppear { store.refreshSmartArmingAvailability() }
 
         if store.smartArmingAvailability.isAvailable, store.smartArmingEnabled {
+            SmartArmingRulesView(rules: store.smartArmingRules, onAdd: store.addSmartArmingRule, onRemove: store.removeSmartArmingRule)
             SmartArmingReportView(report: store.smartArmingReport)
         }
     }

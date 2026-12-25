@@ -53,25 +53,24 @@ def write_requests(platform):
     sa.write_jsonl(os.path.join(OUT, f"{platform}.requests.jsonl"), rows)
 
 
-def parse_verdict(text):
-    """`SmartArming.parseCheck` for the check, `parse` for the rest."""
-    for line in (text or "").splitlines():
-        for field in reversed(line.split("|")):
-            verdict = field.strip(" *`\"'.").upper()
-            if verdict in ("ARM", "SKIP", "NONE"):
-                return verdict
-    return None
+def verdict(request_id, raw, events):
+    event_id, variant = request_id.split("/")
+    if variant == "check":
+        return sa.parse_check(raw, events[event_id]["rules"])
+    parsed = sa.parse(raw)
+    return None if parsed is None else "ARM" if parsed[0] else "SKIP"
 
 
 def run_gemma(model, name):
     import run_gemma as rg
 
     respond = rg.litertlm_chat(model)
+    events = {e["id"]: e for e in sa.load_events(RULES)}
     rows = []
     for r in map(json.loads, open(os.path.join(OUT, "gemma.requests.jsonl"), encoding="utf-8")):
         start = time.monotonic()
         raw = respond([{"role": "system", "content": r["instructions"]}, {"role": "user", "content": r["prompt"]}], 20)
-        rows.append({"id": r["id"], "verdict": parse_verdict(raw), "raw": raw,
+        rows.append({"id": r["id"], "verdict": verdict(r["id"], raw, events), "raw": raw,
                      "latency_ms": int((time.monotonic() - start) * 1000)})
         print(r["id"], rows[-1]["verdict"], raw.strip()[:70], flush=True)
     sa.write_jsonl(os.path.join(OUT, f"{name}.answers.jsonl"), rows)

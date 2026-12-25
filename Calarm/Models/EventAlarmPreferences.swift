@@ -113,6 +113,11 @@ final class EventAlarmPreferences {
         set { CalarmPersistence.encode(newValue, forKey: CalarmPersistence.Key.smartArmingExamples) }
     }
 
+    var smartArmingRules: [String] {
+        get { CalarmPersistence.decode([String].self, forKey: CalarmPersistence.Key.smartArmingRules) ?? [] }
+        set { CalarmPersistence.encode(newValue, forKey: CalarmPersistence.Key.smartArmingRules) }
+    }
+
     private func smartArmingEffect(for occurrenceID: String, isDeclined: Bool, seriesID: String?) -> SmartArmingEffect {
         SmartArming.effect(
             hasUserChoice: hasUserChoice(for: occurrenceID, seriesID: seriesID),

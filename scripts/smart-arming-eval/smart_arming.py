@@ -77,6 +77,17 @@ def check_prompt(event):
     return "\n".join(lines + ["Which rule is about this event?"])
 
 
+def parse_check(text, rules):
+    """`SmartArming.parseCheck` on Android: ARM, SKIP or NONE. A rule nobody wrote counts as none."""
+    letters = lambda t: "".join(c for c in t if c.isalnum()).lower()
+    for line in _kotlin_lines(text or ""):
+        head, _, tail = line.rpartition("|")
+        verdict = re.sub(r"^[\W\d_]+|[\W\d_]+$", "", tail).upper()
+        if verdict in ("ARM", "SKIP", "NONE"):
+            return verdict if letters(head) in map(letters, rules) else "NONE"
+    return None
+
+
 def load_events(path=EVENTS):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]

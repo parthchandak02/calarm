@@ -178,6 +178,12 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             ?: emptyList()
         set(value) = store.putString(SmartArming.KEY_EXAMPLES, json.encodeToString(ListSerializer(SmartArmingExample.serializer()), value))
 
+    var smartArmingRules: List<String>
+        get() = store.getString(SmartArming.KEY_RULES)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(String.serializer()), it) }.getOrNull() }
+            ?: emptyList()
+        set(value) = store.putString(SmartArming.KEY_RULES, json.encodeToString(ListSerializer(String.serializer()), value))
+
     private fun smartArmingEffect(occurrenceId: String, isDeclined: Boolean, seriesId: String?): SmartArmingEffect =
         SmartArming.effect(hasUserChoice(occurrenceId, seriesId), isDeclined, smartArmingEnabled, smartArmingDecisions[occurrenceId])
 
