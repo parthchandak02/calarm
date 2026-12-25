@@ -106,7 +106,7 @@ def score(split, show):
     print("| Model | Variant | " + " | ".join(KINDS) + " | All | Must ring, silenced | No answer |")
     print("|---|---|" + "---|" * (len(KINDS) + 3))
     for path in sorted(p for p in os.listdir(OUT) if p.endswith(".answers.jsonl")):
-        answers = {r["id"]: r["verdict"] for r in map(json.loads, open(os.path.join(OUT, path), encoding="utf-8"))}
+        answers = {r["id"]: r.get("verdict") for r in map(json.loads, open(os.path.join(OUT, path), encoding="utf-8"))}
         name = path.removesuffix(".answers.jsonl")
         for variant in VARIANTS:
             got = [(e, decision(answers, e["id"], variant)) for e in events]
