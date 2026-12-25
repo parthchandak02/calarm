@@ -101,8 +101,11 @@ class SameRulesTests(unittest.TestCase):
     def test_kotlin_rule_check(self):
         self.assertEqual(self.kotlin_const("CHECK_INSTRUCTIONS"), sa.CHECK_INSTRUCTIONS)
         rules = ["Don't ring for Kai's demos"]
-        self.assertEqual(sa.parse_check("don’t ring for Kai’s demos | **SKIP**.", rules), "SKIP")
-        self.assertEqual(sa.parse_check("Never ring for meetings|SKIP", rules), "NONE")
+        self.assertEqual(sa.parse_check("don’t ring for Kai’s demos | **SKIP**.", rules), (rules[0], "SKIP"))
+        self.assertEqual(sa.parse_check("Never ring for meetings|SKIP", rules), (None, "NONE"))
+        gym = ["Always ring for flights", "Never ring for gym or yoga"]
+        self.assertEqual(sa.parse_check("No ring for gym or yoga|SKIP", gym), (gym[1], "SKIP"))
+        self.assertEqual(sa.parse_check("Never ring for flights|SKIP", gym), (None, "NONE"))
         self.assertIsNone(sa.parse_check("I think so", rules))
 
     def test_swift_rules(self):

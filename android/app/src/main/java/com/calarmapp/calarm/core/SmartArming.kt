@@ -331,18 +331,32 @@ object SmartArming {
 
     /**
      * Reads `rule|ARM`, `rule|SKIP` or `no rule|NONE`. A rule the user never wrote counts as none,
-     * so a made-up one cannot silence a meeting. Null when unreadable.
+     * so a made-up one cannot silence a meeting; see [matchRule]. Null when unreadable.
      */
     fun parseCheck(text: String, rules: List<String>): RuleCheck? {
         for (line in text.lineSequence()) {
             val verdict = line.substringAfterLast('|', "").trim { !it.isLetter() }.uppercase(Locale.ROOT)
             if (verdict !in setOf("ARM", "SKIP", "NONE")) continue
-            val echoed = lettersOf(line.substringBeforeLast('|'))
-            val rule = rules.firstOrNull { lettersOf(it) == echoed }
+            val rule = matchRule(line.substringBeforeLast('|'), rules)
             return if (verdict == "NONE" || rule == null) RuleCheck(null, false) else RuleCheck(rule, verdict == "ARM")
         }
         return null
     }
+
+    /**
+     * The rule the model wrote out. It sometimes changes a word ("No ring for gym" for "Never ring
+     * for gym"), so failing an exact match the closest rule counts if most words agree. The bar is
+     * just above "Never ring for flights" against "Always ring for flights".
+     */
+    private fun matchRule(echoed: String, rules: List<String>): String? {
+        rules.firstOrNull { lettersOf(it) == lettersOf(echoed) }?.let { return it }
+        val said = wordsOf(echoed)
+        fun score(rule: String) = wordsOf(rule).let { (said intersect it).size.toDouble() / (said union it).size.coerceAtLeast(1) }
+        return rules.maxByOrNull(::score)?.takeIf { score(it) > 0.6 }
+    }
+
+    private fun wordsOf(text: String): Set<String> =
+        text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filterTo(mutableSetOf()) { it.isNotEmpty() }
 
     private fun lettersOf(text: String): String = text.filter { it.isLetterOrDigit() }.lowercase(Locale.ROOT)
 
@@ -401,7 +415,7 @@ object SmartArming {
     /**
      * Asks the model about each input in turn, nearest first, up to [limit]: the user's [rules]
      * first, then, when none is about the event, the usual question. An error, a refusal, a timeout
-     * or an unreadable answer to either leaves that event without a decision.
+     * or an unreadable answer to any of them leaves that event without a decision.
      */
     suspend fun run(
         inputs: List<SmartArmingInput>,
@@ -413,11 +427,7 @@ object SmartArming {
     ): Map<String, SmartArmingDecision> {
         val decisions = mutableMapOf<String, SmartArmingDecision>()
         for (input in inputs.take(limit)) {
-            val check = if (rules.isEmpty()) {
-                RuleCheck(null, false)
-            } else {
-                ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, rules), timeoutMillis)?.let { parseCheck(it, rules) } ?: continue
-            }
+            val check = checkRules(input, rules, model, timeoutMillis) ?: continue
             val verdict = if (check.rule != null) {
                 SmartArmingVerdict(check.arm, cleanReason(check.rule))
             } else {
@@ -433,6 +443,19 @@ object SmartArming {
             )
         }
         return decisions
+    }
+
+    /**
+     * Which rule is about [input]. From a list, the model at times picks a rule about something
+     * else, so one that would silence the event is asked about again on its own and must hold.
+     */
+    private suspend fun checkRules(input: SmartArmingInput, rules: List<String>, model: SmartArmingModel, timeoutMillis: Long): RuleCheck? {
+        if (rules.isEmpty()) return RuleCheck(null, false)
+        val check = ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, rules), timeoutMillis)?.let { parseCheck(it, rules) }
+        if (check?.rule == null || check.arm || rules.size == 1) return check
+        val alone = listOf(check.rule)
+        val again = ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, alone), timeoutMillis)?.let { parseCheck(it, alone) } ?: return null
+        return if (again.rule != null && !again.arm) check else RuleCheck(null, false)
     }
 
     private suspend fun ask(model: SmartArmingModel, instructions: String, prompt: String, timeoutMillis: Long): String? = try {

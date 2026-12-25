@@ -11,7 +11,8 @@ Variants:
   user    the rules in the prompt, between the past choices and the question
   system  the rules at the end of the instructions: what the iPhone app sends
   check   ask first which rule is about the event; only NONE goes on to the normal prompt, so an
-          event no rule is about gets the answer it always got: what the Android app does
+          event no rule is about gets the answer it always got. A SKIP picked from several rules
+          is asked again with that rule alone, and counts only if it holds: what the Android app does
   plain   no rules at all: how much of the score the model gets without them
 """
 
@@ -56,7 +57,8 @@ def write_requests(platform):
 def verdict(request_id, raw, events):
     event_id, variant = request_id.split("/")
     if variant == "check":
-        return sa.parse_check(raw, events[event_id]["rules"])
+        parsed = sa.parse_check(raw, events[event_id]["rules"])
+        return parsed and parsed[1]
     parsed = sa.parse(raw)
     return None if parsed is None else "ARM" if parsed[0] else "SKIP"
 
@@ -70,8 +72,15 @@ def run_gemma(model, name):
     for r in map(json.loads, open(os.path.join(OUT, "gemma.requests.jsonl"), encoding="utf-8")):
         start = time.monotonic()
         raw = respond([{"role": "system", "content": r["instructions"]}, {"role": "user", "content": r["prompt"]}], 20)
-        rows.append({"id": r["id"], "verdict": verdict(r["id"], raw, events), "raw": raw,
-                     "latency_ms": int((time.monotonic() - start) * 1000)})
+        row = {"id": r["id"], "verdict": verdict(r["id"], raw, events), "raw": raw}
+        event = events[r["id"].split("/")[0]]
+        if r["id"].endswith("/check") and row["verdict"] == "SKIP" and len(event["rules"]) > 1:
+            alone = {**event, "rules": [sa.parse_check(raw, event["rules"])[0]]}
+            row["confirm"] = respond([{"role": "system", "content": sa.CHECK_INSTRUCTIONS},
+                                      {"role": "user", "content": sa.check_prompt(alone)}], 20)
+            confirmed = sa.parse_check(row["confirm"], alone["rules"])
+            row["verdict"] = None if confirmed is None else "SKIP" if confirmed[1] == "SKIP" else "NONE"
+        rows.append({**row, "latency_ms": int((time.monotonic() - start) * 1000)})
         print(r["id"], rows[-1]["verdict"], raw.strip()[:70], flush=True)
     sa.write_jsonl(os.path.join(OUT, f"{name}.answers.jsonl"), rows)
 

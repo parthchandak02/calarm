@@ -193,7 +193,31 @@ class SmartArmingTest {
         assertEquals("appointment", decisions["b"]?.reason)
         assertNull("the default alarm rings", decisions["c"])
         assertEquals(SmartArming.rulesKey(rules), decisions["a"]?.rulesKey)
-        assertEquals(listOf(SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS), asked)
+        assertEquals(listOf(SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS), asked)
+    }
+
+    @Test fun aSkipPickedFromSeveralRulesMustHoldOnItsOwn() = runBlocking {
+        val standups = "No alarms for standups"
+        val model = SmartArmingModel { instructions, prompt ->
+            when {
+                instructions == SmartArming.INSTRUCTIONS -> "ARM|health"
+                "Always ring for flights" in prompt -> "$standups|SKIP"
+                "Garbled" in prompt -> "hmm"
+                "Antibiotics" in prompt -> "no rule|NONE"
+                else -> "$standups|SKIP"
+            }
+        }
+        val inputs = listOf(input("a", "Antibiotics"), input("b", "Daily standup"), input("c", "Garbled"))
+        val decisions = SmartArming.run(inputs, emptyList(), listOf(standups, "Always ring for flights"), model)
+        assertEquals("the usual question decides", "health", decisions["a"]?.reason)
+        assertEquals(false, decisions["b"]?.arm)
+        assertNull("the default alarm rings", decisions["c"])
+    }
+
+    @Test fun aRuleWrittenOutWithAWordChangedStillCounts() {
+        val rules = listOf("Always ring for flights", "Never ring for gym or yoga")
+        assertEquals(SmartArming.RuleCheck(rules[1], false), SmartArming.parseCheck("No ring for gym or yoga|SKIP", rules))
+        assertEquals(SmartArming.RuleCheck(null, false), SmartArming.parseCheck("Never ring for flights|SKIP", rules))
     }
 
     @Test fun aRuleTheUserNeverWroteIsNoRule() {
