@@ -36,7 +36,7 @@ struct SettingsLookPage: View {
                 )
 
                 BoardSectionLabel(title: "Dynamic Island")
-                BoardLine(title: "Use each calendar’s colour", detail: "Instead of the accent, on the Island and Lock Screen") {
+                BoardLine(title: "Use each calendar’s colour", detail: "On the Island and Lock Screen") {
                     ArmSquareToggle(
                         isOn: themeStore.useCalendarColorInLiveActivity,
                         label: "Use each calendar’s colour"

@@ -89,7 +89,7 @@ struct ScheduleView: View {
                     NoticeBanner(
                         symbolName: "arrow.down.circle",
                         title: "CALarm \(updateToOffer) is out",
-                        detail: "You have \(AppBuildInfo.marketingVersion). Please update for the latest fixes.",
+                        detail: "You have \(AppBuildInfo.marketingVersion).",
                         actionTitle: "Update in the App Store",
                         actionIdentifier: "update.open",
                         onAction: { openURL(AppUpdate.storeURL) },
@@ -226,7 +226,7 @@ struct ScheduleView: View {
             if store.alarmAuthorization == .denied {
                 permissionBanner(
                     title: "Alarm permission is off",
-                    message: "Enable Alarms for CALarm in Settings to schedule countdown alarms.",
+                    message: "Nothing rings until you allow it in Settings.",
                     actionTitle: "Open Settings"
                 ) {
                     openSettings()
@@ -434,16 +434,16 @@ struct ScheduleView: View {
 
     private var accessPromptMessage: String {
         if store.authorizationStatus == .denied {
-            return "Enable calendar access in Settings to see your schedule and set event alarms."
+            return "Turn it on in Settings to see your events."
         }
-        return "CALarm shows upcoming calendar events. Turn on an alarm per event when you want a reminder."
+        return "CALarm reads your calendar to ring before each event."
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
             Label("No upcoming events", systemImage: "calendar.badge.clock")
         } description: {
-            Text("Nothing scheduled in the selected calendar window.")
+            Text("Nothing in the next \(AlarmOffsetOption.recommendedCalendarFetchDays) days.")
         } actions: {
             Button("Refresh") {
                 Task { await store.reload() }
@@ -512,7 +512,7 @@ private struct EventRow: View {
                                     .foregroundStyle(smartMark.armed ? theme.accent : theme.textSecondary)
                                 Text(smartMark.rowText)
                                     .foregroundStyle(theme.textSecondary)
-                                    .lineLimit(2)
+                                    .lineLimit(1)
                             }
                             .font(CalarmFont.boardDetail)
                         }

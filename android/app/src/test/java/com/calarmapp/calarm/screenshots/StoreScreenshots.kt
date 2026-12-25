@@ -129,9 +129,9 @@ class StoreScreenshots {
     /** Not for the store: Smart arming's row, event line and Settings report, to check them by eye. */
     private val smartEvents = events.map {
         when (it.id) {
-            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "live meeting with others", now.epochSecond))
-            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "appointment with a person", now.epochSecond))
-            "3_c" -> it.copy(alarmOffsets = emptyList(), smartMark = SmartArmingMark(false, "personal lunch", now.epochSecond))
+            "2_b" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "live meeting with others"))
+            "6_f" -> it.copy(alarmOffsets = listOf(AlarmOffset.TEN_MINUTES), smartMark = SmartArmingMark(true, "appointment with a person"))
+            "3_c" -> it.copy(alarmOffsets = emptyList(), smartMark = SmartArmingMark(false, "personal lunch"))
             else -> it
         }
     }
@@ -149,7 +149,7 @@ class StoreScreenshots {
     @Test fun smartReport() = shoot("smart-report") {
         val s = state(CalarmAccent.VIOLET)
         val worked = SmartArmingReport(
-            "Armed 2 and left 1 off, of the events in the next 7 days you haven’t set yourself. Last decision Wed 9:17 AM.",
+            "2 armed · 1 left off · checked Wed 9:17 AM",
             listOf(
                 SmartArmingReport.Item("a", "Design review", true, "live meeting with others"),
                 SmartArmingReport.Item("b", "Dentist", true, "appointment with a person"),

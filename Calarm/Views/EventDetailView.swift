@@ -112,7 +112,7 @@ struct EventDetailView: View {
             }
 
             if sortedOffsets.isEmpty {
-                Text("No alarms for this event. Add one to get reminded before it starts.")
+                Text("No alarms.")
                     .font(CalarmFont.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -185,15 +185,15 @@ struct EventDetailView: View {
 
     private func repeatsDetail(for event: ScheduleEvent, seriesArmed: Bool, skipped: Bool) -> String {
         guard seriesArmed else {
-            return "Alarms here apply to this occurrence only. Every occurrence arms the whole series with them."
+            return "EVERY ONE uses these alarms for the whole series."
         }
         if skipped {
             return "Skipped. The rest of the series still rings."
         }
         if event.isDeclined, !event.alarmEnabled {
-            return "You declined this one, so it stays silent. Add an alarm to ring anyway."
+            return "Declined, so it stays silent. Add an alarm to ring anyway."
         }
-        return "Every occurrence rings. Turn this one off to skip it alone."
+        return "Turn this one off to skip only it."
     }
 
     private func alarmRow(offset: AlarmOffsetOption, event: ScheduleEvent) -> some View {

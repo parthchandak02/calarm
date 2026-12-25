@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -293,17 +294,6 @@ private fun AppearanceGlyph(a: CalarmAppearance, color: Color) {
 @Composable
 private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     val c = LocalCalarm.current
-    val first = when (state.defaultOffset) {
-        AlarmOffset.NO_ALARM -> "New events start with no alarm."
-        AlarmOffset.AT_EVENT_TIME -> "New events ring when they start."
-        else -> "New events ring ${state.defaultOffset.title}."
-    }
-    Text(
-        "$first Snooze waits ${state.snooze.title}.${if (state.vibrate) " Alarms vibrate instead of ringing." else ""}",
-        style = CalarmType.boardDetail,
-        color = c.textSecondary,
-        modifier = Modifier.padding(top = 8.dp),
-    )
     val offsets = AlarmOffset.defaultPreferenceOptions
     BoardSectionLabel("Default alarm · min before")
     FlapPicker(
@@ -313,12 +303,11 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     )
     BoardSectionLabel("Declined meetings")
     FlapPicker(listOf("SILENT", "RING"), if (state.ringDeclined) 1 else 0, { viewModel.setRingDeclined(it == 1) })
-    Footnote("Meetings you declined get no alarm unless you arm one yourself.")
     SmartArmingSection(state, viewModel)
     PauseSection(state, viewModel)
     BoardSectionLabel("Tell me when an alarm moves")
     FlapPicker(listOf("OFF", "ON"), if (state.notifyAlarmChanges) 1 else 0, { viewModel.setNotifyAlarmChanges(it == 1) })
-    Footnote("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
+    Footnote("Also when one is removed. Settings → Status lists every change.")
     BoardSectionLabel("Snooze · min")
     val snoozes = SnoozeDuration.entries
     FlapPicker(snoozes.map { it.minutes.toString() }, snoozes.indexOf(state.snooze), { viewModel.setSnooze(snoozes[it]) })
@@ -326,23 +315,22 @@ private fun AlarmsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     val reRings = ReRing.Option.entries
     FlapPicker(reRings.map { it.label }, reRings.indexOf(state.reRing), { viewModel.setReRing(reRings[it]) })
     Footnote(
-        if (state.reRing == ReRing.Option.OFF) "An alarm nobody stops or snoozes rings for 10 minutes, then stops."
-        else "An alarm nobody stops or snoozes rings for 3 minutes, then once more ${state.reRing.minutes} minutes later.",
+        if (state.reRing == ReRing.Option.OFF) "Rings for 10 minutes, then stops."
+        else "Rings for 3 minutes, then once more ${state.reRing.minutes} minutes later.",
     )
     BoardSectionLabel("Countdown · min before ring")
     val leads = listOf(CountdownLead.OFF, CountdownLead.ALWAYS, CountdownLead.TEN, CountdownLead.FIVE, CountdownLead.TWO)
     FlapPicker(listOf("OFF", "ALL", "10", "5", "2"), leads.indexOf(state.countdownLead), { viewModel.setCountdownLead(leads[it]) })
-    Footnote("The countdown notification appears this long before the alarm rings.")
+    Footnote("OFF hides the countdown. Alarms still ring.")
     BoardSectionLabel("Sound")
     FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrate) 1 else 0, { viewModel.setVibrate(it == 1) })
     AlarmSoundSection(state, viewModel)
-    Footnote("Alarms ring on the alarm volume, even with the phone on silent. SYSTEM is the phone's alarm tone; PHONE picks another of its tones. Vibrate plays no sound, whichever is chosen.")
+    Footnote("Rings at the alarm volume, even on silent. PHONE picks one of the phone's tones.")
     BoardSectionLabel("Do Not Disturb")
     FlapPicker(listOf("RING", "VIBRATE"), if (state.vibrateDuringDnd) 1 else 0, { viewModel.setVibrateDuringDnd(it == 1) })
     if (!state.vibrate && state.vibrateDuringDnd && AlarmRingService.isDoNotDisturbOn(LocalContext.current)) {
         Footnote("Vibrating now because Do Not Disturb is on.", color = c.accent)
     }
-    Footnote("What alarms do while Do Not Disturb or a Mode is on. Android stands in for the iPhone's Focus filter here.")
 }
 
 /** Settings → Alarms → Sound: which sound rings, with a short preview. */
@@ -395,8 +383,7 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
     val model = state.smartArmingModel
     BoardSectionLabel("Smart arming · experimental")
     FlapPicker(listOf("OFF", "ON"), if (state.smartArming) 1 else 0, { viewModel.setSmartArming(it == 1) })
-    Footnote("An on-device model (Google's Gemma 3 1B, tuned for CALarm) decides which upcoming events ring, whatever your default alarm is. The ones it picks ring at your default time (${state.defaultOffset.enablingFallback.title}); the rest stay silent. It can be wrong, so check what it left off. Until it has checked an event, your default alarm applies. Anything you set yourself stays your call, and it learns from it. It runs on this phone; your calendar never leaves it. Turning this on downloads the model once, about ${com.calarmapp.calarm.core.SmartArmingModelSource.APPROX_BYTES / 1_000_000} MB, over Wi-Fi.")
-    if (!state.smartArming && model is SmartArmingModelState.Absent) return
+    Footnote("On-device AI picks which events ring. It can be wrong. What you set yourself always wins.")
     Footnote(
         ModelDownload.describe(model),
         color = if (state.smartArming && model != SmartArmingModelState.Ready) c.accent else null,
@@ -415,12 +402,12 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
 @Composable
 internal fun SmartArmingReportSection(report: SmartArmingReport) {
     var showsAll by remember { mutableStateOf(false) }
-    val shown = if (showsAll) report.items else report.items.take(SmartArmingReport.COLLAPSED_ITEM_COUNT)
     Footnote(report.status, color = LocalCalarm.current.accent)
-    shown.forEach { item ->
-        BoardLine(item.title, Modifier.semantics(mergeDescendants = true) {}, detail = item.detail) { ArmSquare(item.armed) }
+    // Closed until asked for: the schedule already shows each decision on its event.
+    if (showsAll) report.items.forEach { item ->
+        BoardLine(item.title, Modifier.clearAndSetSemantics { contentDescription = item.spoken }, detail = item.detail) { ArmSquare(item.armed) }
     }
-    if (report.items.size > shown.size) BoardButton("Show all ${report.items.size}", { showsAll = true }, Modifier.padding(top = 10.dp))
+    if (report.items.isNotEmpty()) BoardButton(if (showsAll) "Hide decisions" else "Show decisions", { showsAll = !showsAll }, Modifier.padding(top = 10.dp))
 }
 
 /** Settings → Alarms → Pause all alarms: the day alarms resume, at local midnight starting it. */
@@ -457,8 +444,8 @@ private fun PauseSection(state: ScheduleUiState, viewModel: ScheduleViewModel) {
         BoardButton("Resume now", viewModel::resumeAlarms, icon = R.drawable.ic_play, prominent = true)
     }
     Footnote(
-        activeUntil?.let { "No calendar alarm rings before ${com.calarmapp.calarm.core.AlarmPause.dayText(it, zone)}. Your alarms stay set and come back by themselves." }
-            ?: "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.",
+        activeUntil?.let { "No calendar alarms until ${com.calarmapp.calarm.core.AlarmPause.dayText(it, zone)}. Then they come back by themselves." }
+            ?: "Alarms stay set and come back that day.",
         color = if (activeUntil == null) null else c.accent,
     )
 }
@@ -488,12 +475,12 @@ private fun CalendarsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) 
         }
     }
     Footnote(
-        "All-day events are always skipped. Numbers are upcoming events in the next ${AlarmOffset.recommendedFetchDays} days.",
+        "Upcoming events in the next ${AlarmOffset.recommendedFetchDays} days, without all-day ones.",
         Modifier.padding(top = 2.dp),
     )
     // Android has no Outlook client of its own: Outlook reaches CALarm through the system
     // calendar, which the Outlook app only fills once its calendar sync is switched on.
-    Footnote("Outlook calendars missing? In the Outlook app, open Settings, tap your account and turn on Sync calendars. They then appear here.")
+    Footnote("Outlook missing? Outlook app → Settings → your account → Sync calendars.")
     val context = LocalContext.current
     Spacer(Modifier.height(16.dp))
     // The iPhone's "Connect Google / Outlook" buttons: on Android an account added to the phone syncs its calendars here.
@@ -553,7 +540,7 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     val modes = CalarmAppearance.entries
     FlapPicker(modes.map { it.title.uppercase() }, modes.indexOf(state.appearance), { viewModel.setAppearance(modes[it]) })
     BoardSectionLabel("Countdown")
-    BoardLine("Use each calendar’s colour", detail = "Instead of the accent, on the countdown and alarm notifications") {
+    BoardLine("Use each calendar’s colour", detail = "On the countdown and alarm notifications") {
         ArmSquareToggle(state.useCalendarColor, "Use each calendar’s colour", { viewModel.setUseCalendarColor(!state.useCalendarColor) })
     }
 }
@@ -602,7 +589,7 @@ private fun StatusPage(
     } else {
         armed.forEach { (event, alarm) -> LogLine(alarm.fireTime.shortTimeText(), if (vibratesNow) "VIB" else "RING", c.accent, event.title) }
     }
-    Footnote("Sound now: $soundNow. Each alarm decides when it rings.", Modifier.padding(top = 0.dp))
+    Footnote("Sound now: $soundNow.", Modifier.padding(top = 0.dp))
     if (state.missed.isNotEmpty()) {
         BoardSectionLabel("Missed · 24h")
         state.missed.forEach { LogLine(it.fireTime.shortTimeText(), "MISSED", c.destructive, it.title) }
@@ -610,7 +597,7 @@ private fun StatusPage(
     val days = com.calarmapp.calarm.core.ActivityLog.days(state.log, now, zone)
     if (days.isEmpty()) {
         BoardSectionLabel("Today")
-        Text("Nothing logged yet. Entries appear as CALarm syncs, schedules and rings.", style = CalarmType.boardDetail, color = c.textSecondary)
+        Text("Nothing logged yet.", style = CalarmType.boardDetail, color = c.textSecondary)
     } else {
         days.forEach { day ->
             BoardSectionLabel(day.title)
@@ -651,7 +638,7 @@ private fun StatusPage(
             .putExtra(android.content.Intent.EXTRA_TEXT, viewModel.shareLogText(header))
         context.startActivity(android.content.Intent.createChooser(send, "Share log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     })
-    Footnote("Log stays on this phone and is cleared after 7 days.")
+    Footnote("Kept on this phone for 7 days.")
     Text(
         checks.joinToString(" · ") { (k, v) -> "$k $v" },
         style = CalarmType.boardDetail,

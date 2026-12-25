@@ -92,7 +92,7 @@ fun EventScreen(event: ScheduleEvent, now: Instant, viewModel: ScheduleViewModel
                 Text("ALARMS", style = CalarmType.sectionHeader, color = c.textSecondary)
                 val offsets = event.alarmOffsets.sortedBy { it.fireTime(event.start) }
                 if (offsets.isEmpty()) {
-                    Text("No alarms for this event. Add one to get reminded before it starts.", style = CalarmType.subheadline, color = c.textSecondary)
+                    Text("No alarms.", style = CalarmType.subheadline, color = c.textSecondary)
                 } else {
                     OptionCard {
                         offsets.forEachIndexed { index, offset ->
@@ -164,10 +164,10 @@ private fun RepeatsSection(event: ScheduleEvent, viewModel: ScheduleViewModel) {
         Text("REPEATS", style = CalarmType.sectionHeader, color = c.textSecondary)
         FlapPicker(listOf("ONLY THIS", "EVERY ONE"), if (event.seriesArmed) 1 else 0, { viewModel.setEveryOccurrence(event, it == 1) })
         val detail = when {
-            !event.seriesArmed -> "Alarms here apply to this occurrence only. Every occurrence arms the whole series with them."
+            !event.seriesArmed -> "EVERY ONE uses these alarms for the whole series."
             skipped -> "Skipped. The rest of the series still rings."
-            event.isDeclined && !event.alarmEnabled -> "You declined this one, so it stays silent. Add an alarm to ring anyway."
-            else -> "Every occurrence rings. Turn this one off to skip it alone."
+            event.isDeclined && !event.alarmEnabled -> "Declined, so it stays silent. Add an alarm to ring anyway."
+            else -> "Turn this one off to skip only it."
         }
         Text(detail, style = CalarmType.subheadline, color = c.textSecondary)
         if (skipped) {

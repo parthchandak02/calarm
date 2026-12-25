@@ -305,7 +305,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         return SmartArmingReport.make(
             smartArmingCandidates(events),
             prefs.smartArmingDecisions,
-            defaultAlarm = default.title.takeIf { default != AlarmOffset.NO_ALARM },
+            hasDefaultAlarm = default != AlarmOffset.NO_ALARM,
             now = Instant.now(),
         )
     }

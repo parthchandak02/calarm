@@ -17,20 +17,17 @@ class SmartArmingReportTest {
     private fun decision(candidate: SmartArmingCandidate, arm: Boolean, reason: String, key: String? = null, at: Long? = null) =
         candidate.input.occurrenceId to SmartArmingDecision(arm, reason, key ?: SmartArming.inputKey(candidate.input), at, maySilence = true)
 
-    private fun make(candidates: List<SmartArmingCandidate>, decisions: Map<String, SmartArmingDecision> = emptyMap(), default: String? = null) =
+    private fun make(candidates: List<SmartArmingCandidate>, decisions: Map<String, SmartArmingDecision> = emptyMap(), default: Boolean = false) =
         SmartArmingReport.make(candidates, decisions, default, now, ZoneOffset.UTC, Locale.US)
 
     @Test fun aDefaultAlarmLeavesTheModelDeciding() {
-        val report = make(listOf(candidate("a", lead = 60), candidate("b", lead = 60)), default = "1 minute before")
-        assertEquals(
-            "Still to check: 2 events in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings.",
-            report.status,
-        )
+        val report = make(listOf(candidate("a", lead = 60), candidate("b", lead = 60)), default = true)
+        assertEquals("2 not checked yet (default alarm rings)", report.status)
     }
 
     @Test fun nothingToDecideSaysWhoDecided() {
         val report = make(listOf(candidate("a", mine = true, lead = 600), candidate("b", mine = true), candidate("c", declined = true), candidate("d", lead = 60, busy = true)))
-        assertEquals("Nothing to decide. Of the 4 events in the next 7 days, 2 you set yourself, 1 you declined, 1 shared only as busy, so your default alarm rings.", report.status)
+        assertEquals("Nothing to decide: 2 set by you · 1 declined · 1 only “busy” (default alarm rings)", report.status)
     }
 
     @Test fun noEventsInTheWindow() {
@@ -50,18 +47,16 @@ class SmartArmingReportTest {
                 decision(changed, false, "stale", key = "old"),
                 decision(mine, true, "yours now"),
             ),
-            default = "1 minute before",
+            default = true,
         )
         assertEquals(listOf("b", "a"), report.items.map { it.id })
-        assertEquals(listOf("Left off: errand", "Armed: client call"), report.items.map { it.detail })
-        assertTrue(report.status, report.status.startsWith("Armed 1 and left 1 off, of the events in the next 7 days you haven’t set yourself. Still to check: 1 event in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings. Last decision Fri"))
+        assertEquals(listOf("b, left off: errand", "a, armed: client call"), report.items.map { it.spoken })
+        assertTrue(report.status, report.status.startsWith("1 armed · 1 left off · 1 not checked yet (default alarm rings) · checked Fri"))
     }
 
-    @Test fun eventNoteSaysWhenAndWhy() {
-        assertEquals("Armed by smart arming: client call. Turn it off and it stays off.", SmartArmingReport.eventNote(SmartArmingMark(true, "client call")))
-        val note = SmartArmingReport.eventNote(SmartArmingMark(false, "errand", 1_800_000_000), ZoneOffset.UTC, Locale.US)
-        assertTrue(note, note.startsWith("Left off by smart arming Fri"))
-        assertTrue(note, note.endsWith(": errand. It will not ring unless you add an alarm."))
+    @Test fun eventNoteHasTheWholeReason() {
+        assertEquals("Armed by smart arming: Travel departure with hard deadline", SmartArmingReport.eventNote(SmartArmingMark(true, "Travel departure with hard deadline")))
+        assertEquals("Left off by smart arming: errand", SmartArmingReport.eventNote(SmartArmingMark(false, "errand")))
     }
 
     @Test fun answersSavedBeforeTheTimeWasKeptStillLoad() {

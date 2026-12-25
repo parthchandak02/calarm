@@ -51,9 +51,9 @@ final class CalendarSelectionPolicyTests: XCTestCase {
     func testFootnoteNamesTheFetchHorizon() {
         XCTAssertEqual(
             CalendarSelectionPolicy.countsFootnote(fetchDays: 8),
-            "All-day events are always skipped. Numbers are upcoming events in the next 8 days."
+            "Upcoming events in the next 8 days, without all-day ones."
         )
-        XCTAssertTrue(CalendarSelectionPolicy.countsFootnote(fetchDays: 1).hasSuffix("next 1 day."))
+        XCTAssertTrue(CalendarSelectionPolicy.countsFootnote(fetchDays: 1).contains("next 1 day,"))
     }
 
     @MainActor

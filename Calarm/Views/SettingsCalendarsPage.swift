@@ -214,7 +214,7 @@ struct SettingsCalendarsPage: View {
                 .frame(minHeight: CalarmTheme.minimumTouchTarget)
             }
             if !google.isConnected && !outlook.isConnected {
-                Text("Without Google or Outlook, iOS syncs these on its own schedule, often minutes behind.")
+                Text("iOS syncs these, often minutes behind.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)

@@ -94,7 +94,7 @@ object ModelDownload {
 
     fun describe(state: SmartArmingModelState): String = when (state) {
         SmartArmingModelState.Unconfigured -> "This build has no download location for the model yet, so smart arming cannot start."
-        SmartArmingModelState.Absent -> "Model not on this phone. Download it once: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
+        SmartArmingModelState.Absent -> "Needs a one-time download: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
         is SmartArmingModelState.Waiting ->
             if (state.bytes > 0) "Waiting for Wi-Fi to finish the download (${mb(state.bytes)} of about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."
             else "Waiting for Wi-Fi to download the model (about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."
@@ -103,7 +103,7 @@ object ModelDownload {
             val pct = percent(state.bytes, total) ?: 0
             "Downloading the model: $pct% (${mb(state.bytes)} of ${mb(total)} MB)."
         }
-        SmartArmingModelState.Ready -> "Model on this phone (about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB). It runs after each refresh while CALarm is open."
+        SmartArmingModelState.Ready -> "Model downloaded (about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."
         is SmartArmingModelState.Failed -> "Download failed: ${state.reason}."
     }
 

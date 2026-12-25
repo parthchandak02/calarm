@@ -397,7 +397,7 @@ private fun EventRow(event: ScheduleEvent, now: Instant, isNext: Boolean, tooSoo
                     event.smartMark?.let {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(12.dp), tint = if (it.armed) c.accent else c.textSecondary)
-                            Text(it.rowText, style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(it.rowText, style = CalarmType.boardDetail, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

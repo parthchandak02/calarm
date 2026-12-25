@@ -54,7 +54,7 @@ class SmartArmingTest {
         skip("no_1")
         assertEquals(listOf(AlarmOffset.FIVE_MINUTES), rings("yes_1"))
         assertEquals(emptyList<AlarmOffset>(), rings("no_1"))
-        assertEquals("left off: lunch", prefs.smartArmingMark("no_1", false)?.rowText)
+        assertEquals("left off by smart arming: lunch", prefs.smartArmingMark("no_1", false)?.spoken)
         prefs.defaultOffset = AlarmOffset.NO_ALARM
         assertNull("nothing was left off", prefs.smartArmingMark("no_1", false))
     }
@@ -280,5 +280,15 @@ class SmartArmingTest {
     @Test fun runStopsAtTheLimit() = runBlocking {
         val model = SmartArmingModel { "ARM|x" }
         assertEquals(2, SmartArming.run((0 until 5).map { input("e$it") }, emptyList(), model, limit = 2).size)
+    }
+
+    @Test fun rowsShowTheFirstPartOfALongReason() {
+        mapOf(
+            "Travel departure with hard deadline" to "Travel departure",
+            "All-day block, no urgency" to "All-day block",
+            "Personal appointment with others, booked class" to "Personal appointment",
+            "Weekly 1:1, with Sam" to "Weekly 1:1, with Sam",
+            ", with nothing before the comma" to ", with nothing before the comma",
+        ).forEach { (long, short) -> assertEquals(short, SmartArming.shortReason(long)) }
     }
 }

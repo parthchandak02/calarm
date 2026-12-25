@@ -3,3 +3,5 @@ More reliable alarms. Fixes several rare cases where an alarm was lost after a s
 Invited twice, declined once. A meeting you declined on one account but not on another now keeps its alarm.
 
 Disconnected calendars stop ringing. Disconnect a calendar account or turn all its calendars off, and its alarms go too.
+
+Less to read. Shorter Settings, and Smart arming reasons that fit on one line. Open an event for the full reason.

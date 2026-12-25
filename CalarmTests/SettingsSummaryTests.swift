@@ -40,11 +40,10 @@ final class SettingsSummaryTests: XCTestCase {
         XCTAssertEqual(SettingsSummary.alarmsLine(offset: .noAlarm, snooze: .oneMinute, vibrates: true), "off · 1m · vibrate")
     }
 
-    func testAlarmsSentenceMentionsFallbackOnlyWhenVibrating() {
-        let ringing = SettingsSummary.alarmsSentence(offset: .tenMinutes, snooze: .fiveMinutes, vibrates: false)
-        XCTAssertEqual(ringing, "New events ring 10 minutes before. Snooze waits 5 minutes.")
-        XCTAssertTrue(SettingsSummary.alarmsSentence(offset: .noAlarm, snooze: .fiveMinutes, vibrates: true)
-            .hasSuffix("Alarms vibrate instead of ringing."))
+    func testReRingFootnoteOnlyWhenOn() {
+        XCTAssertNil(SettingsSummary.reRingFootnote(.off))
+        let on = ReRingOption.allCases.first { $0 != .off }!
+        XCTAssertTrue(SettingsSummary.reRingFootnote(on)!.hasPrefix("A second alarm rings"))
     }
 
     func testCalendarsLine() {

@@ -26,21 +26,18 @@ final class SmartArmingReportTests: XCTestCase {
         SmartArmingDecision(arm: arm, reason: reason, inputKey: key ?? SmartArming.inputKey(candidate.input), decidedAt: at, maySilence: true)
     }
 
-    private func make(_ candidates: [SmartArmingCandidate], _ decisions: [String: SmartArmingDecision] = [:], defaultAlarm: String? = nil) -> SmartArmingReport {
-        SmartArmingReport.make(candidates: candidates, decisions: decisions, defaultAlarm: defaultAlarm, now: now, timeZone: utc, locale: english)
+    private func make(_ candidates: [SmartArmingCandidate], _ decisions: [String: SmartArmingDecision] = [:], hasDefaultAlarm: Bool = false) -> SmartArmingReport {
+        SmartArmingReport.make(candidates: candidates, decisions: decisions, hasDefaultAlarm: hasDefaultAlarm, now: now, timeZone: utc, locale: english)
     }
 
     func testADefaultAlarmLeavesTheModelDeciding() {
-        let report = make([candidate("a", lead: 60), candidate("b", lead: 60)], defaultAlarm: "1 minute before")
-        XCTAssertEqual(
-            report.status,
-            "Still to check: 2 events in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings."
-        )
+        let report = make([candidate("a", lead: 60), candidate("b", lead: 60)], hasDefaultAlarm: true)
+        XCTAssertEqual(report.status, "2 not checked yet (default alarm rings)")
     }
 
     func testNothingToDecideSaysWhoDecided() {
         let report = make([candidate("a", mine: true, lead: 600), candidate("b", mine: true), candidate("c", declined: true), candidate("d", lead: 60, busy: true)])
-        XCTAssertEqual(report.status, "Nothing to decide. Of the 4 events in the next 7 days, 2 you set yourself, 1 you declined, 1 shared only as busy, so your default alarm rings.")
+        XCTAssertEqual(report.status, "Nothing to decide: 2 set by you · 1 declined · 1 only “busy” (default alarm rings)")
     }
 
     func testNoEventsInTheWindow() {
@@ -57,19 +54,16 @@ final class SmartArmingReportTests: XCTestCase {
             "b": decision(b, arm: false, "errand", at: 1_799_990_000),
             "changed": decision(changed, arm: false, "stale", key: "old"),
             "mine": decision(mine, arm: true, "yours now"),
-        ], defaultAlarm: "1 minute before")
+        ], hasDefaultAlarm: true)
         XCTAssertEqual(report.items.map(\.id), ["b", "a"])
-        XCTAssertEqual(report.items.map(\.detail), ["Left off: errand", "Armed: client call"])
-        XCTAssertTrue(report.status.hasPrefix("Armed 1 and left 1 off, of the events in the next 7 days you haven’t set yourself. Still to check: 1 event in the next 7 days, the next time CALarm syncs while open. Until then your default alarm (1 minute before) rings. Last decision Fri"), report.status)
+        XCTAssertEqual(report.items.map(\.spoken), ["b, left off: errand", "a, armed: client call"])
+        XCTAssertTrue(report.status.hasPrefix("1 armed · 1 left off · 1 not checked yet (default alarm rings) · checked Fri"), report.status)
     }
 
-    func testEventNoteSaysWhenAndWhy() {
-        let armed = SmartArmingMark(armed: true, reason: "client call", decidedAt: nil)
-        XCTAssertEqual(SmartArmingReport.eventNote(armed), "Armed by smart arming: client call. Turn it off and it stays off.")
-        let left = SmartArmingMark(armed: false, reason: "errand", decidedAt: 1_800_000_000)
-        let note = SmartArmingReport.eventNote(left, timeZone: utc, locale: english)
-        XCTAssertTrue(note.hasPrefix("Left off by smart arming Fri"), note)
-        XCTAssertTrue(note.hasSuffix(": errand. It will not ring unless you add an alarm."), note)
+    func testEventNoteHasTheWholeReason() {
+        let armed = SmartArmingMark(armed: true, reason: "Travel departure with hard deadline")
+        XCTAssertEqual(SmartArmingReport.eventNote(armed), "Armed by smart arming: Travel departure with hard deadline")
+        XCTAssertEqual(SmartArmingReport.eventNote(SmartArmingMark(armed: false, reason: "errand")), "Left off by smart arming: errand")
     }
 
     func testAnswersSavedBeforeTheTimeWasKeptStillLoad() throws {

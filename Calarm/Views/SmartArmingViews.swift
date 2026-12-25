@@ -12,10 +12,6 @@ struct SmartArmingReportView: View {
 
     let report: SmartArmingReport
 
-    private var shown: [SmartArmingReport.Item] {
-        showsAll ? report.items : Array(report.items.prefix(SmartArmingReport.collapsedItemCount))
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(report.status)
@@ -25,15 +21,17 @@ struct SmartArmingReportView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.alarms.smartArmingStatus")
 
-            ForEach(shown) { item in
+            // Closed until asked for: the schedule already shows each decision on its event.
+            ForEach(showsAll ? report.items : []) { item in
                 BoardLine(title: item.title, detail: item.detail) {
                     ArmSquare(isOn: item.armed).accessibilityHidden(true)
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.spoken)
             }
 
-            if report.items.count > shown.count {
-                BoardButton(title: "Show all \(report.items.count)") { showsAll = true }
+            if !report.items.isEmpty {
+                BoardButton(title: showsAll ? "Hide decisions" : "Show decisions") { showsAll.toggle() }
                     .padding(.top, 10)
             }
         }
