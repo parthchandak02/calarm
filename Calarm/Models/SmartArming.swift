@@ -341,7 +341,7 @@ nonisolated enum SmartArming {
     static func shortReason(_ reason: String) -> String {
         var short = reason
         for separator in [", ", "; ", " (", " with "] where short.count > shortReasonLimit {
-            if let range = short.range(of: separator), range.lowerBound > short.startIndex {
+            if let range = short.range(of: separator), short[..<range.lowerBound].count >= 3 {
                 short = String(short[..<range.lowerBound])
             }
         }

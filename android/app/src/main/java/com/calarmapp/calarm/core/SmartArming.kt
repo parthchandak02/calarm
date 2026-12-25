@@ -322,7 +322,7 @@ object SmartArming {
      */
     fun shortReason(reason: String): String =
         listOf(", ", "; ", " (", " with ").fold(reason) { short, separator ->
-            if (short.length > SHORT_REASON_LIMIT && short.indexOf(separator) > 0) short.substringBefore(separator) else short
+            if (short.length > SHORT_REASON_LIMIT && short.indexOf(separator) >= 3) short.substringBefore(separator) else short
         }
 
     // Learning from the user's choices
