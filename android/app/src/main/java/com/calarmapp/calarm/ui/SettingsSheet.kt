@@ -58,6 +58,21 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.calarmapp.calarm.core.SmartArming
 import com.calarmapp.calarm.BuildConfig
 import com.calarmapp.calarm.R
 import com.calarmapp.calarm.alarm.AlarmScheduler
@@ -68,6 +83,7 @@ import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.SmartArmingModelSource
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.core.RingHealth
@@ -395,7 +411,69 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
             BoardButton("Delete model", viewModel::deleteSmartArmingModel)
         SmartArmingModelState.Unconfigured -> Unit
     }
-    if (state.smartArming && model == SmartArmingModelState.Ready) state.smartArmingReport?.let { SmartArmingReportSection(it) }
+    if (state.smartArming && model == SmartArmingModelState.Ready) {
+        if (SmartArmingModelSource.FOLLOWS_RULES) SmartArmingRulesSection(state.smartArmingRules, viewModel::addSmartArmingRule, viewModel::removeSmartArmingRule)
+        state.smartArmingReport?.let { SmartArmingReportSection(it) }
+    }
+}
+
+/** The user's own rules for the model, in their words (iOS `SmartArmingRulesView`). The placeholder is the whole manual. */
+@Composable
+internal fun SmartArmingRulesSection(rules: List<String>, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
+    val c = LocalCalarm.current
+    var draft by rememberSaveable { mutableStateOf("") }
+    val add = {
+        onAdd(draft)
+        draft = ""
+    }
+    rules.forEach { rule ->
+        RuleRow {
+            Text(rule, Modifier.weight(1f).padding(vertical = 8.dp), style = CalarmType.boardTitle, color = c.textPrimary)
+            Box(
+                Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Remove rule: $rule") { onRemove(rule) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_close), "Remove rule: $rule", Modifier.size(14.dp), tint = c.textSecondary) }
+        }
+    }
+    if (rules.size < SmartArming.RULE_LIMIT) {
+        RuleRow {
+            BasicTextField(
+                draft,
+                { draft = it },
+                Modifier.weight(1f).semantics { contentDescription = "Add a rule" },
+                textStyle = CalarmType.boardTitle.copy(color = c.textPrimary),
+                singleLine = true,
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { add() }),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (draft.isEmpty()) {
+                            Text(if (rules.isEmpty()) "Add a rule: never ring for lunch" else "Add a rule", style = CalarmType.boardTitle, color = c.textSecondary, maxLines = 1)
+                        }
+                        field()
+                    }
+                },
+            )
+            if (draft.isNotEmpty()) {
+                Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = add), contentAlignment = Alignment.Center) {
+                    Text("ADD", style = CalarmType.boardLabel, color = c.accent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuleRow(content: @Composable RowScope.() -> Unit) {
+    val line = LocalCalarm.current.separator
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).drawBehind {
+            drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 /** What smart arming did, or why it did nothing (iOS `SmartArmingReportView`). */

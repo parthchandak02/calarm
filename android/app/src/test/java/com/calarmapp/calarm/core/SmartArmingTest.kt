@@ -90,8 +90,8 @@ class SmartArmingTest {
             "a" to SmartArmingDecision(false, "", SmartArming.inputKey(input("a", title = "Focus time")), maySilence = true),
             "b" to SmartArmingDecision(true, "", "old"),
         )
-        assertEquals(stored, SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Focus time"), input("b"))))
-        assertEquals(setOf("b"), SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Interview"), input("b"))).keys)
+        assertEquals(stored, SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Focus time"), input("b")), null))
+        assertEquals(setOf("b"), SmartArming.droppingStaleSkips(stored, listOf(input("a", title = "Interview"), input("b")), null).keys)
     }
 
     @Test fun declinedMeetingsStaySilent() {
@@ -129,11 +129,11 @@ class SmartArmingTest {
 
     @Test fun anArmIsFinalAndASkipIsAskedAgainWhenTheEventChanges() {
         val key = SmartArming.inputKey(input("a"))
-        assertTrue(SmartArming.needsClassification(null, key))
-        assertFalse(SmartArming.needsClassification(SmartArmingDecision(true, "", "old"), key))
-        assertFalse(SmartArming.needsClassification(SmartArmingDecision(false, "", key, maySilence = true), key))
-        assertTrue(SmartArming.needsClassification(SmartArmingDecision(false, "", "old", maySilence = true), key))
-        assertTrue("saved when a skip changed nothing", SmartArming.needsClassification(SmartArmingDecision(false, "", key), key))
+        assertTrue(SmartArming.needsClassification(null, key, null))
+        assertFalse(SmartArming.needsClassification(SmartArmingDecision(true, "", "old"), key, null))
+        assertFalse(SmartArming.needsClassification(SmartArmingDecision(false, "", key, maySilence = true), key, null))
+        assertTrue(SmartArming.needsClassification(SmartArmingDecision(false, "", "old", maySilence = true), key, null))
+        assertTrue("saved when a skip changed nothing", SmartArming.needsClassification(SmartArmingDecision(false, "", key), key, null))
     }
 
     @Test fun mergeNeverReplacesAStoredArmAndDropsGoneEvents() {
@@ -173,20 +173,72 @@ class SmartArmingTest {
         assertFalse(prompt.lowercase().contains("confiden"))
     }
 
-    @Test fun instructionsLeadThePromptOnlyForAModelWithoutASystemTurn() = runBlocking {
-        val withInstructions = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC)
-        assertTrue(withInstructions.startsWith(SmartArming.INSTRUCTIONS))
-        val bare = SmartArming.prompt(input("a"), emptyList(), ZoneOffset.UTC, includeInstructions = false)
-        assertTrue(bare.startsWith("Event: "))
-        assertEquals(withInstructions, SmartArming.INSTRUCTIONS + "\n\n" + bare)
+    // The user's rules
 
-        val seen = mutableListOf<String>()
-        val systemTurn = object : SmartArmingModel {
-            override val hasInstructions = true
-            override suspend fun respond(prompt: String): String { seen += prompt; return "ARM|x" }
+    @Test fun aRuleAboutTheEventAnswersWithoutTheUsualQuestion() = runBlocking {
+        val asked = mutableListOf<String>()
+        val model = SmartArmingModel { instructions, prompt ->
+            asked += instructions
+            when {
+                instructions == SmartArming.INSTRUCTIONS -> "ARM|appointment"
+                "Lunch" in prompt -> "never ring for lunch|SKIP"
+                "Garbled" in prompt -> "hmm"
+                else -> "no rule|NONE"
+            }
         }
-        SmartArming.run(listOf(input("a")), emptyList(), systemTurn)
-        assertFalse(seen.single().contains(SmartArming.INSTRUCTIONS))
+        val rules = listOf("Never ring for lunch", "Always ring for flights")
+        val decisions = SmartArming.run(listOf(input("a", "Lunch"), input("b", "Dentist"), input("c", "Garbled")), emptyList(), rules, model)
+        assertEquals(false, decisions["a"]?.arm)
+        assertEquals("Never ring for lunch", decisions["a"]?.reason)
+        assertEquals("appointment", decisions["b"]?.reason)
+        assertNull("the default alarm rings", decisions["c"])
+        assertEquals(SmartArming.rulesKey(rules), decisions["a"]?.rulesKey)
+        assertEquals(listOf(SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS), asked)
+    }
+
+    @Test fun aRuleTheUserNeverWroteIsNoRule() {
+        val rules = listOf("Don't ring for Kai's demos")
+        assertEquals(SmartArming.RuleCheck(rules[0], false), SmartArming.parseCheck("don’t ring for Kai’s demos | **SKIP**.", rules))
+        assertEquals(SmartArming.RuleCheck(rules[0], true), SmartArming.parseCheck("Don't ring for Kai's demos|ARM\nextra", rules))
+        assertEquals(SmartArming.RuleCheck(null, false), SmartArming.parseCheck("Never ring for meetings|SKIP", rules))
+        assertEquals(SmartArming.RuleCheck(null, false), SmartArming.parseCheck("no rule|NONE", rules))
+        assertNull(SmartArming.parseCheck("I think so", rules))
+    }
+
+    @Test fun checkPromptListsTheRulesThenTheEvent() {
+        // The model was fine-tuned on this text: scripts/smart-arming-eval/smart_arming.py.
+        assertEquals(
+            "Rules:\n- Never ring for lunch\n\nEvent: \"Design review\"\nCalendar: Personal\nWhen: Friday 11:00, 30 min\nWhich rule is about this event?",
+            SmartArming.checkPrompt(input("a"), listOf("Never ring for lunch"), ZoneOffset.UTC),
+        )
+    }
+
+    @Test fun changingTheRulesReopensEveryAnswer() {
+        val key = SmartArming.inputKey(input("a"))
+        val rules = SmartArming.rulesKey(listOf("Never ring for lunch"))
+        val yes = SmartArmingDecision(true, "", key)
+        val no = SmartArmingDecision(false, "", key, maySilence = true)
+        assertNull("answers from before rules existed still count", SmartArming.rulesKey(emptyList()))
+        assertTrue(SmartArming.needsClassification(yes, key, rules))
+        assertTrue(SmartArming.needsClassification(no, key, rules))
+        assertEquals("a yes rings until asked again", mapOf("y" to yes), SmartArming.droppingStaleSkips(mapOf("y" to yes, "n" to no), emptyList(), rules))
+        val ruled = no.copy(rulesKey = rules)
+        assertEquals(mapOf("a" to ruled), SmartArming.merged(mapOf("a" to yes), mapOf("a" to ruled), setOf("a")))
+        assertTrue("given under rules changed since", SmartArming.current(mapOf("a" to ruled), listOf(input("a")), null).isEmpty())
+    }
+
+    @Test fun anAlarmTheModelSetIsNotTakenBackOnceItRings() {
+        val ringing = candidate("a", hours = 1).copy(currentLeadSeconds = 3600)
+        assertTrue(SmartArming.eligible(listOf(ringing), now).isEmpty())
+    }
+
+    @Test fun rulesAreTidyUniqueAndFew() {
+        assertEquals(listOf("Never ring for lunch"), SmartArming.addingRule("  Never ring\n for lunch ", emptyList()))
+        assertEquals(listOf("Never ring for lunch"), SmartArming.addingRule("never ring for LUNCH", listOf("Never ring for lunch")))
+        assertEquals(emptyList<String>(), SmartArming.addingRule("  ", emptyList()))
+        assertEquals(SmartArming.RULE_LENGTH_LIMIT, SmartArming.addingRule("x".repeat(200), emptyList()).single().length)
+        val full = (1..SmartArming.RULE_LIMIT).map { "rule $it" }
+        assertEquals(full, SmartArming.addingRule("one more", full))
     }
 
     @Test fun parseReadsArmAndSkipDefensively() {
@@ -224,7 +276,7 @@ class SmartArmingTest {
     }
 
     @Test fun runRecordsAnswersAndSkipsFailures() = runBlocking {
-        val model = SmartArmingModel { prompt ->
+        val model = SmartArmingModel { _, prompt ->
             when {
                 "Refused" in prompt -> throw IllegalStateException("refused")
                 "Garbled" in prompt -> "yes please"
@@ -234,6 +286,7 @@ class SmartArmingTest {
         }
         val decisions = SmartArming.run(
             listOf(input("a", "Interview"), input("b", "Refused"), input("c", "Gym"), input("d", "Garbled")),
+            emptyList(),
             emptyList(),
             model,
         )
@@ -245,8 +298,8 @@ class SmartArmingTest {
     }
 
     @Test fun runGivesUpOnASlowModel() = runBlocking {
-        val model = SmartArmingModel { delay(30_000); "ARM|late" }
-        assertTrue(SmartArming.run(listOf(input("a")), emptyList(), model, timeoutMillis = 50).isEmpty())
+        val model = SmartArmingModel { _, _ -> delay(30_000); "ARM|late" }
+        assertTrue(SmartArming.run(listOf(input("a")), emptyList(), emptyList(), model, timeoutMillis = 50).isEmpty())
     }
 
     @Test fun aNoToAnEventEditedMeanwhileIsDropped() {
@@ -255,10 +308,10 @@ class SmartArmingTest {
         val no = SmartArmingDecision(false, "focus", SmartArming.inputKey(asked), maySilence = true)
         val yes = SmartArmingDecision(true, "call", SmartArming.inputKey(asked))
         val none = emptyMap<String, SmartArmingDecision>()
-        assertEquals(mapOf("a" to no), SmartArming.current(mapOf("a" to no), listOf(asked)))
-        assertEquals(none, SmartArming.current(mapOf("a" to no), listOf(edited)))
-        assertEquals("a yes stands", mapOf("a" to yes), SmartArming.current(mapOf("a" to yes), listOf(edited)))
-        assertEquals("no longer open", none, SmartArming.current(mapOf("a" to yes), emptyList()))
+        assertEquals(mapOf("a" to no), SmartArming.current(mapOf("a" to no), listOf(asked), null))
+        assertEquals(none, SmartArming.current(mapOf("a" to no), listOf(edited), null))
+        assertEquals("a yes stands", mapOf("a" to yes), SmartArming.current(mapOf("a" to yes), listOf(edited), null))
+        assertEquals("no longer open", none, SmartArming.current(mapOf("a" to yes), emptyList(), null))
     }
 
     @Test fun hiddenTitlesKeepTheDefaultAlarm() {
@@ -278,8 +331,8 @@ class SmartArmingTest {
     }
 
     @Test fun runStopsAtTheLimit() = runBlocking {
-        val model = SmartArmingModel { "ARM|x" }
-        assertEquals(2, SmartArming.run((0 until 5).map { input("e$it") }, emptyList(), model, limit = 2).size)
+        val model = SmartArmingModel { _, _ -> "ARM|x" }
+        assertEquals(2, SmartArming.run((0 until 5).map { input("e$it") }, emptyList(), emptyList(), model, limit = 2).size)
     }
 
     @Test fun rowsShowTheFirstPartOfALongReason() {

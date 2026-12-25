@@ -17,6 +17,19 @@ this file exists so an agent can see the shape of the project's history without 
 
 ## Unreleased — 2026-12-24
 
+### Added
+
+- **iPhone: your own rules for Smart arming** (owner's request, 2026-12-25). Settings → Alarms, under
+  Smart arming: type "Never ring for lunch", at most 10. Only the model reads them; there is no
+  keyword matching. They go last in the session's instructions (`SmartArming.instructions(rules:)`),
+  where Apple's model followed 88% of 82 synthetic cases against 70% in the prompt
+  (`scripts/smart-arming-eval/rules_eval.py`). Changing a rule reopens every answer
+  (`rulesKey`): what was left off rings by default until it is asked again, and this is the one case
+  where the model may take back an alarm it set, though never one whose ring time has come. An alarm
+  set by hand still wins.
+- **Android: the same, built but hidden** (`SmartArmingModelSource.FOLLOWS_RULES`). Its model followed
+  57% and ignored nearly every "never ring" rule; a fine-tune is under way (`finetune_rules.sh`).
+
 ### Fixed
 
 Found by a review of the whole code base, seven agents by area (owner's request, 2026-12-24).

@@ -47,6 +47,8 @@ nonisolated struct SmartArmingCandidate: Equatable, Sendable {
     /// How long before the start it rings without the model (the default alarm, say), or nil
     /// when nothing else rings it.
     let leadWithoutModel: TimeInterval?
+    /// How long before the start it rings as things stand, a stored yes included.
+    var currentLead: TimeInterval?
 
     /// Its title is hidden, so the model has nothing to judge: it may add an alarm here, but
     /// never take the default one away.
@@ -80,6 +82,8 @@ nonisolated struct SmartArmingDecision: Codable, Equatable, Sendable {
     /// Whether a skip may silence the default alarm. Nil for answers saved before 1.0.5, when
     /// a skip promised to change nothing; those are asked again.
     var maySilence: Bool?
+    /// `SmartArming.rulesKey` of the user's rules at the time; nil when there were none.
+    var rulesKey: String?
 }
 
 /// A choice the user made by hand, shown to the model so it follows their habits.
@@ -130,6 +134,8 @@ nonisolated enum SmartArming {
     /// What fits on one line beside the sparkle in a schedule row.
     static let shortReasonLimit = 18
     static let titleLimit = 80
+    static let ruleLimit = 10
+    static let ruleLengthLimit = 80
 
     /// The rules, word for word the same as Android `SmartArming.CRITERIA`.
     static let criteria = """
@@ -152,6 +158,13 @@ nonisolated enum SmartArming {
         """
 
     static let instructions = criteria + " Give the reason in under 8 words."
+
+    /// The user's rules go last in the instructions: in the prompt itself the model followed
+    /// far fewer of them (scripts/smart-arming-eval, rules_eval.py).
+    static func instructions(rules: [String]) -> String {
+        guard !rules.isEmpty else { return instructions }
+        return instructions + "\nThe person's own rules come before everything above:\n" + rules.map { "- \($0)" }.joined(separator: "\n")
+    }
 
     // MARK: Applying decisions
 
@@ -186,7 +199,7 @@ nonisolated enum SmartArming {
         candidates
             .filter { candidate in
                 let start = candidate.input.startDate
-                let ring = start.addingTimeInterval(-(candidate.leadWithoutModel ?? 0))
+                let ring = start.addingTimeInterval(-max(candidate.leadWithoutModel ?? 0, candidate.currentLead ?? 0))
                 return ring > now.addingTimeInterval(60)
                     && start <= now.addingTimeInterval(horizon)
                     && !candidate.hasUserChoice
@@ -197,15 +210,16 @@ nonisolated enum SmartArming {
             .sorted { $0.startDate < $1.startDate }
     }
 
-    /// An arm is final until the user overrides it, so the model can never take one back.
-    /// A skip is asked again once the event changes.
-    static func needsClassification(_ decision: SmartArmingDecision?, inputKey: String) -> Bool {
-        guard let decision else { return true }
+    /// An arm is final until the user overrides it or changes their rules, so the model can
+    /// never take one back by itself. A skip is also asked again once the event changes.
+    static func needsClassification(_ decision: SmartArmingDecision?, inputKey: String, rulesKey: String?) -> Bool {
+        guard let decision, decision.rulesKey == rulesKey else { return true }
         if decision.arm { return false }
         return decision.maySilence == nil || decision.inputKey != inputKey
     }
 
-    /// New answers over stored ones, except that a stored arm is never replaced.
+    /// New answers over stored ones, except that a stored arm is only replaced by an answer
+    /// given under other rules.
     static func merged(
         _ stored: [String: SmartArmingDecision],
         with fresh: [String: SmartArmingDecision],
@@ -213,7 +227,7 @@ nonisolated enum SmartArming {
     ) -> [String: SmartArmingDecision] {
         var result = stored.filter { ids.contains($0.key) }
         for (id, decision) in fresh where ids.contains(id) {
-            if result[id]?.arm == true { continue }
+            if let old = result[id], old.arm, old.rulesKey == decision.rulesKey { continue }
             result[id] = decision
         }
         return result
@@ -234,18 +248,44 @@ nonisolated enum SmartArming {
             facts.showsAsFree.map { $0 ? "1" : "0" } ?? "-",
             input.isBusyOnly ? "1" : "0",
         ].joined(separator: "\u{1F}")
+        return fnv1a(canonical)
+    }
+
+    private static func fnv1a(_ text: String) -> String {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for byte in canonical.utf8 {
+        for byte in text.utf8 {
             hash ^= UInt64(byte)
             hash = hash &* 0x0000_0100_0000_01b3
         }
         return String(hash, radix: 16)
     }
 
-    /// Stored answers without the skips whose event has changed since, so an edited event rings
-    /// by default until the model has seen it as it is now.
-    static func droppingStaleSkips(_ stored: [String: SmartArmingDecision], for inputs: [SmartArmingInput]) -> [String: SmartArmingDecision] {
-        var result = stored
+    // MARK: The user's rules
+
+    /// Nil without rules, so answers from before rules existed still count.
+    static func rulesKey(_ rules: [String]) -> String? {
+        rules.isEmpty ? nil : fnv1a(rules.joined(separator: "\u{1F}"))
+    }
+
+    /// The rules with one more, or unchanged when it is empty, already there or one too many.
+    static func addingRule(_ raw: String, to rules: [String]) -> [String] {
+        let rule = clipped(
+            raw.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " "),
+            to: ruleLengthLimit
+        )
+        guard !rule.isEmpty, rules.count < ruleLimit,
+              !rules.contains(where: { $0.caseInsensitiveCompare(rule) == .orderedSame }) else { return rules }
+        return rules + [rule]
+    }
+
+    /// Stored answers without the skips whose event or the user's rules have changed since, so
+    /// it rings by default until the model has seen it as it is now.
+    static func droppingStaleSkips(
+        _ stored: [String: SmartArmingDecision],
+        for inputs: [SmartArmingInput],
+        rulesKey: String?
+    ) -> [String: SmartArmingDecision] {
+        var result = stored.filter { $0.value.arm || $0.value.rulesKey == rulesKey }
         for input in inputs {
             if let decision = stored[input.occurrenceID], !decision.arm, decision.inputKey != inputKey(input) {
                 result[input.occurrenceID] = nil
@@ -256,11 +296,16 @@ nonisolated enum SmartArming {
 
     /// Fresh answers that still describe an open event. The event may have been edited while the
     /// model was thinking, and a "no" to what it used to be must not silence what it is now. A
-    /// "yes" stands: at worst it rings.
-    static func current(_ fresh: [String: SmartArmingDecision], for open: [SmartArmingInput]) -> [String: SmartArmingDecision] {
+    /// "yes" stands: at worst it rings. An answer given under rules the user has changed since
+    /// says nothing about the new ones.
+    static func current(
+        _ fresh: [String: SmartArmingDecision],
+        for open: [SmartArmingInput],
+        rulesKey: String?
+    ) -> [String: SmartArmingDecision] {
         let keys = Dictionary(open.map { ($0.occurrenceID, inputKey($0)) }, uniquingKeysWith: { first, _ in first })
         return fresh.filter { id, decision in
-            guard let key = keys[id] else { return false }
+            guard let key = keys[id], decision.rulesKey == rulesKey else { return false }
             return decision.arm || decision.inputKey == key
         }
     }
@@ -369,6 +414,7 @@ nonisolated enum SmartArming {
     static func run(
         _ inputs: [SmartArmingInput],
         examples: [SmartArmingExample],
+        rulesKey: String? = nil,
         classifier: some SmartArmingClassifier,
         limit: Int = perRunLimit,
         timeout: Duration = requestTimeout
@@ -383,7 +429,8 @@ nonisolated enum SmartArming {
                 reason: cleanReason(answer.reason),
                 inputKey: inputKey(input),
                 decidedAt: Date().timeIntervalSince1970,
-                maySilence: !input.isBusyOnly
+                maySilence: !input.isBusyOnly,
+                rulesKey: rulesKey
             )
         }
         return decisions

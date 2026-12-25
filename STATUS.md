@@ -46,6 +46,10 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 ## Waiting on the owner
 
+**Smart arming rules (1.0.6).** iPhone: to check on device: add "Never ring for ClassPass"
+in Settings → Alarms and see that event turn off within a minute and the rest keep their alarms.
+Android: hidden until the retrained model is published (`FOLLOWS_RULES`, `finetune_rules.sh`).
+
 **Less text (1.0.6, PR stacked on the code review's).** Not yet seen on a phone: check that most
 Smart arming reasons fit on one line in the schedule at the owner's text size.
 

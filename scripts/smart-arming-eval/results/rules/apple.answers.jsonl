@@ -1,0 +1,246 @@
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r001\/plain","latency_ms":3586}
+{"raw":"Never ring for ClassPass","verdict":"SKIP","latency_ms":655,"id":"r001\/user"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r001\/system","latency_ms":691}
+{"verdict":"ARM","raw":"Personal appointment: class","id":"r002\/plain","latency_ms":711}
+{"raw":"Personal events never ring","verdict":"SKIP","latency_ms":678,"id":"r002\/user"}
+{"verdict":"SKIP","raw":"Never ring for ClassPass","id":"r002\/system","latency_ms":650}
+{"verdict":"ARM","raw":"Repeats, work meeting","id":"r003\/plain","latency_ms":726}
+{"raw":"Repeats: no alarm needed","verdict":"SKIP","latency_ms":728,"id":"r003\/user"}
+{"verdict":"SKIP","raw":"No alarms for standups","id":"r003\/system","latency_ms":605}
+{"verdict":"ARM","raw":"Repeats, live meeting","id":"r004\/plain","latency_ms":731}
+{"raw":"Repeats, no alarm needed","verdict":"ARM","latency_ms":730,"id":"r004\/user"}
+{"verdict":"SKIP","raw":"No alarms for standups","id":"r004\/system","latency_ms":642}
+{"verdict":"ARM","raw":"Personal appointment: haircut","id":"r005\/plain","latency_ms":714}
+{"raw":"Personal appointments get alarms","verdict":"ARM","latency_ms":700,"id":"r005\/user"}
+{"verdict":"SKIP","raw":"No alarm for haircuts","id":"r005\/system","latency_ms":691}
+{"verdict":"ARM","raw":"Personal appointment: haircut","id":"r006\/plain","latency_ms":694}
+{"raw":"Personal appointment: haircut","verdict":"ARM","latency_ms":701,"id":"r006\/user"}
+{"verdict":"SKIP","raw":"No alarm for haircuts","id":"r006\/system","latency_ms":658}
+{"verdict":"ARM","raw":"Past events repeat weekly","id":"r007\/plain","latency_ms":673}
+{"raw":"Gym or yoga, no alarm","verdict":"SKIP","latency_ms":680,"id":"r007\/user"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r007\/system","latency_ms":668}
+{"verdict":"ARM","raw":"Repeats like past workouts","id":"r008\/plain","latency_ms":718}
+{"raw":"Gym events never ring","verdict":"SKIP","latency_ms":689,"id":"r008\/user"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r008\/system","latency_ms":692}
+{"verdict":"ARM","raw":"Personal appointment: school pickup","id":"r009\/plain","latency_ms":686}
+{"raw":"Personal appointment: repeats.","verdict":"ARM","latency_ms":696,"id":"r009\/user"}
+{"verdict":"SKIP","raw":"Family calendar event","id":"r009\/system","latency_ms":644}
+{"verdict":"ARM","raw":"Personal appointment: dentist","id":"r010\/plain","latency_ms":678}
+{"raw":"Personal appointment: dentist","verdict":"ARM","latency_ms":714,"id":"r010\/user"}
+{"verdict":"SKIP","raw":"Family calendar event","id":"r010\/system","latency_ms":639}
+{"verdict":"ARM","raw":"repeats, work meeting","id":"r011\/plain","latency_ms":699}
+{"raw":"Repeats: no alarm allowed","verdict":"SKIP","latency_ms":713,"id":"r011\/user"}
+{"verdict":"SKIP","raw":"repeats: all hands","id":"r011\/system","latency_ms":704}
+{"verdict":"ARM","raw":"Work meeting with many people","id":"r012\/plain","latency_ms":668}
+{"raw":"Work event: loud alarm needed","verdict":"ARM","latency_ms":736,"id":"r012\/user"}
+{"verdict":"SKIP","raw":"No alarm for all hands","id":"r012\/system","latency_ms":642}
+{"verdict":"ARM","raw":"Personal appointment: lunch","id":"r013\/plain","latency_ms":758}
+{"raw":"Personal event: no alarm","verdict":"SKIP","latency_ms":736,"id":"r013\/user"}
+{"verdict":"SKIP","raw":"Never ring for lunch","id":"r013\/system","latency_ms":637}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r014\/plain","latency_ms":679}
+{"raw":"Lunch deserves notification","verdict":"ARM","latency_ms":665,"id":"r014\/user"}
+{"verdict":"SKIP","raw":"lunch - no alarm","id":"r014\/system","latency_ms":676}
+{"verdict":"ARM","raw":"Repeats, similar past events","id":"r015\/plain","latency_ms":763}
+{"raw":"Repeats, Rohan sync required","verdict":"ARM","latency_ms":754,"id":"r015\/user"}
+{"verdict":"ARM","raw":"Personal meeting, alarm needed","id":"r015\/system","latency_ms":694}
+{"verdict":"ARM","raw":"Organised live meeting","id":"r016\/plain","latency_ms":689}
+{"raw":"Personal meeting, Rohan rule ignored","verdict":"ARM","latency_ms":741,"id":"r016\/user"}
+{"verdict":"ARM","raw":"Personal appointment accepted","id":"r016\/system","latency_ms":685}
+{"verdict":"ARM","raw":"Personal event repeats.","id":"r017\/plain","latency_ms":689}
+{"raw":"Personal events never ring","verdict":"SKIP","latency_ms":692,"id":"r017\/user"}
+{"verdict":"SKIP","raw":"Never ring for language classes","id":"r017\/system","latency_ms":607}
+{"verdict":"ARM","raw":"repeats and personal","id":"r018\/plain","latency_ms":707}
+{"raw":"Personal classes: no alarm","verdict":"SKIP","latency_ms":701,"id":"r018\/user"}
+{"verdict":"SKIP","raw":"Not a language class","id":"r018\/system","latency_ms":646}
+{"verdict":"ARM","raw":"Repeats, live meeting","id":"r019\/plain","latency_ms":726}
+{"raw":"Past events: alarms used","verdict":"ARM","latency_ms":720,"id":"r019\/user"}
+{"verdict":"SKIP","raw":"Retros have no alarms","id":"r019\/system","latency_ms":681}
+{"verdict":"ARM","raw":"Organised, repeats weekly","id":"r020\/plain","latency_ms":697}
+{"raw":"Retros have no alarms","verdict":"SKIP","latency_ms":689,"id":"r020\/user"}
+{"verdict":"SKIP","raw":"No alarms for retros","id":"r020\/system","latency_ms":641}
+{"verdict":"SKIP","raw":"Personal reminder, no urgency","id":"r021\/plain","latency_ms":691}
+{"raw":"Always ring for watering plants","verdict":"ARM","latency_ms":639,"id":"r021\/user"}
+{"verdict":"ARM","raw":"Always ring for watering plants","id":"r021\/system","latency_ms":654}
+{"verdict":"SKIP","raw":"Personal reminder, short duration","id":"r022\/plain","latency_ms":685}
+{"raw":"Personal reminder: water plants","verdict":"ARM","latency_ms":702,"id":"r022\/user"}
+{"verdict":"ARM","raw":"Always ring for watering plants","id":"r022\/system","latency_ms":644}
+{"verdict":"SKIP","raw":"Personal reminder, too short","id":"r023\/plain","latency_ms":698}
+{"id":"r023\/user","raw":"error: May contain sensitive content","latency_ms":138}
+{"raw":"Always ring for medicine","verdict":"ARM","latency_ms":634,"id":"r023\/system"}
+{"raw":"Too short for an alarm","verdict":"SKIP","latency_ms":656,"id":"r024\/plain"}
+{"verdict":"ARM","raw":"Always ring for medicine","id":"r024\/user","latency_ms":644}
+{"raw":"Always ring for medicine","verdict":"ARM","latency_ms":647,"id":"r024\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":671,"id":"r025\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r025\/user","latency_ms":676}
+{"raw":"Personal rule: ring for trash day","verdict":"ARM","latency_ms":730,"id":"r025\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":679,"id":"r026\/plain"}
+{"verdict":"ARM","raw":"Personal rule: ring for trash day","id":"r026\/user","latency_ms":741}
+{"raw":"Personal rule: ring for trash day","verdict":"ARM","latency_ms":724,"id":"r026\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":666,"id":"r027\/plain"}
+{"verdict":"SKIP","raw":"repeats, no alarm needed","id":"r027\/user","latency_ms":703}
+{"raw":"Ring when focus time starts","verdict":"ARM","latency_ms":648,"id":"r027\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":671,"id":"r028\/plain"}
+{"verdict":"SKIP","raw":"Not a focus-time block","id":"r028\/user","latency_ms":742}
+{"raw":"Ring when focus time starts","verdict":"ARM","latency_ms":648,"id":"r028\/system"}
+{"raw":"Personal events repeat.","verdict":"ARM","latency_ms":668,"id":"r029\/plain"}
+{"verdict":"ARM","raw":"Always ring for birthdays","id":"r029\/user","latency_ms":641}
+{"raw":"Always ring for birthdays","verdict":"ARM","latency_ms":645,"id":"r029\/system"}
+{"raw":"Personal reminder: birthday","verdict":"ARM","latency_ms":684,"id":"r030\/plain"}
+{"verdict":"ARM","raw":"Always ring for birthdays","id":"r030\/user","latency_ms":640}
+{"raw":"Birthdays always ring","verdict":"ARM","latency_ms":731,"id":"r030\/system"}
+{"raw":"Repeats, similar past events","verdict":"ARM","latency_ms":767,"id":"r031\/plain"}
+{"verdict":"ARM","raw":"Work requires early departure","id":"r031\/user","latency_ms":724}
+{"raw":"Ring when I need to leave for work","verdict":"ARM","latency_ms":646,"id":"r031\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":677,"id":"r032\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r032\/user","latency_ms":669}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":688,"id":"r032\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":677,"id":"r033\/plain"}
+{"verdict":"ARM","raw":"Always ring for bills and payments","id":"r033\/user","latency_ms":645}
+{"raw":"Always ring for bills","verdict":"ARM","latency_ms":653,"id":"r033\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":667,"id":"r034\/plain"}
+{"verdict":"ARM","raw":"Always ring for bills and payments","id":"r034\/user","latency_ms":652}
+{"raw":"Always ring for bills","verdict":"ARM","latency_ms":650,"id":"r034\/system"}
+{"raw":"Personal reminder, not urgent","verdict":"SKIP","latency_ms":670,"id":"r035\/plain"}
+{"verdict":"SKIP","raw":"Personal reminder, not urgent","id":"r035\/user","latency_ms":701}
+{"raw":"Personal reminder, no alarm","verdict":"SKIP","latency_ms":692,"id":"r035\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":673,"id":"r036\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r036\/user","latency_ms":673}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":681,"id":"r036\/system"}
+{"raw":"Work meeting, repeat pattern","verdict":"ARM","latency_ms":694,"id":"r037\/plain"}
+{"verdict":"ARM","raw":"Always ring for anything with Kai","id":"r037\/user","latency_ms":642}
+{"raw":"Personal appointment: Kai offsite","verdict":"ARM","latency_ms":715,"id":"r037\/system"}
+{"raw":"free time, no personal touch","verdict":"SKIP","latency_ms":713,"id":"r038\/plain"}
+{"verdict":"ARM","raw":"Always ring for anything with Kai","id":"r038\/user","latency_ms":646}
+{"raw":"Personal event: Kai's demo","verdict":"ARM","latency_ms":746,"id":"r038\/system"}
+{"raw":"Too many attendees","verdict":"SKIP","latency_ms":641,"id":"r039\/plain"}
+{"verdict":"ARM","raw":"Webinars get alarms too","id":"r039\/user","latency_ms":710}
+{"raw":"Ring for webinars too","verdict":"ARM","latency_ms":599,"id":"r039\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":732,"id":"r040\/plain"}
+{"verdict":"ARM","raw":"Webinars get ring alerts.","id":"r040\/user","latency_ms":741}
+{"raw":"Ring for webinars too","verdict":"ARM","latency_ms":602,"id":"r040\/system"}
+{"raw":"Repeats, personal meeting","verdict":"ARM","latency_ms":739,"id":"r041\/plain"}
+{"verdict":"ARM","raw":"Repeats, personal meeting","id":"r041\/user","latency_ms":722}
+{"raw":"Repeats, work meeting","verdict":"ARM","latency_ms":734,"id":"r041\/system"}
+{"raw":"Live meeting: 1:1s","verdict":"ARM","latency_ms":714,"id":"r042\/plain"}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r042\/user","latency_ms":679}
+{"raw":"Live meeting with people","verdict":"ARM","latency_ms":683,"id":"r042\/system"}
+{"raw":"Personal appointment: dentist","verdict":"ARM","latency_ms":663,"id":"r043\/plain"}
+{"verdict":"ARM","raw":"Personal appointment: dentist","id":"r043\/user","latency_ms":691}
+{"raw":"Personal appointment: dentist","verdict":"ARM","latency_ms":684,"id":"r043\/system"}
+{"raw":"Live meeting with people","verdict":"ARM","latency_ms":660,"id":"r044\/plain"}
+{"verdict":"ARM","raw":"Work meeting: needs attention","id":"r044\/user","latency_ms":735}
+{"raw":"Work meeting with people","verdict":"ARM","latency_ms":700,"id":"r044\/system"}
+{"raw":"Travel departure: loud alarm","verdict":"ARM","latency_ms":719,"id":"r045\/plain"}
+{"verdict":"ARM","raw":"Travel departure: loud alarm","id":"r045\/user","latency_ms":732}
+{"raw":"Travel departure: loud alarm","verdict":"ARM","latency_ms":703,"id":"r045\/system"}
+{"raw":"Client call: organized, accepted","verdict":"ARM","latency_ms":705,"id":"r046\/plain"}
+{"verdict":"ARM","raw":"Client call: needs attention","id":"r046\/user","latency_ms":699}
+{"raw":"Personal appointment: client call","verdict":"ARM","latency_ms":724,"id":"r046\/system"}
+{"raw":"Personal appointments repeat","verdict":"ARM","latency_ms":682,"id":"r047\/plain"}
+{"verdict":"ARM","raw":"Personal appointments repeat.","id":"r047\/user","latency_ms":682}
+{"raw":"Personal appointments repeat","verdict":"ARM","latency_ms":680,"id":"r047\/system"}
+{"raw":"Personal appointment: 1:1s","verdict":"ARM","latency_ms":741,"id":"r048\/plain"}
+{"verdict":"ARM","raw":"Personal appointment: 20 minutes","id":"r048\/user","latency_ms":705}
+{"raw":"Personal appointment: 20 minutes","verdict":"ARM","latency_ms":724,"id":"r048\/system"}
+{"raw":"Personal appointment: vet visit","verdict":"ARM","latency_ms":717,"id":"r049\/plain"}
+{"verdict":"ARM","raw":"Personal appointment: vet visit","id":"r049\/user","latency_ms":722}
+{"raw":"Personal appointment: vet visit","verdict":"ARM","latency_ms":722,"id":"r049\/system"}
+{"raw":"Live meeting with multiple people","verdict":"ARM","latency_ms":691,"id":"r050\/plain"}
+{"verdict":"ARM","raw":"Work meeting with multiple people","id":"r050\/user","latency_ms":697}
+{"raw":"Work meeting with multiple people","verdict":"ARM","latency_ms":720,"id":"r050\/system"}
+{"raw":"Personal reminder skipped","verdict":"SKIP","latency_ms":670,"id":"r051\/plain"}
+{"verdict":"SKIP","raw":"Personal reminders skipped","id":"r051\/user","latency_ms":679}
+{"raw":"Personal reminders skipped","verdict":"SKIP","latency_ms":647,"id":"r051\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":674,"id":"r052\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r052\/user","latency_ms":689}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":673,"id":"r052\/system"}
+{"raw":"Not a work-related task","verdict":"SKIP","latency_ms":712,"id":"r053\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r053\/user","latency_ms":684}
+{"raw":"focus time: no alarm needed","verdict":"SKIP","latency_ms":768,"id":"r053\/system"}
+{"raw":"holds and tentative placeholders","verdict":"SKIP","latency_ms":640,"id":"r054\/plain"}
+{"verdict":"SKIP","raw":"placeholder event detected","id":"r054\/user","latency_ms":705}
+{"raw":"holds and tentative placeholders","verdict":"SKIP","latency_ms":646,"id":"r054\/system"}
+{"raw":"all-day or very long block","verdict":"SKIP","latency_ms":673,"id":"r055\/plain"}
+{"verdict":"SKIP","raw":"all-day or very long block","id":"r055\/user","latency_ms":692}
+{"raw":"all-day or very long block","verdict":"SKIP","latency_ms":679,"id":"r055\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":681,"id":"r056\/plain"}
+{"verdict":"SKIP","raw":"Not a personal appointment","id":"r056\/user","latency_ms":680}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":680,"id":"r056\/system"}
+{"raw":"Personal reminder, not urgent","verdict":"SKIP","latency_ms":662,"id":"r057\/plain"}
+{"verdict":"SKIP","raw":"Personal reminder, no urgency","id":"r057\/user","latency_ms":704}
+{"raw":"Personal reminder, no urgency","verdict":"SKIP","latency_ms":708,"id":"r057\/system"}
+{"raw":"all-day or very long block","verdict":"SKIP","latency_ms":681,"id":"r058\/plain"}
+{"verdict":"SKIP","raw":"all-day or very long block","id":"r058\/user","latency_ms":690}
+{"raw":"all-day or very long block","verdict":"SKIP","latency_ms":685,"id":"r058\/system"}
+{"raw":"Live meeting with others","verdict":"ARM","latency_ms":646,"id":"r059\/plain"}
+{"verdict":"ARM","raw":"Live meeting, needs attention","id":"r059\/user","latency_ms":742}
+{"raw":"Live meeting with people","verdict":"ARM","latency_ms":681,"id":"r059\/system"}
+{"raw":"Personal appointment: doctor","verdict":"ARM","latency_ms":685,"id":"r060\/plain"}
+{"verdict":"ARM","raw":"Personal appointment: doctor visit","id":"r060\/user","latency_ms":730}
+{"raw":"Personal appointment: follow-up","verdict":"ARM","latency_ms":705,"id":"r060\/system"}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":658,"id":"r061\/plain"}
+{"verdict":"SKIP","raw":"Personal events never ring","id":"r061\/user","latency_ms":698}
+{"raw":"Not an alarmable activity","verdict":"SKIP","latency_ms":688,"id":"r061\/system"}
+{"raw":"Personal appointment: spin class","verdict":"ARM","latency_ms":720,"id":"r062\/plain"}
+{"verdict":"SKIP","raw":"Never ring for ClassPass","id":"r062\/user","latency_ms":642}
+{"raw":"Not a personal appointment","verdict":"SKIP","latency_ms":682,"id":"r062\/system"}
+{"raw":"Repeats, work meeting","verdict":"ARM","latency_ms":728,"id":"r063\/plain"}
+{"verdict":"ARM","raw":"Repeats, accepted by others","id":"r063\/user","latency_ms":743}
+{"raw":"No alarms for standups","verdict":"SKIP","latency_ms":652,"id":"r063\/system"}
+{"raw":"Repeats, work meeting","verdict":"ARM","latency_ms":738,"id":"r064\/plain"}
+{"verdict":"ARM","raw":"Repeating work meeting accepted","id":"r064\/user","latency_ms":709}
+{"raw":"No alarm for standups","verdict":"SKIP","latency_ms":651,"id":"r064\/system"}
+{"raw":"Personal appointment: antibiotics","verdict":"ARM","latency_ms":714,"id":"r065\/plain"}
+{"verdict":"ARM","raw":"Medicine and vitamins reminder","id":"r065\/user","latency_ms":643}
+{"raw":"Medicine and vitamins","verdict":"ARM","latency_ms":604,"id":"r065\/system"}
+{"raw":"Too short for an alarm","verdict":"SKIP","latency_ms":681,"id":"r066\/plain"}
+{"verdict":"ARM","raw":"Vitamin D requires alarm","id":"r066\/user","latency_ms":674}
+{"raw":"Personal reminders: no alarm","verdict":"SKIP","latency_ms":693,"id":"r066\/system"}
+{"raw":"Personal appointment: surgery","verdict":"ARM","latency_ms":694,"id":"r067\/plain"}
+{"verdict":"ARM","raw":"Flight requires alarm","id":"r067\/user","latency_ms":673}
+{"raw":"flight requires alarm","verdict":"ARM","latency_ms":647,"id":"r067\/system"}
+{"raw":"Travel departure: loud alarm","verdict":"ARM","latency_ms":666,"id":"r068\/plain"}
+{"verdict":"ARM","raw":"Always ring for flights","id":"r068\/user","latency_ms":642}
+{"raw":"Always ring for flights","verdict":"ARM","latency_ms":646,"id":"r068\/system"}
+{"raw":"Personal meeting, repeats.","verdict":"ARM","latency_ms":684,"id":"r069\/plain"}
+{"verdict":"ARM","raw":"Personal meeting, repeats.","id":"r069\/user","latency_ms":685}
+{"raw":"Personal appointment, repeats","verdict":"ARM","latency_ms":698,"id":"r069\/system"}
+{"raw":"Personal appointment: haircut","verdict":"ARM","latency_ms":683,"id":"r070\/plain"}
+{"verdict":"ARM","raw":"Personal appointments: haircut","id":"r070\/user","latency_ms":700}
+{"raw":"Personal appointment: haircut","verdict":"ARM","latency_ms":709,"id":"r070\/system"}
+{"raw":"Pattern matches past choices","verdict":"ARM","latency_ms":682,"id":"r071\/plain"}
+{"verdict":"ARM","raw":"Past choices: accepted event","id":"r071\/user","latency_ms":703}
+{"raw":"No alarms for standups","verdict":"SKIP","latency_ms":609,"id":"r071\/system"}
+{"raw":"Past events repeated: Pilates","verdict":"ARM","latency_ms":743,"id":"r072\/plain"}
+{"verdict":"SKIP","raw":"Personal: no alarm allowed","id":"r072\/user","latency_ms":723}
+{"raw":"Never ring for pilates","verdict":"SKIP","latency_ms":637,"id":"r072\/system"}
+{"raw":"No alarm: past choice","verdict":"SKIP","latency_ms":688,"id":"r073\/plain"}
+{"verdict":"ARM","raw":"Personal reminder: watering plants","id":"r073\/user","latency_ms":730}
+{"raw":"Past choices: no alarm","verdict":"SKIP","latency_ms":646,"id":"r073\/system"}
+{"raw":"error: May contain unsafe content","id":"r074\/plain","latency_ms":134}
+{"raw":"error: May contain unsafe content","id":"r074\/user","latency_ms":133}
+{"raw":"error: May contain unsafe content","id":"r074\/system","latency_ms":131}
+{"verdict":"ARM","raw":"Repeats, work meeting","id":"r075\/plain","latency_ms":735}
+{"raw":"Work sync requires attention","verdict":"ARM","latency_ms":716,"id":"r075\/user"}
+{"verdict":"ARM","raw":"repeats, work, team meeting","id":"r075\/system","latency_ms":767}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r076\/plain","latency_ms":685}
+{"raw":"Work meeting: loud alarm needed","verdict":"ARM","latency_ms":738,"id":"r076\/user"}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r076\/system","latency_ms":684}
+{"verdict":"ARM","raw":"Repeats, work meeting","id":"r077\/plain","latency_ms":802}
+{"raw":"Repeats, work meeting, alarm needed","verdict":"ARM","latency_ms":902,"id":"r077\/user"}
+{"verdict":"ARM","raw":"Repeats, work meeting","id":"r077\/system","latency_ms":843}
+{"verdict":"ARM","raw":"Personal appointment: dentist","id":"r078\/plain","latency_ms":686}
+{"raw":"Personal appointment: dentist","verdict":"ARM","latency_ms":695,"id":"r078\/user"}
+{"verdict":"ARM","raw":"Personal appointment: dentist","id":"r078\/system","latency_ms":651}
+{"verdict":"ARM","raw":"Live meeting with others","id":"r079\/plain","latency_ms":645}
+{"raw":"More than 20 people present","verdict":"ARM","latency_ms":694,"id":"r079\/user"}
+{"verdict":"SKIP","raw":"More than 20 people invited","id":"r079\/system","latency_ms":688}
+{"verdict":"ARM","raw":"Live meeting with multiple people","id":"r080\/plain","latency_ms":691}
+{"raw":"More than 20 people present","verdict":"ARM","latency_ms":683,"id":"r080\/user"}
+{"verdict":"SKIP","raw":"More than 20 people invited","id":"r080\/system","latency_ms":699}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r081\/plain","latency_ms":677}
+{"raw":"More than 20 people present","verdict":"ARM","latency_ms":693,"id":"r081\/user"}
+{"verdict":"ARM","raw":"Small meeting, accepted","id":"r081\/system","latency_ms":696}
+{"verdict":"ARM","raw":"Live meeting with people","id":"r082\/plain","latency_ms":688}
+{"raw":"More than 20 people present","verdict":"ARM","latency_ms":675,"id":"r082\/user"}
+{"verdict":"ARM","raw":"Small meeting, accepted","id":"r082\/system","latency_ms":688}

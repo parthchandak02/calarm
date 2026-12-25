@@ -87,6 +87,7 @@ data class ScheduleUiState(
     /** Settings offers smart arming only on phones with the RAM to run the model. */
     val smartArmingOffered: Boolean = false,
     val smartArmingModel: SmartArmingModelState = SmartArmingModelState.Absent,
+    val smartArmingRules: List<String> = emptyList(),
     val smartArmingReport: SmartArmingReport? = null,
 ) {
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
@@ -210,6 +211,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 smartArming = prefs.smartArmingEnabled,
                 smartArmingOffered = previous.smartArmingOffered,
                 smartArmingModel = previous.smartArmingModel,
+                smartArmingRules = prefs.smartArmingRules,
                 smartArmingReport = report,
             )
             runSmartArming()
@@ -225,6 +227,11 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             smartArmingOffered = ModelDownload.offered(SmartArmingModelFiles.totalRam(app)),
             smartArmingModel = modelState(null),
         )
+        // The user asked for the model once; a new version of it replaces the old one, on Wi-Fi as before.
+        viewModelScope.launch {
+            val replace = withContext(Dispatchers.IO) { prefs.smartArmingEnabled && !modelFiles.isReady() && modelFiles.hasOutdated() }
+            if (replace) downloadSmartArmingModel()
+        }
         viewModelScope.launch {
             ModelDownloadWorker.observe(app).collect { snapshot ->
                 val finishedNow = snapshot?.state == "SUCCEEDED" && lastDownload?.state != "SUCCEEDED"
@@ -268,6 +275,27 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun addSmartArmingRule(text: String) = changeSmartArmingRules { SmartArming.addingRule(text, it) }
+
+    fun removeSmartArmingRule(rule: String) = changeSmartArmingRules { it - rule }
+
+    /** Every event is asked about again under the new rules; what was left off rings by default until then. */
+    private fun changeSmartArmingRules(edit: (List<String>) -> List<String>) {
+        viewModelScope.launch {
+            val rules = withContext(Dispatchers.IO) {
+                val before = prefs.smartArmingRules
+                edit(before).takeIf { it != before }?.also {
+                    prefs.smartArmingRules = it
+                    prefs.smartArmingDecisions = SmartArming.droppingStaleSkips(prefs.smartArmingDecisions, emptyList(), SmartArming.rulesKey(it))
+                    ActivityLog.record(repository.store, ActivityLog.Kind.SMART, "rules: ${it.size}")
+                }
+            } ?: return@launch
+            _state.value = _state.value.copy(smartArmingRules = rules)
+            smartArmingJob?.cancel()
+            reload(reportAlarmChanges = false)
+        }
+    }
+
     fun downloadSmartArmingModel() {
         if (ModelDownload.isValidSha256(SmartArmingModelSource.SHA256)) ModelDownloadWorker.start(getApplication())
     }
@@ -295,6 +323,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 hasUserChoice = prefs.hasUserChoice(event.id, event.seriesId),
                 isDeclined = event.isDeclined,
                 leadWithoutModelSeconds = prefs.leadWithoutModelSeconds(event.id, event.isDeclined, event.seriesId),
+                currentLeadSeconds = event.alarmOffsets.maxOfOrNull { it.leadSeconds },
             )
         }
 
@@ -306,6 +335,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             smartArmingCandidates(events),
             prefs.smartArmingDecisions,
             hasDefaultAlarm = default != AlarmOffset.NO_ALARM,
+            rulesKey = SmartArming.rulesKey(prefs.smartArmingRules),
             now = Instant.now(),
         )
     }
@@ -318,14 +348,19 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun runSmartArming() {
         if (!prefs.smartArmingEnabled || !_state.value.smartArmingOffered || smartArmingJob?.isActive == true) return
+        val previous = smartArmingJob
         smartArmingJob = viewModelScope.launch {
+            // One just cancelled may still be closing its engine, and two would not fit in memory.
+            previous?.join()
             if (!modelFiles.isReady()) return@launch
             val now = Instant.now()
             val events = _state.value.events
+            val rules = withContext(Dispatchers.IO) { prefs.smartArmingRules }
+            val rulesKey = SmartArming.rulesKey(rules)
             val (pending, examples) = withContext(Dispatchers.IO) {
                 val stored = prefs.smartArmingDecisions
                 SmartArming.eligible(smartArmingCandidates(events), now).filter {
-                    SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it))
+                    SmartArming.needsClassification(stored[it.occurrenceId], SmartArming.inputKey(it), rulesKey)
                 } to prefs.smartArmingExamples
             }
             if (pending.isEmpty()) return@launch
@@ -333,14 +368,14 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             // and exampleCount's 1,500-token reserve was sized for a 4,000-token window.
             val usable = examples.takeLast(SmartArming.EXAMPLE_LIMIT)
             val gemma = GemmaModel.open(modelFiles.model, modelFiles.cacheDir) ?: return@launch
-            val fresh = gemma.use { SmartArming.run(pending, usable, it) }
+            val fresh = gemma.use { SmartArming.run(pending, usable, rules, it) }
             val changed = withContext(Dispatchers.IO) {
                 if (!prefs.smartArmingEnabled) return@withContext 0
                 val keep = _state.value.events.map { it.id }.toSet()
                 // Asked again of the clock and the calendar: while the model was thinking an alarm
                 // may have rung or a sync may have brought an edited event.
                 val stillOpen = SmartArming.eligible(smartArmingCandidates(_state.value.events), Instant.now())
-                val decisions = SmartArming.merged(prefs.smartArmingDecisions, SmartArming.current(fresh, stillOpen), keep)
+                val decisions = SmartArming.merged(prefs.smartArmingDecisions, SmartArming.current(fresh, stillOpen, SmartArming.rulesKey(prefs.smartArmingRules)), keep)
                 prefs.smartArmingDecisions = decisions
                 val rings = { event: ScheduleEvent -> prefs.effectiveAlarmOffsets(event.id, event.isDeclined, event.seriesId).isNotEmpty() }
                 val added = _state.value.events.filter { !it.alarmEnabled && rings(it) }

@@ -123,8 +123,8 @@ final class SmartArmingTests: XCTestCase {
             "a": SmartArmingDecision(arm: false, reason: "", inputKey: seen, maySilence: true),
             "b": SmartArmingDecision(arm: true, reason: "", inputKey: "old"),
         ]
-        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Focus time"), input("b")]), stored)
-        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Interview"), input("b")]).keys.sorted(), ["b"])
+        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Focus time"), input("b")], rulesKey: nil), stored)
+        XCTAssertEqual(SmartArming.droppingStaleSkips(stored, for: [input("a", title: "Interview"), input("b")], rulesKey: nil).keys.sorted(), ["b"])
     }
 
     func testDeclinedMeetingsStaySilent() {
@@ -182,11 +182,11 @@ final class SmartArmingTests: XCTestCase {
 
     func testAnArmIsFinalAndASkipIsAskedAgainWhenTheEventChanges() {
         let key = SmartArming.inputKey(input("a"))
-        XCTAssertTrue(SmartArming.needsClassification(nil, inputKey: key))
-        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: true, reason: "", inputKey: "old"), inputKey: key))
-        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key, maySilence: true), inputKey: key))
-        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: "old", maySilence: true), inputKey: key))
-        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key), inputKey: key), "saved when a skip changed nothing")
+        XCTAssertTrue(SmartArming.needsClassification(nil, inputKey: key, rulesKey: nil))
+        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: true, reason: "", inputKey: "old"), inputKey: key, rulesKey: nil))
+        XCTAssertFalse(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key, maySilence: true), inputKey: key, rulesKey: nil))
+        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: "old", maySilence: true), inputKey: key, rulesKey: nil))
+        XCTAssertTrue(SmartArming.needsClassification(SmartArmingDecision(arm: false, reason: "", inputKey: key), inputKey: key, rulesKey: nil), "saved when a skip changed nothing")
     }
 
     func testMergeNeverReplacesAStoredArmAndDropsGoneEvents() {
@@ -216,6 +216,46 @@ final class SmartArmingTests: XCTestCase {
     func testInputKeyMatchesAndroid() {
         // The same value is pinned in android/.../core/SmartArmingTest.kt.
         XCTAssertEqual(SmartArming.inputKey(input("a")), "d07158a013637e02")
+    }
+
+    // MARK: The user's rules
+
+    func testRulesGoLastInTheInstructions() {
+        XCTAssertEqual(SmartArming.instructions(rules: []), SmartArming.instructions)
+        XCTAssertEqual(
+            SmartArming.instructions(rules: ["Never ring for lunch", "Always ring for flights"]),
+            SmartArming.instructions + "\nThe person's own rules come before everything above:\n- Never ring for lunch\n- Always ring for flights"
+        )
+    }
+
+    func testChangingTheRulesReopensEveryAnswer() {
+        let key = SmartArming.inputKey(input("a"))
+        let rules = SmartArming.rulesKey(["Never ring for lunch"])
+        let yes = SmartArmingDecision(arm: true, reason: "", inputKey: key)
+        let no = SmartArmingDecision(arm: false, reason: "", inputKey: key, maySilence: true)
+        XCTAssertNil(SmartArming.rulesKey([]), "answers from before rules existed still count")
+        XCTAssertTrue(SmartArming.needsClassification(yes, inputKey: key, rulesKey: rules))
+        XCTAssertTrue(SmartArming.needsClassification(no, inputKey: key, rulesKey: rules))
+        XCTAssertEqual(SmartArming.droppingStaleSkips(["y": yes, "n": no], for: [], rulesKey: rules), ["y": yes], "a yes rings until asked again")
+        var ruled = no
+        ruled.rulesKey = rules
+        XCTAssertEqual(SmartArming.merged(["a": yes], with: ["a": ruled], keeping: ["a"]), ["a": ruled])
+        XCTAssertEqual(SmartArming.current(["a": ruled], for: [input("a")], rulesKey: nil), [:], "given under rules changed since")
+    }
+
+    func testAnAlarmTheModelSetIsNotTakenBackOnceItRings() {
+        var ringing = candidate("a", inHours: 1)
+        ringing.currentLead = 3600
+        XCTAssertEqual(SmartArming.eligible([ringing], now: now), [])
+    }
+
+    func testRulesAreTidyUniqueAndFew() {
+        XCTAssertEqual(SmartArming.addingRule("  Never ring\n for lunch ", to: []), ["Never ring for lunch"])
+        XCTAssertEqual(SmartArming.addingRule("never ring for LUNCH", to: ["Never ring for lunch"]), ["Never ring for lunch"])
+        XCTAssertEqual(SmartArming.addingRule("  ", to: []), [])
+        XCTAssertEqual(SmartArming.addingRule(String(repeating: "x", count: 200), to: []).first?.count, SmartArming.ruleLengthLimit)
+        let full = (1...SmartArming.ruleLimit).map { "rule \($0)" }
+        XCTAssertEqual(SmartArming.addingRule("one more", to: full), full)
     }
 
     // MARK: Prompt
@@ -277,8 +317,10 @@ final class SmartArmingTests: XCTestCase {
         let decisions = await SmartArming.run(
             [input("a", title: "Interview"), input("b", title: "Refused"), input("c", title: "Gym")],
             examples: [],
+            rulesKey: "r",
             classifier: classifier
         )
+        XCTAssertEqual(decisions["a"]?.rulesKey, "r")
         XCTAssertEqual(decisions["a"]?.arm, true)
         XCTAssertEqual(decisions["a"]?.reason, "an interview")
         XCTAssertNil(decisions["b"], "an error changes nothing")
@@ -298,10 +340,10 @@ final class SmartArmingTests: XCTestCase {
         let asked = input("a", title: "Focus time")
         let no = SmartArmingDecision(arm: false, reason: "focus", inputKey: SmartArming.inputKey(asked), maySilence: true)
         let yes = SmartArmingDecision(arm: true, reason: "call", inputKey: SmartArming.inputKey(asked))
-        XCTAssertEqual(SmartArming.current(["a": no], for: [asked]), ["a": no])
-        XCTAssertEqual(SmartArming.current(["a": no], for: [input("a", title: "Interview")]), [:])
-        XCTAssertEqual(SmartArming.current(["a": yes], for: [input("a", title: "Interview")]), ["a": yes], "a yes stands")
-        XCTAssertEqual(SmartArming.current(["a": yes], for: []), [:], "no longer open")
+        XCTAssertEqual(SmartArming.current(["a": no], for: [asked], rulesKey: nil), ["a": no])
+        XCTAssertEqual(SmartArming.current(["a": no], for: [input("a", title: "Interview")], rulesKey: nil), [:])
+        XCTAssertEqual(SmartArming.current(["a": yes], for: [input("a", title: "Interview")], rulesKey: nil), ["a": yes], "a yes stands")
+        XCTAssertEqual(SmartArming.current(["a": yes], for: [], rulesKey: nil), [:], "no longer open")
     }
 
     func testPlaceholderTitlesAreHidden() {

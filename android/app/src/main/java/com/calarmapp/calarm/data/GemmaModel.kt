@@ -1,6 +1,5 @@
 package com.calarmapp.calarm.data
 
-import com.calarmapp.calarm.core.SmartArming
 import com.calarmapp.calarm.core.SmartArmingModel
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
@@ -26,11 +25,9 @@ import kotlin.coroutines.resumeWithException
  * not only those with AICore. Holds about 1 GB while open: open it for one run, then close it.
  */
 class GemmaModel private constructor(private val engine: Engine) : SmartArmingModel, AutoCloseable {
-    override val hasInstructions: Boolean get() = true
-
     /** Greedy, like iOS's `.greedy`: the same event always gets the same answer. */
-    private val config = ConversationConfig(
-        systemInstruction = Contents.of(SmartArming.INSTRUCTIONS),
+    private fun config(instructions: String) = ConversationConfig(
+        systemInstruction = Contents.of(instructions),
         samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
         maxOutputToken = MAX_OUTPUT_TOKENS,
     )
@@ -40,8 +37,8 @@ class GemmaModel private constructor(private val engine: Engine) : SmartArmingMo
      * call is not interruptible, so a timeout cancels it through `cancelProcess` and waits
      * briefly for it to stop before closing the conversation.
      */
-    override suspend fun respond(prompt: String): String = withContext(Dispatchers.Default) {
-        val conversation = engine.createConversation(config)
+    override suspend fun respond(instructions: String, prompt: String): String = withContext(Dispatchers.Default) {
+        val conversation = engine.createConversation(config(instructions))
         val finished = CompletableDeferred<Unit>()
         try {
             suspendCancellableCoroutine<String> { cont ->
@@ -77,8 +74,8 @@ class GemmaModel private constructor(private val engine: Engine) : SmartArmingMo
     }
 
     companion object {
-        /** `ARM|` plus a reason of under 8 words; a longer answer is cut, and the parser reads the first line. */
-        private const val MAX_OUTPUT_TOKENS = 32
+        /** `ARM|` plus a reason of under 8 words, or a rule of up to 80 characters and its verdict. */
+        private const val MAX_OUTPUT_TOKENS = 64
         private const val CANCEL_WAIT_MILLIS = 5_000L
 
         /**

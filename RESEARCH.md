@@ -1038,6 +1038,13 @@ yes/no, and int8 ONNX dropped it to 56%: wording-sensitive and not phone-sized. 
 Jev is closed and cloud-only. Apple's model on macOS refused everything with error 1013 for
 ~20 min under concurrent load, then recovered. INFERRED: don't run it alongside heavy jobs.
 
+**The user's own rules (2026-12-25, `rules_eval.py`, 82 synthetic cases).** Apple's model follows
+88% when the rules end the instructions (85% on the holdout), 70% when they sit in the prompt, and
+the 20 events no rule is about all kept their answer. As a separate "does a rule apply?" question it
+fell to 78% and silenced more. Weakest: a person ("Rohan") and a day ("Fridays"). It refused 5 of
+328 prompts (pills, a medicine), which leaves the default alarm. CALarm's Gemma 3 1B fine-tune of
+2026-12-12 follows 50 to 57% however asked, the same as with no rules at all.
+
 **`NLEmbedding` is measurably unfit for this app.** Run against the live framework —
 English sentence embeddings, distance 0–2, lower is more similar:
 

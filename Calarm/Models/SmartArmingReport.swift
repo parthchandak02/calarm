@@ -30,6 +30,7 @@ nonisolated struct SmartArmingReport: Equatable, Sendable {
         candidates: [SmartArmingCandidate],
         decisions: [String: SmartArmingDecision],
         hasDefaultAlarm: Bool,
+        rulesKey: String? = nil,
         now: Date,
         timeZone: TimeZone = .current,
         locale: Locale = .current
@@ -49,7 +50,7 @@ nonisolated struct SmartArmingReport: Equatable, Sendable {
         var latest: TimeInterval?
         for input in open.map(\.input) {
             guard let decision = decisions[input.occurrenceID],
-                  !SmartArming.needsClassification(decision, inputKey: SmartArming.inputKey(input)) else { continue }
+                  !SmartArming.needsClassification(decision, inputKey: SmartArming.inputKey(input), rulesKey: rulesKey) else { continue }
             items.append(Item(id: input.occurrenceID, title: input.title, armed: decision.arm, reason: decision.reason))
             if let decidedAt = decision.decidedAt { latest = max(latest ?? decidedAt, decidedAt) }
         }

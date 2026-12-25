@@ -25,6 +25,7 @@ import com.calarmapp.calarm.ui.ScheduleUiState
 import com.calarmapp.calarm.ui.ScheduleViewModel
 import com.calarmapp.calarm.ui.SettingsSheet
 import com.calarmapp.calarm.ui.SmartArmingReportSection
+import com.calarmapp.calarm.ui.SmartArmingRulesSection
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
 import com.calarmapp.calarm.ui.theme.CalarmTheme
@@ -158,6 +159,7 @@ class StoreScreenshots {
         )
         CalarmTheme(s.accent, s.appearance) {
             Column(Modifier.fillMaxSize().background(LocalCalarm.current.background).padding(16.dp)) {
+                SmartArmingRulesSection(listOf("Never ring for ClassPass", "Always ring for flights"), {}, {})
                 SmartArmingReportSection(worked)
             }
         }

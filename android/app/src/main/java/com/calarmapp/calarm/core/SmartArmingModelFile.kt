@@ -17,6 +17,9 @@ object SmartArmingModelSource {
     const val SHA256 = "afaa1e5de3060a09b35282dc7e2e350f14fba74edd00f17b736d970d84067138"
     const val FILE_NAME = "calarm-smart-arming-gemma3-1b-int4.litertlm"
 
+    /** This model ignores the user's own rules (57% on rules_eval.py), so Settings does not offer them yet. */
+    const val FOLLOWS_RULES = false
+
     /** The release file's exact size; shown before the download starts. */
     const val APPROX_BYTES = 576_241_664L
 
@@ -94,7 +97,7 @@ object ModelDownload {
 
     fun describe(state: SmartArmingModelState): String = when (state) {
         SmartArmingModelState.Unconfigured -> "This build has no download location for the model yet, so smart arming cannot start."
-        SmartArmingModelState.Absent -> "Needs a one-time download: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
+        SmartArmingModelState.Absent -> "Needs a download: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
         is SmartArmingModelState.Waiting ->
             if (state.bytes > 0) "Waiting for Wi-Fi to finish the download (${mb(state.bytes)} of about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."
             else "Waiting for Wi-Fi to download the model (about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."

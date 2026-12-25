@@ -35,10 +35,10 @@ enum SmartArmingModel {
     }
 
     /// Nil unless the model can answer right now.
-    static func classifier() -> (any SmartArmingClassifier)? {
+    static func classifier(rules: [String]) -> (any SmartArmingClassifier)? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *), availability() == .available {
-            return FoundationModelsArmingClassifier()
+            return FoundationModelsArmingClassifier(instructions: SmartArming.instructions(rules: rules))
         }
         #endif
         return nil
@@ -67,10 +67,14 @@ nonisolated struct SmartArmingAnswer {
 
 @available(iOS 26.0, macOS 26.0, *)
 nonisolated final class FoundationModelsArmingClassifier: SmartArmingClassifier {
+    private let instructions: String
+
+    init(instructions: String) { self.instructions = instructions }
+
     /// A new session per event: no transcript builds up toward the context limit, and one
     /// event's answer cannot sway the next.
     func classify(prompt: String) async throws -> SmartArmingVerdict {
-        let session = LanguageModelSession(instructions: SmartArming.instructions)
+        let session = LanguageModelSession(instructions: instructions)
         let response = try await session.respond(
             to: prompt,
             generating: SmartArmingAnswer.self,
