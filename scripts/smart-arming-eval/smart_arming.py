@@ -53,6 +53,30 @@ IOS_QUESTION = "Should this event get an alarm?"
 ANDROID_QUESTION = "Should this event get an alarm? " + ANSWER_FORMAT
 
 
+# Android's rule check: which of the person's own rules is about the event? Only "NONE" goes on to
+# the normal prompt. The rule comes before its verdict because a 1B model follows a rule it has
+# just written out. iOS puts the rules at the end of its instructions instead.
+CHECK_INSTRUCTIONS = (
+    "The person wrote rules for which calendar events ring an alarm. Find the rule that is about this event, "
+    "if there is one. A rule can name a kind of event, a person, a calendar, a day, a time or a size.\n"
+    "Answer with the rule, a | and ARM if it says to ring or SKIP if it says not to. "
+    "If no rule is about this event, answer no rule|NONE."
+)
+
+
+def with_rules(instructions, rules):
+    """iOS `SmartArming.instructions(rules:)`."""
+    if not rules:
+        return instructions
+    return instructions + "\nThe person's own rules come before everything above:\n" + "\n".join(f"- {r}" for r in rules)
+
+
+def check_prompt(event):
+    """Without the past choices: a rule beats a habit."""
+    lines = ["Rules:"] + [f"- {r}" for r in event["rules"]] + [""] + event_lines({**event, "examples": None})
+    return "\n".join(lines + ["Which rule is about this event?"])
+
+
 def load_events(path=EVENTS):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]

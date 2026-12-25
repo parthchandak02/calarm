@@ -6,7 +6,7 @@
 import Foundation
 import FoundationModels
 
-struct Request: Codable { let id: String; let instructions: String; let prompt: String; let shape: String }
+struct Request: Codable { let id: String; let instructions: String; let prompt: String }
 struct Row: Codable { let id: String; let verdict: String?; let raw: String; let latency_ms: Int }
 
 @Generable
@@ -15,17 +15,6 @@ struct ArmAnswer {
     var arm: Bool
     @Guide(description: "Why, in under 8 words")
     var reason: String
-}
-
-@Generable
-enum RuleVerdict: String { case arm, skip, none }
-
-@Generable
-struct RuleAnswer {
-    @Guide(description: "The rule about this event, or \"no rule fits\"")
-    var rule: String
-    @Guide(description: "arm if that rule says to ring, skip if it says not to, none if no rule is about this event")
-    var verdict: RuleVerdict
 }
 
 @main
@@ -44,15 +33,9 @@ struct RunRequests {
             var raw = ""
             do {
                 let session = LanguageModelSession(instructions: request.instructions)
-                if request.shape == "rule" {
-                    let answer = try await session.respond(to: request.prompt, generating: RuleAnswer.self, includeSchemaInPrompt: true, options: GenerationOptions(samplingMode: .greedy)).content
-                    verdict = answer.verdict.rawValue.uppercased()
-                    raw = answer.rule
-                } else {
-                    let answer = try await session.respond(to: request.prompt, generating: ArmAnswer.self, includeSchemaInPrompt: true, options: GenerationOptions(samplingMode: .greedy)).content
-                    verdict = answer.arm ? "ARM" : "SKIP"
-                    raw = answer.reason
-                }
+                let answer = try await session.respond(to: request.prompt, generating: ArmAnswer.self, includeSchemaInPrompt: true, options: GenerationOptions(samplingMode: .greedy)).content
+                verdict = answer.arm ? "ARM" : "SKIP"
+                raw = answer.reason
             } catch {
                 raw = "error: \(error)"
             }
