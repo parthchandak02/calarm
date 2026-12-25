@@ -66,6 +66,9 @@ Durable rules from the owner's reviews. Every UI change must satisfy all of them
   the owner over a plain rail and a full-width band (2026-09-26).
 - **Show a setting, don't spell it.** The Settings Look row is an accent-colour square plus a
   sun/moon/half-circle symbol (`CalarmAppearance.symbolName`), not "purple · dark" (2026-09-29).
+- **Few words.** Settings text says only what the label and tiles do not, in two short lines at
+  most; a schedule row gets one line under its title. Details go on the event page or the website.
+  Smart arming keeps "It can be wrong" and the reason on each event (2026-12-25).
 - **One rule per boundary.** `NextAlarmBoard` has no bottom rule; the first day header's rule
   sits right under it (2026-09-29).
 

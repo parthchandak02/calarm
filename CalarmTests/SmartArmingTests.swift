@@ -42,6 +42,18 @@ final class SmartArmingTests: XCTestCase {
 
     // MARK: Applying
 
+    func testRowsShowTheFirstPartOfALongReason() {
+        for (long, short) in [
+            ("Travel departure with hard deadline", "Travel departure"),
+            ("All-day block, no urgency", "All-day block"),
+            ("Personal appointment with others, booked class", "Personal appointment"),
+            ("1:1, with Sam", "1:1, with Sam"),
+            (", with nothing before the comma", ", with nothing before the comma"),
+        ] {
+            XCTAssertEqual(SmartArming.shortReason(long), short)
+        }
+    }
+
     func testAModelArmRingsTheDefaultOrTenMinutes() {
         preferences.smartArmingEnabled = true
         arm("a")
@@ -70,7 +82,7 @@ final class SmartArmingTests: XCTestCase {
         skip("no")
         XCTAssertEqual(rings("yes"), [.fiveMinutes])
         XCTAssertEqual(rings("no"), [])
-        XCTAssertEqual(preferences.smartArmingMark(for: "no", isDeclined: false)?.rowText, "left off: lunch")
+        XCTAssertEqual(preferences.smartArmingMark(for: "no", isDeclined: false)?.spoken, "left off by smart arming: lunch")
         preferences.defaultAlarmOffset = .noAlarm
         XCTAssertNil(preferences.smartArmingMark(for: "no", isDeclined: false), "nothing was left off")
     }

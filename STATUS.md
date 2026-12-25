@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-24** — update this date whenever you change this file.
+**Last updated: 2026-12-25** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -45,6 +45,9 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 ---
 
 ## Waiting on the owner
+
+**Less text (1.0.6, PR stacked on the code review's).** Not yet seen on a phone: check that most
+Smart arming reasons fit on one line in the schedule at the owner's text size.
 
 **Code review of 2026-12-24 (1.0.6).** The clear bugs are fixed, see the CHANGELOG. To check on
 device: disconnect Google and see its alarms go (iPhone); let a second meeting ring over a first

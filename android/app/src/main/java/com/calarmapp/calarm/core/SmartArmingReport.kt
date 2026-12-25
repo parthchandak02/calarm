@@ -19,17 +19,16 @@ data class SmartArmingReport(
     val items: List<Item>,
 ) {
     data class Item(val id: String, val title: String, val armed: Boolean, val reason: String) {
-        val detail: String get() = "${if (armed) "Armed" else "Left off"}: $reason"
+        /** The square beside it says whether it rings. */
+        val detail: String get() = SmartArming.shortReason(reason)
+        val spoken: String get() = "$title, ${if (armed) "armed" else "left off"}: $reason"
     }
 
     companion object {
-        const val COLLAPSED_ITEM_COUNT = 5
-
-        /** [defaultAlarm] is the default's title ("1 minute before"), null when it is No alarm. */
         fun make(
             candidates: List<SmartArmingCandidate>,
             decisions: Map<String, SmartArmingDecision>,
-            defaultAlarm: String?,
+            hasDefaultAlarm: Boolean,
             now: Instant,
             zone: ZoneId = ZoneId.systemDefault(),
             locale: Locale = Locale.getDefault(),
@@ -49,45 +48,36 @@ data class SmartArmingReport(
             val items = decided.map { (input, decision) -> Item(input.occurrenceId, input.title, decision.arm, decision.reason) }
             val decidedIds = items.map { it.id }.toSet()
             val waiting = SmartArming.eligible(open, now).count { it.occurrenceId !in decidedIds }
-            if (items.isEmpty() && waiting == 0) return SmartArmingReport(nothingToDecide(inWindow, window), emptyList())
+            if (items.isEmpty() && waiting == 0) return SmartArmingReport(nothingToDecide(inWindow), emptyList())
 
             val armed = items.count { it.armed }
-            val sentences = buildList {
-                if (items.isNotEmpty()) add("Armed $armed and left ${items.size - armed} off, of the events $window you haven’t set yourself.")
-                if (waiting > 0) {
-                    add("Still to check: ${events(waiting)} $window, the next time CALarm syncs while open.")
-                    if (defaultAlarm != null) add("Until then your default alarm ($defaultAlarm) rings.")
+            val parts = buildList {
+                if (items.isNotEmpty()) {
+                    add("$armed armed")
+                    add("${items.size - armed} left off")
                 }
-                decided.mapNotNull { it.second.decidedAt }.maxOrNull()?.let { add("Last decision ${timeText(it, zone, locale)}.") }
+                if (waiting > 0) add("$waiting not checked yet${if (hasDefaultAlarm) " (default alarm rings)" else ""}")
+                decided.mapNotNull { it.second.decidedAt }.maxOrNull()?.let { add("checked ${timeText(it, zone, locale)}") }
             }
-            return SmartArmingReport(sentences.joinToString(" "), items)
+            return SmartArmingReport(parts.joinToString(" · "), items)
         }
 
         /** Says who already decided, so an idle feature does not look broken. */
-        private fun nothingToDecide(inWindow: List<SmartArmingCandidate>, window: String): String {
+        private fun nothingToDecide(inWindow: List<SmartArmingCandidate>): String {
             val (mine, rest) = inWindow.partition { it.hasUserChoice }
             val declined = rest.count { it.isDeclined }
             val busy = rest.count { !it.isDeclined && it.keepsDefault }
             val parts = buildList {
-                if (mine.isNotEmpty()) add("${mine.size} you set yourself")
-                if (declined > 0) add("$declined you declined")
-                if (busy > 0) add("$busy shared only as busy, so your default alarm rings")
+                if (mine.isNotEmpty()) add("${mine.size} set by you")
+                if (declined > 0) add("$declined declined")
+                if (busy > 0) add("$busy only “busy” (default alarm rings)")
             }
             if (parts.isEmpty()) return "Nothing to decide right now."
-            return "Nothing to decide. Of the ${events(inWindow.size)} $window, ${parts.joinToString(", ")}."
+            return "Nothing to decide: ${parts.joinToString(" · ")}"
         }
 
-        /** Event detail's line for an event the model decided. */
-        fun eventNote(mark: SmartArmingMark, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String {
-            val time = mark.decidedAt?.let { " ${timeText(it, zone, locale)}" }.orEmpty()
-            return if (mark.armed) {
-                "Armed by smart arming$time: ${mark.reason}. Turn it off and it stays off."
-            } else {
-                "Left off by smart arming$time: ${mark.reason}. It will not ring unless you add an alarm."
-            }
-        }
-
-        private fun events(count: Int): String = "$count event${if (count == 1) "" else "s"}"
+        /** Event detail's line for an event the model decided, with the whole reason. */
+        fun eventNote(mark: SmartArmingMark): String = "${if (mark.armed) "Armed" else "Left off"} by smart arming: ${mark.reason}"
 
         private fun timeText(epochSecond: Long, zone: ZoneId, locale: Locale): String {
             val time = Instant.ofEpochSecond(epochSecond).atZone(zone)

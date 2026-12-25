@@ -580,7 +580,7 @@ final class ScheduleStore: ObservableObject {
         SmartArmingReport.make(
             candidates: smartArmingCandidates,
             decisions: preferences.smartArmingDecisions,
-            defaultAlarm: defaultAlarmOffset == .noAlarm ? nil : defaultAlarmOffset.title,
+            hasDefaultAlarm: defaultAlarmOffset != .noAlarm,
             now: Date()
         )
     }

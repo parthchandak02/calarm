@@ -8,6 +8,7 @@
         { "title": "More reliable alarms", "detail": "Fixes several rare cases where an alarm was lost after a sync, a moved meeting or a calendar that could not be read." },
         { "title": "Invited twice, declined once", "detail": "A meeting you declined on one account but not on another now keeps its alarm." },
         { "title": "Disconnected calendars stop ringing", "detail": "Disconnect a calendar account or turn all its calendars off, and its alarms go too.", "platforms": ["ios"] },
+        { "title": "Less to read", "detail": "Shorter Settings, and Smart arming reasons that fit on one line. Open an event for the full reason." },
         { "title": "The alarm screen keeps up", "detail": "When a second meeting rings, the screen shows it, and it closes when the sound ends.", "platforms": ["android"] }
       ]
     },

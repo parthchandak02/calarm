@@ -59,8 +59,9 @@ data class SmartArmingCandidate(
 enum class SmartArmingEffect { NONE, ARMED, SILENCED }
 
 /** The model's answer as the schedule and the event page show it, only while it decides. */
-data class SmartArmingMark(val armed: Boolean, val reason: String, val decidedAt: Long? = null) {
-    val rowText: String get() = if (armed) reason else "left off: $reason"
+data class SmartArmingMark(val armed: Boolean, val reason: String) {
+    /** The row's square and "off" label already say whether it rings. */
+    val rowText: String get() = SmartArming.shortReason(reason)
     val spoken: String get() = if (armed) "armed by smart arming: $reason" else "left off by smart arming: $reason"
 }
 
@@ -114,6 +115,8 @@ object SmartArming {
     const val EXAMPLE_LIMIT = 10
     const val REQUEST_TIMEOUT_MILLIS = 20_000L
     const val REASON_LIMIT = 48
+    /** What fits on one line beside the sparkle in a schedule row. */
+    const val SHORT_REASON_LIMIT = 18
     const val TITLE_LIMIT = 80
     const val FALLBACK_REASON = "picked by the on-device model"
 
@@ -312,6 +315,15 @@ object SmartArming {
         val oneLine = raw.lines().joinToString(" ").trim { it.isWhitespace() || it == '.' || it == '"' }
         return if (oneLine.isEmpty()) FALLBACK_REASON else clipped(oneLine, REASON_LIMIT)
     }
+
+    /**
+     * The first part of a long reason, for lists; the event page has all of it. Done when showing,
+     * not in the prompt: an arm is never asked again, so its stored reason stays long.
+     */
+    fun shortReason(reason: String): String =
+        listOf(", ", "; ", " (", " with ").fold(reason) { short, separator ->
+            if (short.length > SHORT_REASON_LIMIT && short.indexOf(separator) >= 3) short.substringBefore(separator) else short
+        }
 
     // Learning from the user's choices
 

@@ -189,7 +189,7 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
             SmartArmingEffect.ARMED -> true
             SmartArmingEffect.SILENCED -> baseAlarmOffsets(occurrenceId, isDeclined, seriesId).isNotEmpty()
         }
-        return if (decides) SmartArmingMark(decision.arm, decision.reason, decision.decidedAt) else null
+        return if (decides) SmartArmingMark(decision.arm, decision.reason) else null
     }
 
     /** The earliest ring without the model, for choosing what to ask it about. */

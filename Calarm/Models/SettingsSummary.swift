@@ -6,7 +6,7 @@
 import Foundation
 
 /// Text for the departure-board Settings: the root's one-line summaries, the Alarms
-/// sentence, and the Status verdict.
+/// footnotes, and the Status verdict.
 nonisolated enum SettingsSummary {
     static func offsetTile(_ offset: AlarmOffsetOption) -> String {
         switch offset {
@@ -34,29 +34,15 @@ nonisolated enum SettingsSummary {
     }
 
     /// Settings → Alarms → Ring again if unanswered. Android says the same about its own ring.
-    static func reRingFootnote(_ option: ReRingOption) -> String {
-        guard option != .off else { return "An alarm rings once, until you stop or snooze it." }
+    static func reRingFootnote(_ option: ReRingOption) -> String? {
+        guard option != .off else { return nil }
         let after = Int(ReRingPolicy.unansweredAfter / 60) + option.rawValue
-        return "If you don’t stop or snooze an alarm, a second one rings \(after) minutes after it, for the next few alarms."
+        return "A second alarm rings \(after) minutes later. Covers the next few alarms."
     }
 
     static func alarmsLine(offset: AlarmOffsetOption, snooze: SnoozeDurationOption, vibrates: Bool) -> String {
         let ring = offset == .noAlarm ? "off" : DepartureBoard.shortOffset(offset)
         return "\(ring) · \(snooze.rawValue)m · \(vibrates ? "vibrate" : "ring")"
-    }
-
-    static func alarmsSentence(offset: AlarmOffsetOption, snooze: SnoozeDurationOption, vibrates: Bool) -> String {
-        var parts: [String] = []
-        switch offset {
-        case .noAlarm: parts.append("New events start with no alarm.")
-        case .atEventTime: parts.append("New events ring when they start.")
-        default: parts.append("New events ring \(offset.title).")
-        }
-        parts.append("Snooze waits \(snooze.title).")
-        if vibrates {
-            parts.append("Alarms vibrate instead of ringing.")
-        }
-        return parts.joined(separator: " ")
     }
 
     static func calendarsLine(enabled: Int, total: Int, googleConnected: Bool, outlookConnected: Bool = false) -> String {

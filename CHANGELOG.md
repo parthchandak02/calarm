@@ -48,6 +48,15 @@ Found by a review of the whole code base, seven agents by area (owner's request,
   (SIGPIPE under `pipefail`); it waits while any version is in review, not only the one on `main`;
   a Google Play failure no longer stops the iPhone release; record commits rebase before pushing.
 
+### Changed
+
+- **Less text, on both platforms** (owner's request, 2026-12-25). Smart arming's reason is one line
+  in the schedule: `SmartArming.shortReason` keeps the first part of a reason over 18 characters
+  when it is shown, and the event page has all of it. The prompt is unchanged, so decisions are too.
+  Its Settings text is two sentences, its status is `10 armed · 5 left off · checked Fri 8:47 AM`,
+  and the decision list stays closed until asked for. Other footnotes in Settings, event detail and
+  the empty states were cut to what the labels and tiles do not already say.
+
 ## Build 20261224.1529 — 2026-12-24
 
 ### Added

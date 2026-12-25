@@ -133,7 +133,7 @@ final class EventAlarmPreferences {
         case .silenced where baseAlarmOffsets(for: occurrenceID, isDeclined: isDeclined, seriesID: seriesID).isEmpty:
             return nil
         case .armed, .silenced:
-            return SmartArmingMark(armed: decision.arm, reason: decision.reason, decidedAt: decision.decidedAt)
+            return SmartArmingMark(armed: decision.arm, reason: decision.reason)
         }
     }
 

@@ -44,6 +44,6 @@ enum CalendarSelectionPolicy {
     }
 
     nonisolated static func countsFootnote(fetchDays: Int) -> String {
-        "All-day events are always skipped. Numbers are upcoming events in the next \(fetchDays) \(fetchDays == 1 ? "day" : "days")."
+        "Upcoming events in the next \(fetchDays) \(fetchDays == 1 ? "day" : "days"), without all-day ones."
     }
 }

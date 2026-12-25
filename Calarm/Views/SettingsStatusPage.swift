@@ -71,7 +71,7 @@ struct SettingsStatusPage: View {
                         )
                     }
                 }
-                Text("Sound now: \(AlarmSoundPolicy.labelNow). Each alarm keeps the sound it was armed with.")
+                Text("Sound now: \(AlarmSoundPolicy.labelNow). Armed alarms keep theirs.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 6)
@@ -79,7 +79,7 @@ struct SettingsStatusPage: View {
 
                 if days.isEmpty {
                     BoardSectionLabel(title: "Today")
-                    Text("Nothing logged yet. Entries appear as CALarm syncs, schedules and rings.")
+                    Text("Nothing logged yet.")
                         .font(CalarmFont.boardDetail)
                         .foregroundStyle(theme.textSecondary)
                 } else {
@@ -101,7 +101,7 @@ struct SettingsStatusPage: View {
                 .font(CalarmFont.boardDetail)
                 .padding(.top, 12)
 
-                Text("Log stays on this phone and is cleared after 7 days.")
+                Text("Kept on this phone for 7 days.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)

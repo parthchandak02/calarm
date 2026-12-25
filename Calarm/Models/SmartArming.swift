@@ -64,9 +64,9 @@ nonisolated enum SmartArmingEffect: Equatable, Sendable {
 nonisolated struct SmartArmingMark: Equatable, Sendable {
     let armed: Bool
     let reason: String
-    let decidedAt: TimeInterval?
 
-    var rowText: String { armed ? reason : "left off: \(reason)" }
+    /// The row's square and "off" label already say whether it rings.
+    var rowText: String { SmartArming.shortReason(reason) }
     var spoken: String { armed ? "armed by smart arming: \(reason)" : "left off by smart arming: \(reason)" }
 }
 
@@ -110,7 +110,7 @@ nonisolated enum SmartArmingAvailability: Equatable, Sendable {
 
     var note: String {
         switch self {
-        case .available: "Uses Apple Intelligence on this iPhone. Nothing leaves the phone."
+        case .available: "On-device AI picks which events ring. It can be wrong. What you set yourself always wins."
         case .deviceNotEligible: "Needs an iPhone that supports Apple Intelligence."
         case .intelligenceOff: "Turn on Apple Intelligence in iOS Settings to use this."
         case .modelNotReady: "Apple Intelligence is still getting ready. Try again later."
@@ -127,6 +127,8 @@ nonisolated enum SmartArming {
     static let exampleLimit = 10
     static let requestTimeout: Duration = .seconds(20)
     static let reasonLimit = 48
+    /// What fits on one line beside the sparkle in a schedule row.
+    static let shortReasonLimit = 18
     static let titleLimit = 80
 
     /// The rules, word for word the same as Android `SmartArming.CRITERIA`.
@@ -332,6 +334,18 @@ nonisolated enum SmartArming {
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".\"")))
         guard !oneLine.isEmpty else { return "picked by the on-device model" }
         return clipped(oneLine, to: reasonLimit)
+    }
+
+    /// The first part of a long reason, for lists; the event page has all of it. Done when
+    /// showing, not in the prompt: an arm is never asked again, so its stored reason stays long.
+    static func shortReason(_ reason: String) -> String {
+        var short = reason
+        for separator in [", ", "; ", " (", " with "] where short.count > shortReasonLimit {
+            if let range = short.range(of: separator), short[..<range.lowerBound].count >= 3 {
+                short = String(short[..<range.lowerBound])
+            }
+        }
+        return short
     }
 
     // MARK: Learning from the user's choices

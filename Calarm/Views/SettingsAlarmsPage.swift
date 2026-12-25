@@ -13,16 +13,6 @@ struct SettingsAlarmsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(SettingsSummary.alarmsSentence(
-                    offset: store.defaultAlarmOffset,
-                    snooze: store.defaultSnooze,
-                    vibrates: store.vibrateInsteadOfRinging || store.focusVibrate
-                ))
-                .font(.subheadline)
-                .foregroundStyle(theme.textSecondary)
-                .padding(.top, 8)
-                .fixedSize(horizontal: false, vertical: true)
-
                 BoardSectionLabel(title: "Default alarm · min before")
                 FlapPicker(
                     options: AlarmOffsetOption.defaultPreferenceOptions,
@@ -43,12 +33,6 @@ struct SettingsAlarmsPage: View {
                 )
                 .accessibilityIdentifier("settings.alarms.ringDeclinedEvents")
 
-                Text("Meetings you declined get no alarm unless you arm one yourself.")
-                    .font(CalarmFont.boardDetail)
-                    .foregroundStyle(theme.textSecondary)
-                    .padding(.top, 10)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 smartArmingSection
                 pauseSection
                 BoardSectionLabel(title: "Tell me when an alarm moves")
@@ -62,7 +46,7 @@ struct SettingsAlarmsPage: View {
                 )
                 .accessibilityIdentifier("settings.alarms.notifyAlarmChanges")
 
-                Text("A quiet notification when a calendar change moves or removes an armed alarm. Settings → Status lists every change either way.")
+                Text("Also when one is removed. Settings → Status lists every change.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
@@ -88,11 +72,13 @@ struct SettingsAlarmsPage: View {
                 )
                 .accessibilityIdentifier("settings.alarms.reRing")
 
-                Text(SettingsSummary.reRingFootnote(store.reRingOption))
-                    .font(CalarmFont.boardDetail)
-                    .foregroundStyle(theme.textSecondary)
-                    .padding(.top, 10)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let footnote = SettingsSummary.reRingFootnote(store.reRingOption) {
+                    Text(footnote)
+                        .font(CalarmFont.boardDetail)
+                        .foregroundStyle(theme.textSecondary)
+                        .padding(.top, 10)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 BoardSectionLabel(title: "Island · min before ring")
                 FlapPicker(
@@ -111,7 +97,7 @@ struct SettingsAlarmsPage: View {
                 )
                 .accessibilityIdentifier("settings.alarms.liveActivityLead")
 
-                Text("The Live Activity appears this long before the alarm rings. OFF rings with no countdown.")
+                Text("OFF hides the countdown. Alarms still ring.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
@@ -159,7 +145,7 @@ struct SettingsAlarmsPage: View {
                         .padding(.top, 10)
                 }
 
-                Text("SYSTEM is the iPhone’s alarm sound, which has no preview. Vibrate plays no sound, whichever is chosen. iOS doesn’t let apps see the silent switch. A Focus can turn vibrate on: iOS Settings → Focus → Focus Filters → CALarm.")
+                Text("SYSTEM has no preview. To vibrate during a Focus: iOS Settings → Focus → Focus Filters → CALarm.")
                     .font(CalarmFont.boardDetail)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
@@ -207,9 +193,7 @@ struct SettingsAlarmsPage: View {
             .accessibilityIdentifier("settings.alarms.smartArming")
         }
 
-        Text(store.smartArmingAvailability.isAvailable
-            ? "The on-device model decides which upcoming events ring, whatever your default alarm is. The ones it picks ring at your default time (\(store.defaultAlarmOffset.enablingFallback.title)); the rest stay silent. It can be wrong, so check what it left off. Until it has checked an event, your default alarm applies. Anything you set yourself stays your call, and it learns from it. \(store.smartArmingAvailability.note)"
-            : store.smartArmingAvailability.note)
+        Text(store.smartArmingAvailability.note)
             .font(CalarmFont.boardDetail)
             .foregroundStyle(theme.textSecondary)
             .padding(.top, 10)
@@ -261,8 +245,8 @@ struct SettingsAlarmsPage: View {
         .padding(.top, 10)
         .accessibilityIdentifier("settings.alarms.pauseAction")
 
-        Text(activeUntil.map { "No calendar alarm rings before \(AlarmPause.dayText($0)). Your alarms stay set and come back by themselves." }
-            ?? "For a holiday: no calendar alarm rings before the day you pick. Your alarms stay set and come back by themselves.")
+        Text(activeUntil.map { "No calendar alarms until \(AlarmPause.dayText($0)). Then they come back by themselves." }
+            ?? "Alarms stay set and come back that day.")
             .font(CalarmFont.boardDetail)
             .foregroundStyle(activeUntil == nil ? theme.textSecondary : theme.accent)
             .padding(.top, 10)
