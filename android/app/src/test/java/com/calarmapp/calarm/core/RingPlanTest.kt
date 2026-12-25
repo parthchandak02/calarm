@@ -1,6 +1,7 @@
 package com.calarmapp.calarm.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +88,14 @@ class RingPlanTest {
         assertEquals("card|a_1|tenMinutes", plan.showNow?.key)
         assertEquals(listOf("card|b_1|tenMinutes"), plan.futureCards.map { it.key })
         assertEquals(plan.rings.getValue("a_1|tenMinutes").fireTime, plan.futureCards.single().start)
+    }
+
+    @Test fun severalMeetingsVanishingAtOnceIsABadRead() {
+        val ahead = listOf("a_1", "b_1").map { EventContinuity.Occurrence.of(event(id = it)) }
+        val past = EventContinuity.Occurrence.of(event(id = "c_1", startMinutesFromNow = -60))
+        assertTrue(RingPlan.isSuspiciousEmpty(0, ahead, NOW))
+        assertFalse("something was read", RingPlan.isSuspiciousEmpty(1, ahead, NOW))
+        assertFalse("one meeting may be deleted", RingPlan.isSuspiciousEmpty(0, listOf(ahead[0], past), NOW))
     }
 
     @Test fun sameMinuteMeetingsShareOneRingKey() {

@@ -106,6 +106,15 @@ final class ReRingTests: XCTestCase {
         XCTAssertEqual(controller.calls.last, "schedule \(backupID("standup"))", "backups go after every ring")
     }
 
+    func testTheBackupPlaysTheChosenSound() async {
+        CalarmPersistence.setString(AlarmSound.allCases.first { $0 != .system }?.rawValue, forKey: CalarmPersistence.Key.alarmSound)
+        _ = await engine.reschedule(events: [TestEvents.event("standup", start: start(inMinutes: 60))], snoozeSeconds: snooze)
+
+        let backup = try! XCTUnwrap(controller.requests.first { $0.id == backupID("standup") })
+        XCTAssertNotEqual(backup.sound, .system)
+        XCTAssertEqual(backup.sound, controller.requests.first { $0.id == TestEvents.alarmID("standup") }?.sound)
+    }
+
     func testUnchangedScheduleLeavesBackupsAlone() async {
         let event = TestEvents.event("standup", start: start(inMinutes: 60))
         await engine.reschedule(events: [event], snoozeSeconds: snooze)

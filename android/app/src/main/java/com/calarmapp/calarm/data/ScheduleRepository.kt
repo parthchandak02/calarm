@@ -11,6 +11,7 @@ import com.calarmapp.calarm.core.AlarmOffset
 import com.calarmapp.calarm.core.AlarmPlanner
 import com.calarmapp.calarm.core.EventContinuity
 import com.calarmapp.calarm.core.NextAlarmSnapshot
+import com.calarmapp.calarm.core.RingPlan
 import com.calarmapp.calarm.core.ScheduleEvent
 import com.calarmapp.calarm.core.SoundPolicy
 import com.calarmapp.calarm.core.SmartArming
@@ -38,8 +39,9 @@ class ScheduleRepository(context: Context) {
         val missed: List<AlarmJournal.Missed>,
     )
 
-    fun load(now: Instant = Instant.now()): List<ScheduleEvent> {
-        val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.disabledCalendarIds)
+    /** Null when the calendar could not be read. */
+    fun load(now: Instant = Instant.now()): List<ScheduleEvent>? {
+        val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.disabledCalendarIds) ?: return null
         val read = raw.map {
             ScheduleEvent(
                 id = it.occurrenceId,
@@ -86,19 +88,21 @@ class ScheduleRepository(context: Context) {
 
     private fun syncLocked(now: Instant, reportAlarmChanges: Boolean): Snapshot {
         val previous = preferences.lastSyncedOccurrences
-        val (events, moves) = carrySettingsAcrossIdChanges(previous, load(now), now)
-        if (calendars.hasPermission()) {
-            preferences.recordSeenSeries(events.mapNotNull { it.seriesId }.toSet(), now)
-            preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
-            val rings = rings(events)
-            val baseline = preferences.alarmChangeBaseline
-            if (reportAlarmChanges && baseline != null) {
-                // Smart arming leaving one off is not the calendar removing it.
-                val leftOff = events.filter { it.smartMark?.armed == false }.map { it.id }.toSet()
-                reportChanges(AlarmChangeSummary.changes(baseline.filter { it.occurrenceId !in leftOff }, rings, moves, now), now)
-            }
-            preferences.alarmChangeBaseline = rings
+        val loaded = load(now)
+        if (loaded == null || (reportAlarmChanges && RingPlan.isSuspiciousEmpty(loaded.size, previous, now))) {
+            return keepingAlarms(now)
         }
+        val (events, moves) = carrySettingsAcrossIdChanges(previous, loaded, now)
+        preferences.recordSeenSeries(events.mapNotNull { it.seriesId }.toSet(), now)
+        preferences.lastSyncedOccurrences = events.map(EventContinuity.Occurrence::of)
+        val rings = rings(events)
+        val baseline = preferences.alarmChangeBaseline
+        if (reportAlarmChanges && baseline != null) {
+            // Smart arming leaving one off is not the calendar removing it.
+            val leftOff = events.filter { it.smartMark?.armed == false }.map { it.id }.toSet()
+            reportChanges(AlarmChangeSummary.changes(baseline.filter { it.occurrenceId !in leftOff }, rings, moves, now), now)
+        }
+        preferences.alarmChangeBaseline = rings
         if (previous.size != events.size) ActivityLog.record(store, ActivityLog.Kind.SYNC, "${events.size} events", now)
 
         val plan = AlarmPlanner.plan(events, now, preferences.pausedUntil)
@@ -116,6 +120,21 @@ class ScheduleRepository(context: Context) {
         val decisions = preferences.smartArmingDecisions
         if (decisions.keys.any { it !in keep }) preferences.smartArmingDecisions = decisions.filterKeys { it in keep }
         return Snapshot(events, plan, result.scheduled, result.failures, AlarmJournal.missed(AlarmJournal.load(store), now))
+    }
+
+    /**
+     * The calendar could not be read, or read as empty when it held several meetings: every alarm
+     * stays set and nothing remembered is overwritten, as iOS `RemovedAlarmPolicy` does. An alarm
+     * for a meeting that really went is caught by `RingCheck` before it sounds.
+     */
+    private fun keepingAlarms(now: Instant): Snapshot {
+        val hasPermission = calendars.hasPermission()
+        // A fresh install has no permission and nothing to keep: not worth a line per sync.
+        if (hasPermission || preferences.lastSyncedOccurrences.isNotEmpty()) {
+            ActivityLog.record(store, ActivityLog.Kind.FAIL, "calendar not read, alarms kept", now)
+        }
+        val failures = if (hasPermission) listOf("Calendar could not be read. Alarms already set are kept.") else emptyList()
+        return Snapshot(emptyList(), AlarmPlanner.Plan(emptyList(), emptyList()), 0, failures, AlarmJournal.missed(AlarmJournal.load(store), now))
     }
 
     /**

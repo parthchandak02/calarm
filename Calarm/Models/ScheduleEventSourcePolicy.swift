@@ -56,7 +56,8 @@ enum ScheduleEventSourcePolicy {
     /// nothing could reach it.
     ///
     /// **Google wins every collision.** It is the fresher source when connected, and it
-    /// carries fields EventKit does not.
+    /// carries fields EventKit does not. Except when that copy was declined and another was
+    /// not: invited on two accounts, declined on one, the meeting is still on.
     ///
     /// Two independent dedup passes, because one is not enough:
     ///
@@ -82,13 +83,19 @@ enum ScheduleEventSourcePolicy {
         google: [ScheduleEvent],
         outlook: [ScheduleEvent] = []
     ) -> [ScheduleEvent] {
-        var seen = Set(google.map(collisionKey))
         var merged = google
+        var positions = Dictionary(
+            google.enumerated().map { (collisionKey(for: $0.element), $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         for event in outlook + eventKit {
             let key = collisionKey(for: event)
-            guard !seen.contains(key) else { continue }
-            seen.insert(key)
+            if let position = positions[key] {
+                if merged[position].isDeclined, !event.isDeclined { merged[position] = event }
+                continue
+            }
+            positions[key] = merged.count
             merged.append(event)
         }
 

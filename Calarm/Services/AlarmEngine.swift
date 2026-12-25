@@ -961,6 +961,7 @@ final class AlarmEngine {
                 preAlert: LiveActivityWindow.alertOnlyPreAlert,
                 postAlert: snoozeSeconds,
                 vibrates: instance.vibrates,
+                sound: instance.sound,
                 tint: useCalendarTint ? event.calendarColorHex.map { .calendar(hex: $0) } ?? .accent : .accent
             )
             do {

@@ -37,7 +37,8 @@ object AlarmJournal {
     private val serializer = ListSerializer(Entry.serializer())
 
     fun appending(new: List<Entry>, entries: List<Entry>, now: Instant): List<Entry> {
-        val kept = (entries + new).filter { now.toEpochMilli() - it.atMillis < keep.toMillis() }
+        // An alarm armed days ahead is still needed at its ring time, to notice it was missed.
+        val kept = (entries + new).filter { now.toEpochMilli() - maxOf(it.atMillis, it.fireMillis ?: 0) < keep.toMillis() }
         return if (kept.size > ENTRY_LIMIT) kept.takeLast(ENTRY_LIMIT) else kept
     }
 

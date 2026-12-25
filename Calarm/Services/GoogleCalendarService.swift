@@ -14,6 +14,8 @@ protocol GoogleAuthProviding: AnyObject {
     var userEmail: String? { get }
     var isSignedInPublisher: AnyPublisher<Bool, Never> { get }
     func configure()
+    /// Tries the saved sign-in again; launching offline leaves it unrestored.
+    func restorePreviousSignIn()
     func signOut()
     func accessToken() async throws -> String
 }
@@ -38,6 +40,8 @@ final class GoogleCalendarService: ObservableObject {
 
     var isConnected: Bool { preferences.isConnected && authManager.isSignedIn }
     var isWanted: Bool { preferences.isConnected }
+    /// Every calendar was turned off by hand, so an empty fetch is expected.
+    var allCalendarsOff: Bool { !availableCalendars.isEmpty && enabledCalendars.isEmpty }
     var connectedEmail: String? { preferences.connectedEmail ?? authManager.userEmail }
 
     /// The app uses `init()` (in `GoogleAuthManager.swift`); tests inject a stubbed network.
@@ -70,6 +74,11 @@ final class GoogleCalendarService: ObservableObject {
         preferences.disconnect()
         availableCalendars = []
         lastSyncError = nil
+    }
+
+    /// Signed-in publishes on success, and the store reloads then.
+    func retrySignInIfNeeded() {
+        if isWanted, !authManager.isSignedIn { authManager.restorePreviousSignIn() }
     }
 
     func clearLastSyncError() {

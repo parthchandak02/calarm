@@ -62,9 +62,10 @@ class AlarmReceiver : BroadcastReceiver() {
         private fun meetingIsGone(context: Context, ring: RingInfo): Boolean = runCatching {
             if (!ReRing.isCalendarRing(ring.key) || !SharedPrefsStore.isUnlocked(context)) return false
             val calendar = CalendarRepository(context)
+            val titles = SharedPrefsStore.preferences(context).lastSyncedOccurrences.associate { it.id to it.title }
             val lookups = ring.occurrenceIds.map { raw ->
                 val id = OccurrenceId.parse(raw) ?: return@map RingCheck.Lookup.UNKNOWN
-                RingCheck.lookup(raw, calendar.ringCheckRows(id.eventId, id.start))
+                RingCheck.lookup(raw, calendar.ringCheckRows(id.eventId, id.start, titles[raw]))
             }
             RingCheck.shouldSkip(ring.key, lookups)
         }.getOrDefault(false)
@@ -72,7 +73,10 @@ class AlarmReceiver : BroadcastReceiver() {
         /** Says why nothing rang, and re-arms so a moved meeting rings at its new time. */
         private fun skip(context: Context, ring: RingInfo) {
             SharedPrefsStore.storeIfUnlocked(context)?.let { store ->
-                ActivityLog.record(store, ActivityLog.Kind.SYNC, "${ring.title}: moved or cancelled, did not ring", Instant.now())
+                val now = Instant.now()
+                ActivityLog.record(store, ActivityLog.Kind.SYNC, "${ring.title}: moved or cancelled, did not ring", now)
+                // Dated just before the ring, which is what tells a withdrawn alarm from a missed one.
+                AlarmJournal.record(store, listOf(AlarmJournal.Entry(AlarmJournal.Kind.CANCELLED, ring.key, ring.fireTime.toEpochMilli() - 1)), now)
             }
             AlarmChangeNotifications.show(
                 context,

@@ -1,5 +1,6 @@
 package com.calarmapp.calarm.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,11 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calarmapp.calarm.alarm.AlarmReceiver
+import com.calarmapp.calarm.alarm.AlarmRingService
 import com.calarmapp.calarm.alarm.RingInfo
 import com.calarmapp.calarm.data.SharedPrefsStore
 import com.calarmapp.calarm.ui.components.BoardButton
@@ -31,15 +37,37 @@ import java.time.Instant
 
 /** The full-screen ring over the lock screen, in the board style. The service owns the sound. */
 class AlarmActivity : ComponentActivity() {
+    private var shown by mutableStateOf<RingInfo?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        shown = AlarmRingService.ringing.value ?: RingInfo.from(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        val ring = RingInfo.from(intent)
-        val title = ring.title
-        val start = ring.eventStart.toEpochMilli()
+        shown = AlarmRingService.ringing.value ?: RingInfo.from(intent)
         val prefs = SharedPrefsStore.preferencesOrDefaults(this)
         setContent {
+            val ring = shown ?: return@setContent
+            val title = ring.title
+            val start = ring.eventStart.toEpochMilli()
+            LaunchedEffect(Unit) {
+                // This one screen serves every ring: it moves on to a second meeting, and closes
+                // when the sound ends, or it offered to stop an alarm that was already over.
+                var sounded = false
+                AlarmRingService.ringing.collect { current ->
+                    if (current != null) {
+                        sounded = true
+                        shown = current
+                    } else if (sounded) {
+                        finish()
+                    }
+                }
+            }
             CalarmTheme(CalarmAccent.from(prefs.accent), CalarmAppearance.from(prefs.appearance)) {
                 val c = LocalCalarm.current
                 Column(

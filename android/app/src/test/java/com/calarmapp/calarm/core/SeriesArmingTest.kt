@@ -58,10 +58,10 @@ class SeriesArmingTest {
         assertEquals(NOW.epochSecond, SeriesArming.refreshed(stored, setOf("android:1:1"), NOW)["android:1:1"]?.lastSeen)
     }
 
-    @Test fun unseenSeriesIsKeptForThirtyDaysThenDropped() {
+    @Test fun unseenSeriesIsKeptForOverAYearThenDropped() {
         val stored = mapOf(
-            "recent" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 29 * day),
-            "stale" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 31 * day),
+            "recent" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 366 * day),
+            "stale" to SeriesOverride(listOf("tenMinutes"), NOW.epochSecond - 401 * day),
         )
         assertEquals(setOf("recent"), SeriesArming.refreshed(stored, emptySet(), NOW).keys)
     }
@@ -157,17 +157,17 @@ class SeriesArmingTest {
         assertFalse(prefs.hasUserChoice("other_1", null))
     }
 
-    @Test fun syncKeepsASeriesWhileItAppearsAndDropsItAfterThirtyDaysAway() {
+    @Test fun syncKeepsASeriesWhileItAppearsAndDropsItAfterOverAYearAway() {
         armSeries(listOf(AlarmOffset.TEN_MINUTES))
         val later = NOW.plus(Duration.ofDays(60))
 
         prefs.recordSeenSeries(setOf(series), later)
         assertNotNull(prefs.seriesOffsets(series))
 
-        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(29)))
+        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(399)))
         assertNotNull(prefs.seriesOffsets(series))
 
-        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(31)))
+        prefs.recordSeenSeries(emptySet(), later.plus(Duration.ofDays(401)))
         assertNull(prefs.seriesOffsets(series))
     }
 

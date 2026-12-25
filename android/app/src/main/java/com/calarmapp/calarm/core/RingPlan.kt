@@ -23,6 +23,13 @@ object RingPlan {
         val held: Set<String> = emptySet(),
     )
 
+    /** iOS `RemovedAlarmPolicy.suspiciousEmptyCount`: one meeting may go, several at once is a bad read. */
+    private const val SUSPICIOUS_EMPTY_COUNT = 2
+
+    /** A sync returned nothing although several meetings from the last one are still ahead. */
+    fun isSuspiciousEmpty(loaded: Int, previous: List<EventContinuity.Occurrence>, now: Instant): Boolean =
+        loaded == 0 && previous.count { it.start.isAfter(now) } >= SUSPICIOUS_EMPTY_COUNT
+
     fun isCardKey(key: String): Boolean = key.startsWith(CARD_PREFIX)
 
     fun of(groups: List<AlarmGrouping.Group>, lead: CountdownLead, previous: Set<String>, now: Instant, inFlight: Set<String> = emptySet()): Result {

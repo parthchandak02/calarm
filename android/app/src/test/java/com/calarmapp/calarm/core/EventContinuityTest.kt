@@ -7,9 +7,9 @@ import org.junit.Test
 
 /** Mirrors iOS `EventContinuityTests`. */
 class EventContinuityTest {
-    private fun occ(base: String, title: String = "Standup", start: Long, length: Long = 1800): EventContinuity.Occurrence {
+    private fun occ(base: String, title: String = "Standup", start: Long, length: Long = 1800, series: String? = null): EventContinuity.Occurrence {
         val s = NOW.epochSecond + start
-        return EventContinuity.Occurrence(OccurrenceId(base, s).rawValue, title, s, s + length)
+        return EventContinuity.Occurrence(OccurrenceId(base, s).rawValue, title, s, s + length, series)
     }
 
     private fun carried(removed: List<EventContinuity.Occurrence>, added: List<EventContinuity.Occurrence>) =
@@ -54,7 +54,19 @@ class EventContinuityTest {
     }
 
     @Test fun seriesOccurrenceMoreThanADayAwayIsNotTheSameMeeting() {
-        assertTrue(carried(listOf(occ("7", start = 3600)), listOf(occ("7", start = 7 * 86_400 + 3600))).isEmpty())
+        assertTrue(carried(listOf(occ("7", start = 3600, series = "s")), listOf(occ("7", start = 7 * 86_400 + 3600, series = "s"))).isEmpty())
+    }
+
+    @Test fun aOneOffMeetingMayMoveByDays() {
+        val old = occ("7", start = 3600)
+        val moved = occ("7", start = 3 * 86_400)
+        assertEquals(mapOf(old.id to moved.id), carried(listOf(old), listOf(moved)))
+    }
+
+    @Test fun aMovedOccurrenceWithARowOfItsOwnKeepsItsSetting() {
+        val old = occ("7", start = 3600, series = "android:1:7")
+        val moved = occ("99", start = 5400, series = "android:1:7")
+        assertEquals(mapOf(old.id to moved.id), carried(listOf(old), listOf(moved)))
     }
 
     @Test fun copyInsertedASyncBeforeTheOriginalWasRemovedStillMatches() {

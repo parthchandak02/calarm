@@ -267,6 +267,7 @@ final class SignInTests: XCTestCase {
         var userEmail: String? = "me@gmail.com"
         var isSignedInPublisher: AnyPublisher<Bool, Never> { Just(isSignedIn).eraseToAnyPublisher() }
         func configure() {}
+        func restorePreviousSignIn() {}
         func signOut() { isSignedIn = false }
         func accessToken() async throws -> String { "t" }
     }

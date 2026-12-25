@@ -9,13 +9,14 @@ import XCTest
 final class EventContinuityTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func occurrence(_ base: String, title: String = "Standup", start: TimeInterval, length: TimeInterval = 1800) -> EventContinuity.Occurrence {
+    private func occurrence(_ base: String, title: String = "Standup", start: TimeInterval, length: TimeInterval = 1800, series: String? = nil) -> EventContinuity.Occurrence {
         let startDate = now.addingTimeInterval(start)
         return EventContinuity.Occurrence(
             id: EventOccurrenceID(eventIdentifier: base, startDate: startDate).rawValue,
             title: title,
             startDate: startDate,
-            endDate: startDate.addingTimeInterval(length)
+            endDate: startDate.addingTimeInterval(length),
+            seriesID: series
         )
     }
 
@@ -82,10 +83,17 @@ final class EventContinuityTests: XCTestCase {
     }
 
     func testSeriesOccurrenceMoreThanADayAwayIsNotTheSameMeeting() {
-        let deleted = occurrence("EK-series", start: 3600)
-        let nextWeek = occurrence("EK-series", start: 7 * 86_400 + 3600)
+        let deleted = occurrence("EK-series", start: 3600, series: "eventkit:EK-series")
+        let nextWeek = occurrence("EK-series", start: 7 * 86_400 + 3600, series: "eventkit:EK-series")
 
         XCTAssertTrue(carried(removed: [deleted], added: [nextWeek]).isEmpty)
+    }
+
+    func testAOneOffMeetingMayMoveByDays() {
+        let old = occurrence("google.dentist", start: 3600)
+        let moved = occurrence("google.dentist", start: 3 * 86_400)
+
+        XCTAssertEqual(carried(removed: [old], added: [moved]), [old.id: moved.id])
     }
 
     func testTwinWhoseStartDiffersBySubsecondsStillMatches() {

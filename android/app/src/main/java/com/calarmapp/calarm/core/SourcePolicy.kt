@@ -5,11 +5,17 @@ object SourcePolicy {
     /**
      * The same meeting often reaches the phone through two accounts with two different event
      * IDs. Without this pass it would become two rows and two independent alarms. Start times
-     * compare at minute resolution because sources disagree by sub-second amounts.
+     * compare at minute resolution because sources disagree by sub-second amounts. A copy that
+     * was declined gives way to one that was not: declined on one account, it is still on.
      */
     fun dedupe(events: List<ScheduleEvent>): List<ScheduleEvent> {
-        val seen = HashSet<String>()
-        return events.sortedBy { it.start }.filter { seen.add(collisionKey(it)) }
+        val kept = LinkedHashMap<String, ScheduleEvent>()
+        for (event in events.sortedBy { it.start }) {
+            val key = collisionKey(event)
+            val existing = kept[key]
+            if (existing == null || (existing.isDeclined && !event.isDeclined)) kept[key] = event
+        }
+        return kept.values.toList()
     }
 
     /**

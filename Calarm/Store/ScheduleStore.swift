@@ -38,6 +38,11 @@ final class ScheduleStore: ObservableObject {
     @Published private(set) var smartArmingEnabled = CalarmPersistence.bool(forKey: CalarmPersistence.Key.smartArmingEnabled)
     @Published private(set) var smartArmingAvailability = SmartArmingModel.availability()
 
+    /// Set by the first load that finished; until then empty `events` says nothing.
+    private var hasLoadedEvents = false
+    /// Armed rings of events the last sync could not check (`RemovedAlarmPolicy.unverified`).
+    private var unverifiedRings: [AlarmChangeSummary.Ring] = []
+
     /// The live store, for intents that run in this process without a view to reach it.
     private(set) static weak var active: ScheduleStore?
 
@@ -210,6 +215,7 @@ final class ScheduleStore: ObservableObject {
         guard !ScreenshotMode.isEnabled else { return }
         calendarService.checkAuthorizationStatus()
         calendarService.refreshRemoteSourcesIfNeeded()
+        googleCalendarService.retrySignInIfNeeded()
         alarmAuthorization = AlarmManager.shared.authorizationState
         // Reconcile before reload so missed/stuck AlarmKit alarms are cancelled even if
         // EventKit fetch hasn't run yet (AlarmKit does not wake the app — Apple docs).
@@ -253,7 +259,13 @@ final class ScheduleStore: ObservableObject {
         let canLoadOutlook = outlookCalendarService.isConnected
         // A lapsed Outlook sign-in still reloads, so its retained events survive and every
         // other source keeps syncing.
-        guard canLoadEventKit || canLoadGoogle || canLoadOutlook || outlookCalendarService.isWanted else { return }
+        // The last source was just disconnected: one more pass clears its events and alarms.
+        let hasDisconnectedEvents = events.contains {
+            ($0.source == .google && !googleCalendarService.isWanted)
+                || ($0.source == .outlook && !outlookCalendarService.isWanted)
+        }
+        guard canLoadEventKit || canLoadGoogle || canLoadOutlook || outlookCalendarService.isWanted
+            || hasDisconnectedEvents else { return }
 
         reloadTask?.cancel()
         let task = Task {
@@ -266,15 +278,13 @@ final class ScheduleStore: ObservableObject {
             // baseline says what was armed, or a meeting moved or cancelled on the web keeps
             // ringing at its old time.
             updateSmartArmingAvailability()
+            let horizonEnd = Calendar.current.date(byAdding: .day, value: fetchDays, to: Date()) ?? Date()
             let storedPrevious: [EventContinuity.Occurrence]? = events.isEmpty
-                ? AlarmChangeNotifier.baseline.map {
-                    RemovedAlarmPolicy.occurrences(
-                        from: $0,
-                        horizonEnd: Calendar.current.date(byAdding: .day, value: fetchDays, to: Date()) ?? Date()
-                    )
-                }
+                ? AlarmChangeNotifier.baseline.map { RemovedAlarmPolicy.occurrences(from: $0, horizonEnd: horizonEnd) }
                 : nil
-            let previousIDs = storedPrevious.map { Set($0.map(\.id)) } ?? Set(events.map(\.id))
+            let unverifiedOccurrences = RemovedAlarmPolicy.occurrences(from: unverifiedRings, horizonEnd: horizonEnd)
+            let previousIDs = storedPrevious.map { Set($0.map(\.id)) }
+                ?? Set(events.map(\.id)).union(unverifiedOccurrences.map(\.id))
             var fetchedSources: Set<CalendarSource> = []
 
             var eventKitEvents: [ScheduleEvent] = []
@@ -443,8 +453,8 @@ final class ScheduleStore: ObservableObject {
             )
             guard !Task.isCancelled else { return }
             let moves = carrySettingsAcrossIDChanges(
-                armed: storedPrevious ?? events.filter(\.alarmEnabled).map(continuityOccurrence),
-                previousIDs: storedPrevious.map { Set($0.map(\.id)) } ?? Set(events.map(\.id)),
+                armed: storedPrevious ?? events.filter(\.alarmEnabled).map(continuityOccurrence) + unverifiedOccurrences,
+                previousIDs: previousIDs,
                 to: &mergedEvents
             )
             preferences.smartArmingDecisions = SmartArming.droppingStaleSkips(
@@ -455,9 +465,24 @@ final class ScheduleStore: ObservableObject {
             editor.refreshAll(&mergedEvents)
             // In-memory events already hold any arm or disarm made while this sync ran; the
             // stored baseline stands in at launch, before the first sync fills them.
-            let previousRings: [AlarmChangeSummary.Ring]? = events.isEmpty ? AlarmChangeNotifier.baseline : AlarmChangeNotifier.rings(for: events)
+            let previousRings: [AlarmChangeSummary.Ring]? = events.isEmpty
+                ? AlarmChangeNotifier.baseline
+                : AlarmChangeNotifier.rings(for: events) + unverifiedRings
             let currentRings = AlarmChangeNotifier.rings(for: mergedEvents)
+            let currentIDs = Set(mergedEvents.map(\.id))
+            var switchedOff: Set<CalendarSource> = []
+            if !googleCalendarService.isWanted || googleCalendarService.allCalendarsOff { switchedOff.insert(.google) }
+            if !outlookCalendarService.isWanted || outlookCalendarService.allCalendarsOff { switchedOff.insert(.outlook) }
+            if canLoadEventKit, calendarService.allCalendarsOff { switchedOff.insert(.eventKit) }
+            let trusted = RemovedAlarmPolicy.trustedSources(
+                previous: previousIDs,
+                current: currentIDs,
+                fetched: fetchedSources,
+                switchedOff: switchedOff
+            )
             events = mergedEvents
+            hasLoadedEvents = true
+            unverifiedRings = RemovedAlarmPolicy.unverified(previousRings ?? [], current: currentIDs, trusted: trusted, now: Date())
             refreshEventsIdentityToken()
             preferences.recordSeenSeries(Set(mergedEvents.compactMap(\.seriesID)))
             ActivityLog.record(.sync, [
@@ -469,23 +494,24 @@ final class ScheduleStore: ObservableObject {
             ].compactMap { $0 }.joined(separator: " · "))
             if reportingAlarmChanges, !ScreenshotMode.isEnabled, let previousRings {
                 // Smart arming leaving one off is not the calendar removing it.
+                let unverifiedIDs = Set(unverifiedRings.map(\.occurrenceID))
                 let leftOff = Set(mergedEvents.map(\.id).filter { smartArmingMark(for: $0)?.armed == false })
                 AlarmChangeNotifier.report(AlarmChangeSummary.changes(
-                    previous: previousRings.filter { !leftOff.contains($0.occurrenceID) },
+                    previous: previousRings.filter { !leftOff.contains($0.occurrenceID) && !unverifiedIDs.contains($0.occurrenceID) },
                     current: currentRings,
                     moved: moves,
                     now: Date()
                 ))
             }
             if !ScreenshotMode.isEnabled {
-                AlarmChangeNotifier.baseline = currentRings
+                AlarmChangeNotifier.baseline = currentRings + unverifiedRings
             }
 
-            let currentIDs = Set(mergedEvents.map(\.id))
             let removedIDs = RemovedAlarmPolicy.removedIDs(
                 previous: previousIDs,
                 current: currentIDs,
-                fetched: fetchedSources
+                fetched: fetchedSources,
+                switchedOff: switchedOff
             )
             await alarmScheduler.cancelRemoved(eventIDs: removedIDs)
             guard !Task.isCancelled else { return }
@@ -835,11 +861,14 @@ final class ScheduleStore: ObservableObject {
         scheduleFailures = []
     }
 
+    // The services are nested observable objects the schedule does not observe.
     func clearGoogleSyncError() {
+        objectWillChange.send()
         googleCalendarService.clearLastSyncError()
     }
 
     func clearOutlookSyncError() {
+        objectWillChange.send()
         outlookCalendarService.clearLastSyncError()
     }
 
@@ -966,6 +995,11 @@ final class ScheduleStore: ObservableObject {
 
     @discardableResult
     private func rescheduleIfNeeded(force: Bool) async -> RescheduleSummary {
+        // Before the first load `events` is empty because nothing was read, not because nothing
+        // is armed: a pass then would erase the baseline and the ring-again backups.
+        guard hasLoadedEvents else {
+            return RescheduleSummary(finishedAt: Date(), scheduledCount: 0, failureCount: 0, skippedDuringAlerting: false)
+        }
         if events.contains(where: \.alarmEnabled) {
             await requestAlarmAuthorizationIfNeeded()
         }
@@ -1012,7 +1046,7 @@ final class ScheduleStore: ObservableObject {
         )
         lastRescheduleSummary = summary
         if !ScreenshotMode.isEnabled {
-            AlarmChangeNotifier.baseline = AlarmChangeNotifier.rings(for: events)
+            AlarmChangeNotifier.baseline = AlarmChangeNotifier.rings(for: events) + unverifiedRings
         }
         if !result.skippedDuringAlerting {
             let next = nextRing.map { " · next \(CalarmTheme.eventTimeString($0.fireDate))" } ?? ""
@@ -1021,7 +1055,9 @@ final class ScheduleStore: ObservableObject {
         for failure in result.failures {
             ActivityLog.record(.fail, "\(failure.eventTitle): \(failure.message)")
         }
-        if !result.skippedDuringAlerting, result.failures.isEmpty {
+        // A cancelled pass stopped partway: saving its fingerprint made the next one skip the
+        // alarms it never reached.
+        if !Task.isCancelled, !result.skippedDuringAlerting, result.failures.isEmpty {
             lastScheduledFingerprint = fingerprint ?? alarmScheduler.schedulingFingerprint(
                 for: events,
                 snoozeSeconds: defaultSnooze.seconds
@@ -1071,7 +1107,7 @@ final class ScheduleStore: ObservableObject {
     }
 
     private func continuityOccurrence(_ event: ScheduleEvent) -> EventContinuity.Occurrence {
-        EventContinuity.Occurrence(id: event.id, title: event.title, startDate: event.startDate, endDate: event.endDate)
+        EventContinuity.Occurrence(id: event.id, title: event.title, startDate: event.startDate, endDate: event.endDate, seriesID: event.seriesID)
     }
 
     private func refreshEventsIdentityToken() {

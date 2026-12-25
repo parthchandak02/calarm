@@ -20,6 +20,9 @@ final class CalendarService: ObservableObject {
     @Published var isLoading = false
     @Published private(set) var availableCalendars: [CalendarSummary] = []
 
+    /// Every calendar was turned off by hand, so an empty fetch is expected.
+    var allCalendarsOff: Bool { !availableCalendars.isEmpty && !availableCalendars.contains(where: \.isEnabled) }
+
     private let eventStore = EKEventStore()
     private var reloadTask: Task<Void, Never>?
 

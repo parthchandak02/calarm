@@ -33,6 +33,7 @@ final class CalendarSyncFailureTests: XCTestCase {
         var tokenError: Error?
         var isSignedInPublisher: AnyPublisher<Bool, Never> { Just(isSignedIn).eraseToAnyPublisher() }
         func configure() {}
+        func restorePreviousSignIn() {}
         func signOut() { isSignedIn = false }
         func accessToken() async throws -> String {
             if let tokenError { throw tokenError }

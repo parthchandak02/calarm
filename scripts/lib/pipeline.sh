@@ -177,6 +177,12 @@ asc_version_state() {
   asc_version_json "$1" | jq -r '.data[0].attributes.appVersionState // .data[0].attributes.appStoreState // empty'
 }
 
+# The version Apple is reviewing now, whatever main says; empty when none is.
+asc_version_in_review() {
+  asc versions list --app "$ASC_APP_APPLE_ID" --platform IOS --output json 2>/dev/null \
+    | jq -r '[.data[].attributes | select((.appVersionState // .appStoreState) | IN("WAITING_FOR_REVIEW", "IN_REVIEW")) | .versionString][0] // empty'
+}
+
 log_step() {
   echo ""
   echo "==> $*"
@@ -367,6 +373,9 @@ open("STATUS.md", "w").write(status)
 PY
   git add STATUS.md
   git commit -q -m "Record App Store submission of $1 (build $2)"
+  # The submission takes minutes. Rejected here, the commit left this clone diverged from main
+  # and every later run failed on its fast-forward pull.
+  git pull -q --rebase origin main
   git push -q origin main
 }
 

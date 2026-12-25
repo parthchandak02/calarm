@@ -74,6 +74,25 @@ final class RemovedAlarmPolicyTests: XCTestCase {
         XCTAssertEqual(removed, [])
     }
 
+    func testASourceTheUserSwitchedOffLosesItsAlarms() {
+        let ids: Set<String> = [id("google.a", 1), id("google.b", 2)]
+        XCTAssertEqual(RemovedAlarmPolicy.removedIDs(previous: ids, current: [], fetched: [], switchedOff: [.google]), ids)
+    }
+
+    func testRingsASyncCouldNotCheckStayInTheBaseline() {
+        let unread = ring(id("google.a", 2), hoursAhead: 2)
+        let past = ring(id("google.old", -2), hoursAhead: -2)
+        let gone = ring(id("ABC", 3), hoursAhead: 3)
+        let listed = ring(id("outlook.x", 4), hoursAhead: 4)
+        let kept = RemovedAlarmPolicy.unverified(
+            [unread, past, gone, listed],
+            current: [listed.occurrenceID],
+            trusted: [.eventKit],
+            now: now
+        )
+        XCTAssertEqual(kept, [unread])
+    }
+
     func testTheOnlyMeetingCanStillBeDeleted() {
         let only = id("google.a", 1)
         XCTAssertEqual(RemovedAlarmPolicy.removedIDs(previous: [only], current: [], fetched: [.google]), [only])
