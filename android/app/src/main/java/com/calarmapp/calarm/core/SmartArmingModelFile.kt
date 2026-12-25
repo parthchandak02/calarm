@@ -94,7 +94,7 @@ object ModelDownload {
 
     fun describe(state: SmartArmingModelState): String = when (state) {
         SmartArmingModelState.Unconfigured -> "This build has no download location for the model yet, so smart arming cannot start."
-        SmartArmingModelState.Absent -> "Needs a one-time download: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
+        SmartArmingModelState.Absent -> "Needs a download: about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB, over Wi-Fi."
         is SmartArmingModelState.Waiting ->
             if (state.bytes > 0) "Waiting for Wi-Fi to finish the download (${mb(state.bytes)} of about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."
             else "Waiting for Wi-Fi to download the model (about ${mb(SmartArmingModelSource.APPROX_BYTES)} MB)."

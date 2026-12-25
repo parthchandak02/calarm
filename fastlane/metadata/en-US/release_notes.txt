@@ -1,3 +1,5 @@
+Your own rules for Smart arming. Type a rule like “Never ring for lunch” in Settings → Alarms, and the on-device AI follows it.
+
 More reliable alarms. Fixes several rare cases where an alarm was lost after a sync, a moved meeting or a calendar that could not be read.
 
 Invited twice, declined once. A meeting you declined on one account but not on another now keeps its alarm.

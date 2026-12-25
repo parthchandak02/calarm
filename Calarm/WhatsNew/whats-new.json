@@ -5,6 +5,8 @@
       "version": "1.0.6",
       "date": "2026-12-24",
       "notes": [
+        { "title": "Your own rules for Smart arming", "detail": "Type a rule like “Never ring for lunch” in Settings → Alarms, and the on-device AI follows it." },
+        { "title": "Smart arming model update", "detail": "If you use Smart arming, its new model downloads once over Wi-Fi. Until then your default alarm rings.", "platforms": ["android"] },
         { "title": "More reliable alarms", "detail": "Fixes several rare cases where an alarm was lost after a sync, a moved meeting or a calendar that could not be read." },
         { "title": "Invited twice, declined once", "detail": "A meeting you declined on one account but not on another now keeps its alarm." },
         { "title": "Disconnected calendars stop ringing", "detail": "Disconnect a calendar account or turn all its calendars off, and its alarms go too.", "platforms": ["ios"] },
