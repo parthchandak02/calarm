@@ -128,7 +128,7 @@ nonisolated enum SmartArming {
     static let requestTimeout: Duration = .seconds(20)
     static let reasonLimit = 48
     /// What fits on one line beside the sparkle in a schedule row.
-    static let shortReasonLimit = 24
+    static let shortReasonLimit = 18
     static let titleLimit = 80
 
     /// The rules, word for word the same as Android `SmartArming.CRITERIA`.

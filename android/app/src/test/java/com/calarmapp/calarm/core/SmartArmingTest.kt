@@ -287,7 +287,7 @@ class SmartArmingTest {
             "Travel departure with hard deadline" to "Travel departure",
             "All-day block, no urgency" to "All-day block",
             "Personal appointment with others, booked class" to "Personal appointment",
-            "Weekly 1:1, with Sam" to "Weekly 1:1, with Sam",
+            "1:1, with Sam" to "1:1, with Sam",
             ", with nothing before the comma" to ", with nothing before the comma",
         ).forEach { (long, short) -> assertEquals(short, SmartArming.shortReason(long)) }
     }

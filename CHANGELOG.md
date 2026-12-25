@@ -51,7 +51,7 @@ Found by a review of the whole code base, seven agents by area (owner's request,
 ### Changed
 
 - **Less text, on both platforms** (owner's request, 2026-12-25). Smart arming's reason is one line
-  in the schedule: `SmartArming.shortReason` keeps the first part of a reason over 24 characters
+  in the schedule: `SmartArming.shortReason` keeps the first part of a reason over 18 characters
   when it is shown, and the event page has all of it. The prompt is unchanged, so decisions are too.
   Its Settings text is two sentences, its status is `10 armed · 5 left off · checked Fri 8:47 AM`,
   and the decision list stays closed until asked for. Other footnotes in Settings, event detail and

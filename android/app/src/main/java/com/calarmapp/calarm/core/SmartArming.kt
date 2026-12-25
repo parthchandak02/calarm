@@ -116,7 +116,7 @@ object SmartArming {
     const val REQUEST_TIMEOUT_MILLIS = 20_000L
     const val REASON_LIMIT = 48
     /** What fits on one line beside the sparkle in a schedule row. */
-    const val SHORT_REASON_LIMIT = 24
+    const val SHORT_REASON_LIMIT = 18
     const val TITLE_LIMIT = 80
     const val FALLBACK_REASON = "picked by the on-device model"
 

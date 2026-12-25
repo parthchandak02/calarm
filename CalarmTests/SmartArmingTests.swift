@@ -47,7 +47,7 @@ final class SmartArmingTests: XCTestCase {
             ("Travel departure with hard deadline", "Travel departure"),
             ("All-day block, no urgency", "All-day block"),
             ("Personal appointment with others, booked class", "Personal appointment"),
-            ("Weekly 1:1, with Sam", "Weekly 1:1, with Sam"),
+            ("1:1, with Sam", "1:1, with Sam"),
             (", with nothing before the comma", ", with nothing before the comma"),
         ] {
             XCTAssertEqual(SmartArming.shortReason(long), short)
