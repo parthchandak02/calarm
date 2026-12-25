@@ -17,6 +17,9 @@ object SmartArmingModelSource {
     const val SHA256 = "afaa1e5de3060a09b35282dc7e2e350f14fba74edd00f17b736d970d84067138"
     const val FILE_NAME = "calarm-smart-arming-gemma3-1b-int4.litertlm"
 
+    /** This model ignores the user's own rules (57% on rules_eval.py), so Settings does not offer them yet. */
+    const val FOLLOWS_RULES = false
+
     /** The release file's exact size; shown before the download starts. */
     const val APPROX_BYTES = 576_241_664L
 

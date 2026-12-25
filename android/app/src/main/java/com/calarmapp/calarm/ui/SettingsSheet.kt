@@ -83,6 +83,7 @@ import com.calarmapp.calarm.core.CalendarSelectionPolicy
 import com.calarmapp.calarm.core.CountdownLead
 import com.calarmapp.calarm.core.DepartureBoard
 import com.calarmapp.calarm.core.ModelDownload
+import com.calarmapp.calarm.core.SmartArmingModelSource
 import com.calarmapp.calarm.core.SmartArmingModelState
 import com.calarmapp.calarm.core.SmartArmingReport
 import com.calarmapp.calarm.core.RingHealth
@@ -411,7 +412,7 @@ private fun SmartArmingSection(state: ScheduleUiState, viewModel: ScheduleViewMo
         SmartArmingModelState.Unconfigured -> Unit
     }
     if (state.smartArming && model == SmartArmingModelState.Ready) {
-        SmartArmingRulesSection(state.smartArmingRules, viewModel::addSmartArmingRule, viewModel::removeSmartArmingRule)
+        if (SmartArmingModelSource.FOLLOWS_RULES) SmartArmingRulesSection(state.smartArmingRules, viewModel::addSmartArmingRule, viewModel::removeSmartArmingRule)
         state.smartArmingReport?.let { SmartArmingReportSection(it) }
     }
 }
