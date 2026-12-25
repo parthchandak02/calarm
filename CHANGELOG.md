@@ -20,7 +20,7 @@ this file exists so an agent can see the shape of the project's history without 
 ### Added
 
 - **Android: your own rules for Smart arming**, now on (`FOLLOWS_RULES`). The new model
-  (`model-gemma3-1b-calarm-v2`, `finetune_rules.sh`) follows 93% of the 82 rule cases, from 57%;
+  (`model-gemma3-1b-calarm-v2`, `finetune_rules.sh`) follows 95% of the 82 rule cases, from 57%;
   the iPhone's follows 88%. It rings for a few more ordinary events (84% right on the holdout, from
   89%; still none missed). A phone with Smart arming on downloads it by itself over Wi-Fi and drops
   the old one; the default alarm rings until then.

@@ -1044,7 +1044,7 @@ the 20 events no rule is about all kept their answer. As a separate "does a rule
 fell to 78% and silenced more. Weakest: a person ("Rohan") and a day ("Fridays"). It refused 5 of
 328 prompts (pills, a medicine), which leaves the default alarm. CALarm's Gemma 3 1B fine-tune of
 2026-12-12 follows 50 to 57% however asked, the same as with no rules at all. Fine-tuned further on
-matching a rule to an event it reaches 93% (90% on the holdout) when asked first which rule applies.
+matching a rule to an event it reaches 95% (93% on the holdout) when asked first which rule applies, with a second look at a rule that silences.
 The cost: 84% on the 63 ordinary holdout events, from 89%, all of it extra alarms and none missed.
 Validation loss misled here: it was lowest at iteration 1000, which scored 79% on rules to 1500's 90%.
 

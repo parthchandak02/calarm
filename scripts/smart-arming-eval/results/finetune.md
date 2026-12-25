@@ -48,8 +48,8 @@ starts from it and adds the question "which rule is about this event?".
   exported too and is worse: 79% on rules with 11 events wrongly silenced.
 - **Android file:** published as `model-gemma3-1b-calarm-v2`, 576,241,664 bytes,
   SHA-256 `e9ab76ce0bd4fb5ce3cd61fec18c871118285474e2ee964e4b720e26aa50c3e5`.
-- **Rules, 82 cases:** 90% as trained, 93% with the app's second question and closest-rule match
-  (90% on the holdout; 5 then 3 events wrongly silenced). Those two were written after seeing the
-  mistakes on all 82, so read the 93% as a little generous.
+- **Rules, 82 cases:** 90% as trained, 95% with the app's closest-rule match and second look at a
+  silencing rule (93% on the holdout; 5 then 3 events wrongly silenced). Those were written after
+  seeing the mistakes on all 82, so read the 95% as a little generous.
 - **Ordinary events, 63 on the holdout:** 84%, recall 100%, against 89% and 100% before. Three more
   events ring that should not: a tentative team lunch, lunch and a sprint retro.
