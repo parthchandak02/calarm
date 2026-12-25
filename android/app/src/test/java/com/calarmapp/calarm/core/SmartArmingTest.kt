@@ -201,17 +201,19 @@ class SmartArmingTest {
         val model = SmartArmingModel { instructions, prompt ->
             when {
                 instructions == SmartArming.INSTRUCTIONS -> "ARM|health"
-                "Always ring for flights" in prompt -> "$standups|SKIP"
                 "Garbled" in prompt -> "hmm"
+                standups in prompt && "Never ring for spin" in prompt -> "$standups|SKIP"
                 "Antibiotics" in prompt -> "no rule|NONE"
+                "Spin class" in prompt -> if (standups in prompt) "no rule|NONE" else "Never ring for spin|SKIP"
                 else -> "$standups|SKIP"
             }
         }
-        val inputs = listOf(input("a", "Antibiotics"), input("b", "Daily standup"), input("c", "Garbled"))
-        val decisions = SmartArming.run(inputs, emptyList(), listOf(standups, "Always ring for flights"), model)
+        val inputs = listOf(input("a", "Antibiotics"), input("b", "Daily standup"), input("c", "Garbled"), input("d", "Spin class"))
+        val decisions = SmartArming.run(inputs, emptyList(), listOf(standups, "Never ring for spin"), model)
         assertEquals("the usual question decides", "health", decisions["a"]?.reason)
-        assertEquals(false, decisions["b"]?.arm)
+        assertEquals(standups, decisions["b"]?.reason)
         assertNull("the default alarm rings", decisions["c"])
+        assertEquals("the other rules are asked without the wrong one", "Never ring for spin", decisions["d"]?.reason)
     }
 
     @Test fun aRuleWrittenOutWithAWordChangedStillCounts() {

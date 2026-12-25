@@ -130,7 +130,7 @@ handles update checks.
   you when a calendar change moves or drops an armed alarm.
 - **Smart arming (experimental, off by default).** An on-device language model decides
   which events ring, whatever the default alarm is: Apple's Foundation Models on iPhone, a fine-tuned Gemma 3 1B on Android.
-  On iPhone, add your own rules in plain words (“never ring for lunch”). Each event shows its reason, your own choices win, and an event it has not checked keeps the
+  Add your own rules in plain words (“never ring for lunch”). Each event shows its reason, your own choices win, and an event it has not checked keeps the
   default alarm.
 - **Next alarm widget.** Home and Lock Screen on iPhone, home screen on Android.
 - **Five original alarm sounds**, or the phone's own alarm tone on Android.

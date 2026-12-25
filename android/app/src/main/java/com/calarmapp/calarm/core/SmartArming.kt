@@ -159,6 +159,9 @@ object SmartArming {
         "Answer with the rule, a | and ARM if it says to ring or SKIP if it says not to. " +
         "If no rule is about this event, answer no rule|NONE."
 
+    /** Each round is up to two questions, about a second each on a fast machine. */
+    private const val RULE_CHECK_ROUNDS = 3
+
     // Applying decisions
 
     fun effect(hasUserChoice: Boolean, isDeclined: Boolean, enabled: Boolean, decision: SmartArmingDecision?): SmartArmingEffect = when {
@@ -447,15 +450,23 @@ object SmartArming {
 
     /**
      * Which rule is about [input]. From a list, the model at times picks a rule about something
-     * else, so one that would silence the event is asked about again on its own and must hold.
+     * else, so one that would silence the event is asked about again on its own. If it does not
+     * hold, the others are asked without it: the right one may be among them.
      */
     private suspend fun checkRules(input: SmartArmingInput, rules: List<String>, model: SmartArmingModel, timeoutMillis: Long): RuleCheck? {
-        if (rules.isEmpty()) return RuleCheck(null, false)
-        val check = ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, rules), timeoutMillis)?.let { parseCheck(it, rules) }
-        if (check?.rule == null || check.arm || rules.size == 1) return check
-        val alone = listOf(check.rule)
-        val again = ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, alone), timeoutMillis)?.let { parseCheck(it, alone) } ?: return null
-        return if (again.rule != null && !again.arm) check else RuleCheck(null, false)
+        suspend fun check(some: List<String>) =
+            ask(model, CHECK_INSTRUCTIONS, checkPrompt(input, some), timeoutMillis)?.let { parseCheck(it, some) }
+
+        var left = rules
+        repeat(RULE_CHECK_ROUNDS) {
+            if (left.isEmpty()) return RuleCheck(null, false)
+            val picked = check(left) ?: return null
+            if (picked.rule == null || picked.arm || left.size == 1) return picked
+            val alone = check(listOf(picked.rule)) ?: return null
+            if (alone.rule != null && !alone.arm) return picked
+            left = left - picked.rule
+        }
+        return RuleCheck(null, false)
     }
 
     private suspend fun ask(model: SmartArmingModel, instructions: String, prompt: String, timeoutMillis: Long): String? = try {

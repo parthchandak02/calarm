@@ -7,6 +7,7 @@ import re
 import unittest
 
 import compare
+import rules_eval
 import smart_arming as sa
 
 
@@ -107,6 +108,13 @@ class SameRulesTests(unittest.TestCase):
         self.assertEqual(sa.parse_check("No ring for gym or yoga|SKIP", gym), (gym[1], "SKIP"))
         self.assertEqual(sa.parse_check("Never ring for flights|SKIP", gym), (None, "NONE"))
         self.assertIsNone(sa.parse_check("I think so", rules))
+
+    def test_check_rules_tries_the_others(self):
+        rules = ["No standups", "Never ring for spin"]
+        answers = {2: "No standups|SKIP", "No standups": "no rule|NONE", "Never ring for spin": "Never ring for spin|SKIP"}
+        ask = lambda event: answers[event["rules"][0]]
+        self.assertEqual(rules_eval.check_rules({"rules": rules}, ask, answers[2])[0], "SKIP")
+        self.assertEqual(rules_eval.check_rules({"rules": rules[:1]}, ask, "no rule|NONE")[0], "NONE")
 
     def test_swift_rules(self):
         self.assertIn('return instructions + "\\nThe person\'s own rules come before everything above:\\n" + rules.map { "- \\($0)" }',
