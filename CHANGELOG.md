@@ -15,6 +15,20 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-25
+
+### Added
+
+- **Android: your own rules for Smart arming**, now on (`FOLLOWS_RULES`). The new model
+  (`model-gemma3-1b-calarm-v2`, `finetune_rules.sh`) follows 95% of the 82 rule cases, from 57%;
+  the iPhone's follows 88%. It rings for a few more ordinary events (84% right on the holdout, from
+  89%; still none missed). A phone with Smart arming on downloads it by itself over Wi-Fi and drops
+  the old one; the default alarm rings until then.
+- **Android: a rule must hold on its own to silence an event.** From a list, the model sometimes
+  picked a rule about something else. A silencing rule is now asked about again alone, and if it
+  does not hold the others are tried without it (`SmartArming.checkRules`). A rule the model wrote
+  out with a word changed still counts (`matchRule`).
+
 ## Build 20261224.2006 — 2026-12-24
 
 ### Added

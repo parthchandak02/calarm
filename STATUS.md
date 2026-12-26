@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-24** — update this date whenever you change this file.
+**Last updated: 2026-12-25** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -48,7 +48,8 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 
 **Smart arming rules (1.0.6).** iPhone: to check on device: add "Never ring for ClassPass"
 in Settings → Alarms and see that event turn off within a minute and the rest keep their alarms.
-Android: hidden until the retrained model is published (`FOLLOWS_RULES`, `finetune_rules.sh`).
+Android: the same check, after the new model has downloaded over Wi-Fi (576 MB, by itself if Smart
+arming is on). It rings a few more ordinary events than the last one did (lunch, a retro).
 
 **Less text (1.0.6, PR stacked on the code review's).** Not yet seen on a phone: check that most
 Smart arming reasons fit on one line in the schedule at the owner's text size.
@@ -258,13 +259,13 @@ features or redesign until Gate 1 has data.
   Since 1.0.5 (owner, 2026-12-24) the on-device LLM decides for every event the user has not set,
   whatever the default alarm is: a wrong "no" is now a silent meeting. Fail-open limits are in
   `SmartArming.swift` and the CHANGELOG. iPhone: Apple Foundation Models. Android: CALarm's fine-tuned Gemma 3 1B
-  from the repo release `model-gemma3-1b-calarm-v1` (576 MB, SHA-256 in
+  from the repo release `model-gemma3-1b-calarm-v2` (576 MB, SHA-256 in
   `SmartArmingModelSource`). Owner's rules: LLM only, no keyword rules; same answers on both
-  platforms (holdout agreement 84%, kappa 0.56; see `scripts/smart-arming-eval/results/report.md`).
+  platforms (scores in `scripts/smart-arming-eval/results/report-holdout.md`).
   To check on device: turn it on with a default alarm set, confirm the download on
   Android, rows show a sparkle and the reason ("left off: …" when silenced), arming a left-off
   event by hand sticks, turning it off brings the default alarms back, S10e speed (1.6 s/event on the Mac CPU). Retrain with
-  `scripts/smart-arming-eval/finetune.sh` when the shared rules change.
+  `scripts/smart-arming-eval/finetune.sh`, then `finetune_rules.sh`, when the shared rules change.
 - **Merged 2026-12-13 in PR 27 (not yet on a phone; Mac mini: iOS 432 tests, Android 221 tests, builds and lint pass):** ring again if unanswered (iOS: a backup alarm at
   ring + 3 + N min for the 8 soonest rings, cancelled by Stop/Snooze; Android: 3-min ring then one
   re-ring), arm every occurrence (`calarm.seriesOverrides`), Next alarm widget (iOS adds the App

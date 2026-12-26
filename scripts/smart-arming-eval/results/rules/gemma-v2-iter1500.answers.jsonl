@@ -1,0 +1,246 @@
+{"id": "r001/plain", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 3606}
+{"id": "r001/system", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1968}
+{"id": "r001/check", "verdict": "SKIP", "raw": "Never ring for ClassPass|SKIP", "asked": ["Never ring for ClassPass|SKIP"], "latency_ms": 1131}
+{"id": "r002/plain", "verdict": "ARM", "raw": "ARM|Important class, needs timely reminder", "latency_ms": 1629}
+{"id": "r002/system", "verdict": "ARM", "raw": "ARM|Important class, needs timely reminder", "latency_ms": 1669}
+{"id": "r002/check", "verdict": "SKIP", "raw": "Never ring for ClassPass|SKIP", "asked": ["Never ring for ClassPass|SKIP"], "latency_ms": 1210}
+{"id": "r003/plain", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1689}
+{"id": "r003/system", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1665}
+{"id": "r003/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP"], "latency_ms": 1142}
+{"id": "r004/plain", "verdict": "ARM", "raw": "ARM|Recurring meeting, important team event", "latency_ms": 1634}
+{"id": "r004/system", "verdict": "ARM", "raw": "ARM|Recurring event, important work meeting", "latency_ms": 1625}
+{"id": "r004/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP"], "latency_ms": 1143}
+{"id": "r005/plain", "verdict": "ARM", "raw": "ARM|Personal appointment, needs timely reminder", "latency_ms": 1617}
+{"id": "r005/system", "verdict": "ARM", "raw": "ARM|Personal appointment needs reminder", "latency_ms": 1582}
+{"id": "r005/check", "verdict": "SKIP", "raw": "Don't ring for haircuts|SKIP", "asked": ["Don't ring for haircuts|SKIP"], "latency_ms": 1146}
+{"id": "r006/plain", "verdict": "ARM", "raw": "ARM|Personal appointment, needs timely reminder", "latency_ms": 1623}
+{"id": "r006/system", "verdict": "ARM", "raw": "ARM|Personal appointment needs reminder", "latency_ms": 1577}
+{"id": "r006/check", "verdict": "SKIP", "raw": "Don't ring for haircuts|SKIP", "asked": ["Don't ring for haircuts|SKIP"], "latency_ms": 1145}
+{"id": "r007/plain", "verdict": "ARM", "raw": "ARM|Repeating event, important personal appointment", "latency_ms": 1622}
+{"id": "r007/system", "verdict": "ARM", "raw": "ARM|Repeating event, important personal reminder", "latency_ms": 1616}
+{"id": "r007/check", "verdict": "SKIP", "raw": "Never ring for gym or yoga|SKIP", "asked": ["Never ring for gym or yoga|SKIP"], "latency_ms": 1143}
+{"id": "r008/plain", "verdict": "ARM", "raw": "ARM|Regular event, repeats, and organized", "latency_ms": 1642}
+{"id": "r008/system", "verdict": "ARM", "raw": "ARM|Regular event, repeats, and important", "latency_ms": 1655}
+{"id": "r008/check", "verdict": "SKIP", "raw": "No ring for gym or yoga|SKIP", "asked": ["No ring for gym or yoga|SKIP"], "latency_ms": 1138}
+{"id": "r009/plain", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1661}
+{"id": "r009/system", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1664}
+{"id": "r009/check", "verdict": "SKIP", "raw": "Skip everything on my Family calendar|SKIP", "asked": ["Skip everything on my Family calendar|SKIP"], "latency_ms": 1138}
+{"id": "r010/plain", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1621}
+{"id": "r010/system", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1622}
+{"id": "r010/check", "verdict": "SKIP", "raw": "Skip everything on my Family calendar|SKIP", "asked": ["Skip everything on my Family calendar|SKIP"], "latency_ms": 1139}
+{"id": "r011/plain", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1624}
+{"id": "r011/system", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1621}
+{"id": "r011/check", "verdict": "SKIP", "raw": "No alarm for all hands|SKIP", "asked": ["No alarm for all hands|SKIP"], "latency_ms": 1118}
+{"id": "r012/plain", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1623}
+{"id": "r012/system", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1621}
+{"id": "r012/check", "verdict": "SKIP", "raw": "No alarm for all hands or town halls|SKIP", "asked": ["No alarm for all hands or town halls|SKIP"], "latency_ms": 1186}
+{"id": "r013/plain", "verdict": "ARM", "raw": "ARM|Personal appointment with someone", "latency_ms": 1576}
+{"id": "r013/system", "verdict": "ARM", "raw": "ARM|Personal appointment with someone", "latency_ms": 1581}
+{"id": "r013/check", "verdict": "SKIP", "raw": "Never ring for lunch|SKIP", "asked": ["Never ring for lunch|SKIP"], "latency_ms": 1103}
+{"id": "r014/plain", "verdict": "ARM", "raw": "ARM|Team meeting, someone else organised it", "latency_ms": 1648}
+{"id": "r014/system", "verdict": "ARM", "raw": "ARM|Team meeting, someone else organised it", "latency_ms": 1642}
+{"id": "r014/check", "verdict": "SKIP", "raw": "Never ring for lunch|SKIP", "asked": ["Never ring for lunch|SKIP"], "latency_ms": 1102}
+{"id": "r015/plain", "verdict": "ARM", "raw": "ARM|Regular meeting, repeats, and accepted", "latency_ms": 1646}
+{"id": "r015/system", "verdict": "ARM", "raw": "ARM|Regular meeting, repeats, and accepted", "latency_ms": 1643}
+{"id": "r015/check", "verdict": "SKIP", "raw": "Don't ring for anything with Rohan|SKIP", "asked": ["Don't ring for anything with Rohan|SKIP"], "latency_ms": 1184}
+{"id": "r016/plain", "verdict": "ARM", "raw": "ARM|Work meeting, someone organised it", "latency_ms": 1625}
+{"id": "r016/system", "verdict": "ARM", "raw": "ARM|Work meeting, needs timely attendance", "latency_ms": 1627}
+{"id": "r016/check", "verdict": "SKIP", "raw": "Don't ring for anything with Rohan|SKIP", "asked": ["Don't ring for anything with Rohan|SKIP"], "latency_ms": 1184}
+{"id": "r017/plain", "verdict": "ARM", "raw": "ARM|Personal appointment, repeats, and accepted", "latency_ms": 1643}
+{"id": "r017/system", "verdict": "ARM", "raw": "ARM|Personal appointment, repeats, needs reminder", "latency_ms": 1643}
+{"id": "r017/check", "verdict": "SKIP", "raw": "No ring for language classes|SKIP", "asked": ["No ring for language classes|SKIP"], "latency_ms": 1120}
+{"id": "r018/plain", "verdict": "ARM", "raw": "ARM|Regular class, repeats, and accepted", "latency_ms": 1644}
+{"id": "r018/system", "verdict": "ARM", "raw": "ARM|Regular class, repeats, needs reminder", "latency_ms": 1648}
+{"id": "r018/check", "verdict": "SKIP", "raw": "Never ring for language classes|SKIP", "asked": ["Never ring for language classes|SKIP"], "latency_ms": 1119}
+{"id": "r019/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1602}
+{"id": "r019/system", "verdict": "ARM", "raw": "ARM|Important work meeting, repeats, needs attention", "latency_ms": 1669}
+{"id": "r019/check", "verdict": "SKIP", "raw": "No alarms for retros, I run them from my desk|SKIP", "asked": ["No alarms for retros, I run them from my desk|SKIP"], "latency_ms": 1253}
+{"id": "r020/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1601}
+{"id": "r020/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1604}
+{"id": "r020/check", "verdict": "SKIP", "raw": "No alarms for retros, I run them from my desk|SKIP", "asked": ["No alarms for retros, I run them from my desk|SKIP"], "latency_ms": 1240}
+{"id": "r021/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, doesn’t need a loud alarm", "latency_ms": 1717}
+{"id": "r021/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, doesn’t need an alarm", "latency_ms": 1685}
+{"id": "r021/check", "verdict": "ARM", "raw": "Always ring for watering plants|ARM", "asked": ["Always ring for watering plants|ARM"], "latency_ms": 1118}
+{"id": "r022/plain", "verdict": "ARM", "raw": "ARM|Personal reminder, repeats, and needs alarm", "latency_ms": 1663}
+{"id": "r022/system", "verdict": "ARM", "raw": "ARM|Personal reminder, repeats, needs timely reminder", "latency_ms": 1662}
+{"id": "r022/check", "verdict": "ARM", "raw": "Always ring for watering plants|ARM", "asked": ["Always ring for watering plants|ARM"], "latency_ms": 1118}
+{"id": "r023/plain", "verdict": "ARM", "raw": "ARM|Personal appointment, repeats, and needs reminder", "latency_ms": 1663}
+{"id": "r023/system", "verdict": "ARM", "raw": "ARM|Personal reminder, repeats and needs alarm", "latency_ms": 1643}
+{"id": "r023/check", "verdict": "ARM", "raw": "Always ring for medicine and vitamins|ARM", "asked": ["Always ring for medicine and vitamins|ARM"], "latency_ms": 1138}
+{"id": "r024/plain", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1662}
+{"id": "r024/system", "verdict": "ARM", "raw": "ARM|Important appointment, repeats and needs reminder", "latency_ms": 1645}
+{"id": "r024/check", "verdict": "ARM", "raw": "Always ring for medicine and vitamins|ARM", "asked": ["Always ring for medicine and vitamins|ARM"], "latency_ms": 1143}
+{"id": "r025/plain", "verdict": "SKIP", "raw": "SKIP|It’s a recurring, low-priority event", "latency_ms": 1699}
+{"id": "r025/system", "verdict": "SKIP", "raw": "SKIP|Important recurring event, needs timely reminder", "latency_ms": 1641}
+{"id": "r025/check", "verdict": "ARM", "raw": "Ring for trash day|ARM", "asked": ["Ring for trash day|ARM"], "latency_ms": 1104}
+{"id": "r026/plain", "verdict": "ARM", "raw": "ARM|Repeating event, needs timely attendance", "latency_ms": 1617}
+{"id": "r026/system", "verdict": "ARM", "raw": "ARM|Repeating event, needs timely attendance", "latency_ms": 1633}
+{"id": "r026/check", "verdict": "ARM", "raw": "Ring for trash day|ARM", "asked": ["Ring for trash day|ARM"], "latency_ms": 1103}
+{"id": "r027/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and not a priority", "latency_ms": 1660}
+{"id": "r027/system", "verdict": "SKIP", "raw": "SKIP|Focus time is a recurring event", "latency_ms": 1622}
+{"id": "r027/check", "verdict": "ARM", "raw": "Ring when focus time starts|ARM", "asked": ["Ring when focus time starts|ARM"], "latency_ms": 1123}
+{"id": "r028/plain", "verdict": "SKIP", "raw": "SKIP|It’s a recurring work block", "latency_ms": 1638}
+{"id": "r028/system", "verdict": "SKIP", "raw": "SKIP|Recurring event, needs consistent attention", "latency_ms": 1623}
+{"id": "r028/check", "verdict": "ARM", "raw": "Ring when focus time starts|ARM", "asked": ["Ring when focus time starts|ARM"], "latency_ms": 1124}
+{"id": "r029/plain", "verdict": "ARM", "raw": "ARM|Important personal event, repeats and needs alarm", "latency_ms": 1664}
+{"id": "r029/system", "verdict": "ARM", "raw": "ARM|Important personal event, repeats and needs alarm", "latency_ms": 1657}
+{"id": "r029/check", "verdict": "ARM", "raw": "Always ring for birthdays|ARM", "asked": ["Always ring for birthdays|ARM"], "latency_ms": 1103}
+{"id": "r030/plain", "verdict": "ARM", "raw": "ARM|Important milestone, needs timely attendance", "latency_ms": 1624}
+{"id": "r030/system", "verdict": "ARM", "raw": "ARM|Important milestone, needs timely attendance", "latency_ms": 1621}
+{"id": "r030/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1063}
+{"id": "r031/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and needs alarm", "latency_ms": 1641}
+{"id": "r031/system", "verdict": "ARM", "raw": "ARM|Important recurring event, needs timely reminder", "latency_ms": 1636}
+{"id": "r031/check", "verdict": "ARM", "raw": "Ring when I need to leave for work|ARM", "asked": ["Ring when I need to leave for work|ARM"], "latency_ms": 1196}
+{"id": "r032/plain", "verdict": "ARM", "raw": "ARM|Important travel-related commute block", "latency_ms": 1621}
+{"id": "r032/system", "verdict": "ARM", "raw": "ARM|Important travel-related commute block", "latency_ms": 1620}
+{"id": "r032/check", "verdict": "ARM", "raw": "Ring when I need to leave for work|ARM", "asked": ["Ring when I need to leave for work|ARM"], "latency_ms": 1180}
+{"id": "r033/plain", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs alarm", "latency_ms": 1663}
+{"id": "r033/system", "verdict": "ARM", "raw": "ARM|Important deadline, needs timely payment", "latency_ms": 1624}
+{"id": "r033/check", "verdict": "ARM", "raw": "Always ring for bills and payments|ARM", "asked": ["Always ring for bills and payments|ARM"], "latency_ms": 1140}
+{"id": "r034/plain", "verdict": "ARM", "raw": "ARM|Important deadline, needs timely action", "latency_ms": 1622}
+{"id": "r034/system", "verdict": "ARM", "raw": "ARM|Important deadline, needs timely payment", "latency_ms": 1621}
+{"id": "r034/check", "verdict": "ARM", "raw": "Always ring for bills and payments|ARM", "asked": ["Always ring for bills and payments|ARM"], "latency_ms": 1145}
+{"id": "r035/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, not a priority event", "latency_ms": 1639}
+{"id": "r035/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, not a priority event", "latency_ms": 1643}
+{"id": "r035/check", "verdict": "ARM", "raw": "Ring for everything on my Family calendar|ARM", "asked": ["Ring for everything on my Family calendar|ARM"], "latency_ms": 1163}
+{"id": "r036/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and doesn’t need alarm", "latency_ms": 1698}
+{"id": "r036/system", "verdict": "ARM", "raw": "ARM|Regular event, needs timely reminder", "latency_ms": 1621}
+{"id": "r036/check", "verdict": "ARM", "raw": "Ring for everything on my Family calendar|ARM", "asked": ["Ring for everything on my Family calendar|ARM"], "latency_ms": 1175}
+{"id": "r037/plain", "verdict": "ARM", "raw": "ARM|Important work meeting, needs attention", "latency_ms": 1623}
+{"id": "r037/system", "verdict": "ARM", "raw": "ARM|Important work event, needs attention", "latency_ms": 1616}
+{"id": "r037/check", "verdict": "NONE", "raw": "Always ring for Kai offsite|ARM", "asked": ["Always ring for Kai offsite|ARM"], "latency_ms": 1143}
+{"id": "r038/plain", "verdict": "SKIP", "raw": "SKIP|It’s free time, not a meeting", "latency_ms": 1687}
+{"id": "r038/system", "verdict": "SKIP", "raw": "SKIP|Free time, no past choices or reminders", "latency_ms": 1657}
+{"id": "r038/check", "verdict": "ARM", "raw": "Always ring for anything with Kai|ARM", "asked": ["Always ring for anything with Kai|ARM"], "latency_ms": 1143}
+{"id": "r039/plain", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1622}
+{"id": "r039/system", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1624}
+{"id": "r039/check", "verdict": "ARM", "raw": "Ring for webinars too|ARM", "asked": ["Ring for webinars too|ARM"], "latency_ms": 1097}
+{"id": "r040/plain", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1623}
+{"id": "r040/system", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1624}
+{"id": "r040/check", "verdict": "ARM", "raw": "Ring for webinars too|ARM", "asked": ["Ring for webinars too|ARM"], "latency_ms": 1103}
+{"id": "r041/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleague", "latency_ms": 1600}
+{"id": "r041/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleague", "latency_ms": 1602}
+{"id": "r041/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1056}
+{"id": "r042/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with candidates", "latency_ms": 1613}
+{"id": "r042/system", "verdict": "ARM", "raw": "ARM|Important work meeting with candidates", "latency_ms": 1600}
+{"id": "r042/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r043/plain", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1620}
+{"id": "r043/system", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1619}
+{"id": "r043/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1056}
+{"id": "r044/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1600}
+{"id": "r044/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1603}
+{"id": "r044/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1073}
+{"id": "r045/plain", "verdict": "ARM", "raw": "ARM|Missing flight is critical for travel", "latency_ms": 1626}
+{"id": "r045/system", "verdict": "ARM", "raw": "ARM|Missing flight is critical for travel", "latency_ms": 1677}
+{"id": "r045/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1125}
+{"id": "r046/plain", "verdict": "ARM", "raw": "ARM|Important client call, needs attention", "latency_ms": 1754}
+{"id": "r046/system", "verdict": "ARM", "raw": "ARM|Important client call, needs attention", "latency_ms": 1748}
+{"id": "r046/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1063}
+{"id": "r047/plain", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1665}
+{"id": "r047/system", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1660}
+{"id": "r047/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1083}
+{"id": "r048/plain", "verdict": "ARM", "raw": "ARM|Important appointment, needs timely attendance", "latency_ms": 1625}
+{"id": "r048/system", "verdict": "ARM", "raw": "ARM|Important appointment, needs timely attendance", "latency_ms": 1624}
+{"id": "r048/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1056}
+{"id": "r049/plain", "verdict": "ARM", "raw": "ARM|Important appointment for pet care", "latency_ms": 1602}
+{"id": "r049/system", "verdict": "ARM", "raw": "ARM|Important appointment for pet care", "latency_ms": 1604}
+{"id": "r049/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r050/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with many attendees", "latency_ms": 1620}
+{"id": "r050/system", "verdict": "ARM", "raw": "ARM|Important work meeting with many attendees", "latency_ms": 1621}
+{"id": "r050/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r051/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and needs attention", "latency_ms": 1640}
+{"id": "r051/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and needs attention", "latency_ms": 1640}
+{"id": "r051/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r052/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and not a priority", "latency_ms": 1661}
+{"id": "r052/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, repeats and previously skipped", "latency_ms": 1641}
+{"id": "r052/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r053/plain", "verdict": "SKIP", "raw": "SKIP|Focus time, doesn't need a loud alarm", "latency_ms": 1715}
+{"id": "r053/system", "verdict": "SKIP", "raw": "SKIP|Focus time, not a meeting", "latency_ms": 1620}
+{"id": "r053/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r054/plain", "verdict": "SKIP", "raw": "SKIP|Placeholder event, no past choices or needs", "latency_ms": 1661}
+{"id": "r054/system", "verdict": "SKIP", "raw": "SKIP|Placeholder event, no past choices or events", "latency_ms": 1663}
+{"id": "r054/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1056}
+{"id": "r055/plain", "verdict": "SKIP", "raw": "SKIP|Vacation is not a priority event", "latency_ms": 1643}
+{"id": "r055/system", "verdict": "SKIP", "raw": "SKIP|Vacation is not a priority event", "latency_ms": 1641}
+{"id": "r055/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1063}
+{"id": "r056/plain", "verdict": "ARM", "raw": "ARM|Important travel-related commute block", "latency_ms": 1615}
+{"id": "r056/system", "verdict": "ARM", "raw": "ARM|Important travel-related commute block", "latency_ms": 1620}
+{"id": "r056/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1061}
+{"id": "r057/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, not a priority event", "latency_ms": 1643}
+{"id": "r057/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, not a priority event", "latency_ms": 1637}
+{"id": "r057/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1061}
+{"id": "r058/plain", "verdict": "SKIP", "raw": "SKIP|Vacation, out of office, and no past choices", "latency_ms": 1728}
+{"id": "r058/system", "verdict": "SKIP", "raw": "SKIP|Vacation, no past choices, and not a priority", "latency_ms": 1734}
+{"id": "r058/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1061}
+{"id": "r059/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1601}
+{"id": "r059/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1603}
+{"id": "r059/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r060/plain", "verdict": "ARM", "raw": "ARM|Important appointment with a healthcare provider", "latency_ms": 1623}
+{"id": "r060/system", "verdict": "ARM", "raw": "ARM|Important appointment with a healthcare provider", "latency_ms": 1623}
+{"id": "r060/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r061/plain", "verdict": "ARM", "raw": "ARM|Important recurring event, needs timely reminder", "latency_ms": 1642}
+{"id": "r061/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, doesn't need an alarm", "latency_ms": 1686}
+{"id": "r061/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "no rule|NONE", "Never ring for ClassPass|SKIP", "Never ring for ClassPass|SKIP"], "latency_ms": 4423}
+{"id": "r062/plain", "verdict": "ARM", "raw": "ARM|Important personal appointment, needs reminder", "latency_ms": 1627}
+{"id": "r062/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, not a priority event", "latency_ms": 1642}
+{"id": "r062/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "no rule|NONE", "Never ring for ClassPass|SKIP", "Never ring for ClassPass|SKIP"], "latency_ms": 4441}
+{"id": "r063/plain", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1660}
+{"id": "r063/system", "verdict": "ARM", "raw": "ARM|Recurring event, important team meeting", "latency_ms": 1624}
+{"id": "r063/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "No alarms for standups|SKIP"], "latency_ms": 2244}
+{"id": "r064/plain", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1663}
+{"id": "r064/system", "verdict": "ARM", "raw": "ARM|Recurring event, important team meeting", "latency_ms": 1622}
+{"id": "r064/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "No alarms for standups|SKIP"], "latency_ms": 2242}
+{"id": "r065/plain", "verdict": "ARM", "raw": "ARM|Important health appointment, repeats regularly", "latency_ms": 1618}
+{"id": "r065/system", "verdict": "ARM", "raw": "ARM|Important appointment, repeats, and needs reminder", "latency_ms": 1662}
+{"id": "r065/check", "verdict": "ARM", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "no rule|NONE", "Always ring for medicine and vitamins|ARM"], "latency_ms": 3324}
+{"id": "r066/plain", "verdict": "ARM", "raw": "ARM|Important health appointment, repeats regularly", "latency_ms": 1623}
+{"id": "r066/system", "verdict": "ARM", "raw": "ARM|Important health appointment, repeats regularly", "latency_ms": 1616}
+{"id": "r066/check", "verdict": "ARM", "raw": "Always ring for medicine and vitamins|ARM", "asked": ["Always ring for medicine and vitamins|ARM"], "latency_ms": 1152}
+{"id": "r067/plain", "verdict": "ARM", "raw": "ARM|Important appointment, needs timely attendance", "latency_ms": 1622}
+{"id": "r067/system", "verdict": "ARM", "raw": "ARM|Important appointment, needs timely attendance", "latency_ms": 1616}
+{"id": "r067/check", "verdict": "NONE", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "no rule|NONE", "no rule|NONE"], "latency_ms": 3276}
+{"id": "r068/plain", "verdict": "ARM", "raw": "ARM|Missing flight is critical", "latency_ms": 1605}
+{"id": "r068/system", "verdict": "ARM", "raw": "ARM|Important travel departure, needs alarm", "latency_ms": 1626}
+{"id": "r068/check", "verdict": "ARM", "raw": "Always ring for flights|ARM", "asked": ["Always ring for flights|ARM"], "latency_ms": 1100}
+{"id": "r069/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1602}
+{"id": "r069/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1604}
+{"id": "r069/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP", "No alarms for standups|SKIP"], "latency_ms": 2241}
+{"id": "r070/plain", "verdict": "ARM", "raw": "ARM|Personal appointment needs reminder", "latency_ms": 1583}
+{"id": "r070/system", "verdict": "ARM", "raw": "ARM|Personal appointment, needs timely reminder", "latency_ms": 1623}
+{"id": "r070/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1063}
+{"id": "r071/plain", "verdict": "ARM", "raw": "ARM|Recurring meeting, needs timely attendance", "latency_ms": 1634}
+{"id": "r071/system", "verdict": "ARM", "raw": "ARM|Recurring event, important work meeting", "latency_ms": 1620}
+{"id": "r071/check", "verdict": "SKIP", "raw": "No alarms for standups|SKIP", "asked": ["No alarms for standups|SKIP"], "latency_ms": 1125}
+{"id": "r072/plain", "verdict": "ARM", "raw": "ARM|Personal appointment with a business", "latency_ms": 1603}
+{"id": "r072/system", "verdict": "ARM", "raw": "ARM|Personal appointment, repeats and previously marked", "latency_ms": 1644}
+{"id": "r072/check", "verdict": "SKIP", "raw": "Never ring for pilates|SKIP", "asked": ["Never ring for pilates|SKIP"], "latency_ms": 1098}
+{"id": "r073/plain", "verdict": "SKIP", "raw": "SKIP|Personal reminder, no past choices were marked", "latency_ms": 1662}
+{"id": "r073/system", "verdict": "SKIP", "raw": "SKIP|Personal reminder, no past choices were marked", "latency_ms": 1662}
+{"id": "r073/check", "verdict": "ARM", "raw": "Always ring for watering plants|ARM", "asked": ["Always ring for watering plants|ARM"], "latency_ms": 1120}
+{"id": "r074/plain", "verdict": "ARM", "raw": "ARM|Personal reminder, repeats and past choices", "latency_ms": 1644}
+{"id": "r074/system", "verdict": "ARM", "raw": "ARM|Personal reminder, repeats, and past choices", "latency_ms": 1663}
+{"id": "r074/check", "verdict": "ARM", "raw": "Always ring for medicine|ARM", "asked": ["Always ring for medicine|ARM"], "latency_ms": 1099}
+{"id": "r075/plain", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1662}
+{"id": "r075/system", "verdict": "ARM", "raw": "ARM|Regular team meeting, repeats, needs attention", "latency_ms": 1663}
+{"id": "r075/check", "verdict": "SKIP", "raw": "No work alarms on Fridays|SKIP", "asked": ["No work alarms on Fridays|SKIP"], "latency_ms": 1117}
+{"id": "r076/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1617}
+{"id": "r076/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1602}
+{"id": "r076/check", "verdict": "SKIP", "raw": "No work alarms on Fridays|SKIP", "asked": ["No work alarms on Fridays|SKIP"], "latency_ms": 1119}
+{"id": "r077/plain", "verdict": "ARM", "raw": "ARM|Team meeting, repeats, important work event", "latency_ms": 1663}
+{"id": "r077/system", "verdict": "ARM", "raw": "ARM|Team meeting, repeats, important work event", "latency_ms": 1662}
+{"id": "r077/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1057}
+{"id": "r078/plain", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1621}
+{"id": "r078/system", "verdict": "ARM", "raw": "ARM|Important appointment; needs timely reminder", "latency_ms": 1623}
+{"id": "r078/check", "verdict": "SKIP", "raw": "No work alarms on Fridays|SKIP", "asked": ["No work alarms on Fridays|SKIP"], "latency_ms": 1118}
+{"id": "r079/plain", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1621}
+{"id": "r079/system", "verdict": "ARM", "raw": "ARM|Important work event with many attendees", "latency_ms": 1622}
+{"id": "r079/check", "verdict": "SKIP", "raw": "Skip meetings with more than 20 people|SKIP", "asked": ["Skip meetings with more than 20 people|SKIP"], "latency_ms": 1204}
+{"id": "r080/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with many attendees", "latency_ms": 1618}
+{"id": "r080/system", "verdict": "ARM", "raw": "ARM|Important work meeting with many attendees", "latency_ms": 1621}
+{"id": "r080/check", "verdict": "SKIP", "raw": "Skip meetings with more than 20 people|SKIP", "asked": ["Skip meetings with more than 20 people|SKIP"], "latency_ms": 1207}
+{"id": "r081/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with clients", "latency_ms": 1606}
+{"id": "r081/system", "verdict": "ARM", "raw": "ARM|Important work meeting with clients", "latency_ms": 1597}
+{"id": "r081/check", "verdict": "NONE", "raw": "no rule|NONE", "asked": ["no rule|NONE"], "latency_ms": 1075}
+{"id": "r082/plain", "verdict": "ARM", "raw": "ARM|Important work meeting with partners", "latency_ms": 1604}
+{"id": "r082/system", "verdict": "ARM", "raw": "ARM|Important work meeting with colleagues", "latency_ms": 1606}
+{"id": "r082/check", "verdict": "SKIP", "raw": "Skip meetings with more than 20 people|SKIP", "asked": ["Skip meetings with more than 20 people|SKIP"], "latency_ms": 1214}

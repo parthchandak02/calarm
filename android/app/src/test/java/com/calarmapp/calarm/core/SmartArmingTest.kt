@@ -193,7 +193,33 @@ class SmartArmingTest {
         assertEquals("appointment", decisions["b"]?.reason)
         assertNull("the default alarm rings", decisions["c"])
         assertEquals(SmartArming.rulesKey(rules), decisions["a"]?.rulesKey)
-        assertEquals(listOf(SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS), asked)
+        assertEquals(listOf(SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS, SmartArming.INSTRUCTIONS, SmartArming.CHECK_INSTRUCTIONS), asked)
+    }
+
+    @Test fun aSkipPickedFromSeveralRulesMustHoldOnItsOwn() = runBlocking {
+        val standups = "No alarms for standups"
+        val model = SmartArmingModel { instructions, prompt ->
+            when {
+                instructions == SmartArming.INSTRUCTIONS -> "ARM|health"
+                "Garbled" in prompt -> "hmm"
+                standups in prompt && "Never ring for spin" in prompt -> "$standups|SKIP"
+                "Antibiotics" in prompt -> "no rule|NONE"
+                "Spin class" in prompt -> if (standups in prompt) "no rule|NONE" else "Never ring for spin|SKIP"
+                else -> "$standups|SKIP"
+            }
+        }
+        val inputs = listOf(input("a", "Antibiotics"), input("b", "Daily standup"), input("c", "Garbled"), input("d", "Spin class"))
+        val decisions = SmartArming.run(inputs, emptyList(), listOf(standups, "Never ring for spin"), model)
+        assertEquals("the usual question decides", "health", decisions["a"]?.reason)
+        assertEquals(standups, decisions["b"]?.reason)
+        assertNull("the default alarm rings", decisions["c"])
+        assertEquals("the other rules are asked without the wrong one", "Never ring for spin", decisions["d"]?.reason)
+    }
+
+    @Test fun aRuleWrittenOutWithAWordChangedStillCounts() {
+        val rules = listOf("Always ring for flights", "Never ring for gym or yoga")
+        assertEquals(SmartArming.RuleCheck(rules[1], false), SmartArming.parseCheck("No ring for gym or yoga|SKIP", rules))
+        assertEquals(SmartArming.RuleCheck(null, false), SmartArming.parseCheck("Never ring for flights|SKIP", rules))
     }
 
     @Test fun aRuleTheUserNeverWroteIsNoRule() {

@@ -11,7 +11,9 @@ Variants:
   user    the rules in the prompt, between the past choices and the question
   system  the rules at the end of the instructions: what the iPhone app sends
   check   ask first which rule is about the event; only NONE goes on to the normal prompt, so an
-          event no rule is about gets the answer it always got: what the Android app does
+          event no rule is about gets the answer it always got. A SKIP picked from several rules
+          is asked again with that rule alone; if it does not hold, the others are asked without it:
+          what the Android app does
   plain   no rules at all: how much of the score the model gets without them
 """
 
@@ -56,9 +58,30 @@ def write_requests(platform):
 def verdict(request_id, raw, events):
     event_id, variant = request_id.split("/")
     if variant == "check":
-        return sa.parse_check(raw, events[event_id]["rules"])
+        parsed = sa.parse_check(raw, events[event_id]["rules"])
+        return parsed and parsed[1]
     parsed = sa.parse(raw)
     return None if parsed is None else "ARM" if parsed[0] else "SKIP"
+
+
+def check_rules(event, ask, raw, rounds=3):
+    """`SmartArming.checkRules` on Android, given the answer to its first question: (verdict, every answer)."""
+    left, asked = event["rules"], [raw]
+    for _ in range(rounds):
+        if not left:
+            break
+        if raw is None:
+            raw = ask({**event, "rules": left})
+            asked.append(raw)
+        picked = sa.parse_check(raw, left)
+        if picked is None or picked[1] != "SKIP" or len(left) == 1:
+            return picked and picked[1], asked
+        asked.append(ask({**event, "rules": [picked[0]]}))
+        alone = sa.parse_check(asked[-1], [picked[0]])
+        if alone is None or alone[1] == "SKIP":
+            return alone and "SKIP", asked
+        left, raw = [rule for rule in left if rule != picked[0]], None
+    return "NONE", asked
 
 
 def run_gemma(model, name):
@@ -70,8 +93,13 @@ def run_gemma(model, name):
     for r in map(json.loads, open(os.path.join(OUT, "gemma.requests.jsonl"), encoding="utf-8")):
         start = time.monotonic()
         raw = respond([{"role": "system", "content": r["instructions"]}, {"role": "user", "content": r["prompt"]}], 20)
-        rows.append({"id": r["id"], "verdict": verdict(r["id"], raw, events), "raw": raw,
-                     "latency_ms": int((time.monotonic() - start) * 1000)})
+        row = {"id": r["id"], "verdict": verdict(r["id"], raw, events), "raw": raw}
+        event = events[r["id"].split("/")[0]]
+        if r["id"].endswith("/check"):
+            ask = lambda event: respond([{"role": "system", "content": sa.CHECK_INSTRUCTIONS},
+                                         {"role": "user", "content": sa.check_prompt(event)}], 20)
+            row["verdict"], row["asked"] = check_rules(event, ask, raw)
+        rows.append({**row, "latency_ms": int((time.monotonic() - start) * 1000)})
         print(r["id"], rows[-1]["verdict"], raw.strip()[:70], flush=True)
     sa.write_jsonl(os.path.join(OUT, f"{name}.answers.jsonl"), rows)
 

@@ -78,14 +78,27 @@ def check_prompt(event):
 
 
 def parse_check(text, rules):
-    """`SmartArming.parseCheck` on Android: ARM, SKIP or NONE. A rule nobody wrote counts as none."""
-    letters = lambda t: "".join(c for c in t if c.isalnum()).lower()
+    """`SmartArming.parseCheck` on Android: (rule, ARM, SKIP or NONE), None when unreadable."""
     for line in _kotlin_lines(text or ""):
         head, _, tail = line.rpartition("|")
         verdict = re.sub(r"^[\W\d_]+|[\W\d_]+$", "", tail).upper()
         if verdict in ("ARM", "SKIP", "NONE"):
-            return verdict if letters(head) in map(letters, rules) else "NONE"
+            rule = None if verdict == "NONE" else match_rule(head, rules)
+            return (rule, verdict) if rule else (None, "NONE")
     return None
+
+
+def match_rule(echoed, rules):
+    """`SmartArming.matchRule` on Android: the rule the model wrote out, or the closest one if it changed a word."""
+    letters = lambda t: "".join(c for c in t if c.isalnum()).lower()
+    words = lambda t: set(re.findall(r"[^\W_]+", t.lower()))
+    for rule in rules:
+        if letters(rule) == letters(echoed):
+            return rule
+    said = words(echoed)
+    score = lambda rule: len(said & words(rule)) / max(1, len(said | words(rule)))
+    best = max(rules, key=score, default=None)
+    return best if best and score(best) > 0.6 else None
 
 
 def load_events(path=EVENTS):

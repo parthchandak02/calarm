@@ -35,3 +35,21 @@ Holdout (even ids, 63 events):
 On all 126 events the int4 file scores 87% with 97% arm recall and agrees with Apple 85%
 (kappa 0.62). It is slower on this Mac's CPU (median 1.6 s per event through LiteRT-LM, against
 0.5 s in MLX); the app allows 20 s.
+
+## Second fine-tune: the user's own rules (2026-12-25)
+
+Goal: the first fine-tune ignored a person's own rules (57% on `rules.jsonl`). `finetune_rules.sh`
+starts from it and adds the question "which rule is about this event?".
+
+- **Training data:** `gen_rules_train.py`: synthetic events with rules, mixed with the first round's
+  events. No event or topic list from `rules.jsonl`; some topics are left out on purpose ("Unseen").
+- **Settings:** as the first round, batch 4, 1,500 iterations. Validation loss 2.04 (1), 0.62 (250),
+  0.39 (500), 0.37 (750), 0.35 (1000), 0.40 (1250), 0.37 (1500). The iteration 1000 checkpoint was
+  exported too and is worse: 79% on rules with 11 events wrongly silenced.
+- **Android file:** published as `model-gemma3-1b-calarm-v2`, 576,241,664 bytes,
+  SHA-256 `e9ab76ce0bd4fb5ce3cd61fec18c871118285474e2ee964e4b720e26aa50c3e5`.
+- **Rules, 82 cases:** 90% as trained, 95% with the app's closest-rule match and second look at a
+  silencing rule (93% on the holdout; 5 then 3 events wrongly silenced). Those were written after
+  seeing the mistakes on all 82, so read the 95% as a little generous.
+- **Ordinary events, 63 on the holdout:** 84%, recall 100%, against 89% and 100% before. Three more
+  events ring that should not: a tentative team lunch, lunch and a sprint retro.

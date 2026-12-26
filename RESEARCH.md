@@ -452,7 +452,7 @@ because the platform differs (evidence: Android API reference reading, not devic
   [Model card](https://huggingface.co/litert-community/Gemma3-1B-IT)
   **What the app ships instead (2026-12-12):** CALarm's own fine-tune, converted from the
   ungated `unsloth/gemma-3-1b-it` copy (same byte size and tokenizer as Google's), int4, 576 MB,
-  re-hosted with the Gemma terms on the repo's prerelease `model-gemma3-1b-calarm-v1`. GitHub
+  re-hosted with the Gemma terms on the repo's prerelease (`model-gemma3-1b-calarm-v2` since 2026-12-25). GitHub
   release downloads support HTTP range requests, which the resumable download relies on.
 
 ## Android widgets (Glance, checked 2026-12-13)
@@ -1043,7 +1043,10 @@ Jev is closed and cloud-only. Apple's model on macOS refused everything with err
 the 20 events no rule is about all kept their answer. As a separate "does a rule apply?" question it
 fell to 78% and silenced more. Weakest: a person ("Rohan") and a day ("Fridays"). It refused 5 of
 328 prompts (pills, a medicine), which leaves the default alarm. CALarm's Gemma 3 1B fine-tune of
-2026-12-12 follows 50 to 57% however asked, the same as with no rules at all.
+2026-12-12 follows 50 to 57% however asked, the same as with no rules at all. Fine-tuned further on
+matching a rule to an event it reaches 95% (93% on the holdout) when asked first which rule applies, with a second look at a rule that silences.
+The cost: 84% on the 63 ordinary holdout events, from 89%, all of it extra alarms and none missed.
+Validation loss misled here: it was lowest at iteration 1000, which scored 79% on rules to 1500's 90%.
 
 **`NLEmbedding` is measurably unfit for this app.** Run against the live framework —
 English sentence embeddings, distance 0–2, lower is more similar:

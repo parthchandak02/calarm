@@ -7,18 +7,19 @@ import java.util.Locale
 /**
  * The model Android's smart arming runs: CALarm's fine-tune of Gemma 3 1B instruct, int4, as a
  * LiteRT-LM file. It is not in the APK; Settings downloads it once when the user turns smart
- * arming on, from the `model-gemma3-1b-calarm-v1` release of this repo, and loads it only if its
+ * arming on, from the `model-gemma3-1b-calarm-v2` release of this repo, and loads it only if its
  * SHA-256 matches [SHA256]. The fine-tune and its scores are in scripts/smart-arming-eval/
- * (`finetune.sh`, results/finetune.md). Gemma is provided under and subject to the Gemma Terms of
+ * (`finetune.sh`, then `finetune_rules.sh`; results/finetune.md). Gemma is provided under and subject to the Gemma Terms of
  * Use found at gemma.ai/resources/terms; the release carries the notice and a copy of the terms.
  */
 object SmartArmingModelSource {
-    const val URL = "https://github.com/parthchandak02/calarm/releases/download/model-gemma3-1b-calarm-v1/calarm-smart-arming-gemma3-1b-int4.litertlm"
-    const val SHA256 = "afaa1e5de3060a09b35282dc7e2e350f14fba74edd00f17b736d970d84067138"
-    const val FILE_NAME = "calarm-smart-arming-gemma3-1b-int4.litertlm"
+    const val URL = "https://github.com/parthchandak02/calarm/releases/download/model-gemma3-1b-calarm-v2/calarm-smart-arming-gemma3-1b-v2-int4.litertlm"
+    const val SHA256 = "e9ab76ce0bd4fb5ce3cd61fec18c871118285474e2ee964e4b720e26aa50c3e5"
+    /** New with every model, so a phone holding the last one downloads this one. */
+    const val FILE_NAME = "calarm-smart-arming-gemma3-1b-v2-int4.litertlm"
 
-    /** This model ignores the user's own rules (57% on rules_eval.py), so Settings does not offer them yet. */
-    const val FOLLOWS_RULES = false
+    /** Settings offers the user's own rules only for a model that follows them (rules_eval.py): v1 did not. */
+    const val FOLLOWS_RULES = true
 
     /** The release file's exact size; shown before the download starts. */
     const val APPROX_BYTES = 576_241_664L
