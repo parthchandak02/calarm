@@ -1,6 +1,6 @@
 # Status: where the project stands and what comes next
 
-**Last updated: 2026-12-25** — update this date whenever you change this file.
+**Last updated: 2026-12-27** — update this date whenever you change this file.
 
 This is the living "pick up where the last agent left off" document. If you are starting a
 session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
@@ -78,8 +78,12 @@ device: disconnect Google and see its alarms go (iPhone); let a second meeting r
 **Update prompt (1.0.4, PR from `claude/project-thread-lgl0i5`).** Merging it ships 1.0.4 to
 both stores. It can only be seen for real once a version *newer* than 1.0.4 is live: then
 opening 1.0.4 shows the banner and Settings → Update available. Android needs a copy installed
-from Play. Two Play Console checks: the Data safety form (the Play update library handles
-device metadata and app version) and the live listing text, which still says "no internet access".
+from Play.
+
+**Google Play listing (checked 2026-12-27, 1.0.6 live).** The live description still says "no
+internet access"; the corrected text goes out with `play_upload.py --listing` (android/README.md)
+once the owner says yes. Data safety shows nothing collected or shared, which fits the
+app (RESEARCH.md § In-app update prompts); the one loose end is `allowBackup`, above.
 
 **Auto-ship and macOS "access files on a removable volume" prompts (fixed 2026-12-20).**
 The 2026-12-19 hang was macOS asking whether Homebrew's `python3.15`, then `gh`, may read the

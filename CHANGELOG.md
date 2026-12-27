@@ -15,6 +15,14 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-27
+
+### Added
+
+- **`play_upload.py --listing` sends the Google Play title and descriptions** from
+  `android/play/listing/`. It refuses while a release is in review: the API's default would
+  cancel that review.
+
 ## Build 20261225.1825 — 2026-12-25
 
 ### Added
