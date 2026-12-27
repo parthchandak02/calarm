@@ -33,6 +33,12 @@ The owner's three open choices from the 2026-12-24 code review, as 1.0.7.
   surface, checked by a test; they were 1.2 to 3.1. Dark mode, the widget, the Live Activity and
   notifications keep the bright colours.
 
+### Added
+
+- **`play_upload.py --listing` sends the Google Play title and descriptions** from
+  `android/play/listing/`. It refuses while a release is in review: the API's default would
+  cancel that review.
+
 ---
 
 ## Build 20261225.1825 — 2026-12-25

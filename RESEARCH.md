@@ -429,6 +429,13 @@ because the platform differs (evidence: Android API reference reading, not devic
   modules, encrypted and deleted after a fixed period. The Play Data safety form is the
   developer's own call. **CONFIRMED**
   ([overview](https://developer.android.com/guide/playcore/in-app-updates)).
+  CALarm keeps "no data collected" (2026-12-27): the form counts data sent *from the app* off the
+  device, the update check runs in the Play Store's own process, and the smart-arming download
+  sends no user data. **INFERRED** from the
+  [form's definitions](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en).
+- **Committing a Play edit cancels a review in progress by default**; pass
+  `changesInReviewBehavior=ERROR_IF_IN_REVIEW` to refuse instead. **CONFIRMED**
+  ([edits.commit](https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit)).
 
 ## On-device model for Android smart arming (researched 2026-12-12)
 
