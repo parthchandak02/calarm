@@ -150,7 +150,7 @@ nonisolated enum SmartArming {
         - travel departures
         - ceremonies and events the person attends: weddings, recitals, booked classes
         - hard deadlines
-        - taking medicine: pills, medication, insulin, injections
+        - medicine doses: pills, insulin, injections
         Skip:
         - all-day or very long blocks: vacation, out of office, holidays
         - personal reminders and to-dos: water plants, birthdays, errands

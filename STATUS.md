@@ -50,6 +50,9 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 on Android, hide a calendar in the phone's calendar app, see it listed as hidden and off in
 Settings → Calendars, then switch it on and see its events.
 
+**Medicine reminders (1.0.7).** Tested on the Mac's models, not on a phone: with Smart arming on, add
+a "Take medication" event and see it keep its alarm.
+
 **Smart arming rules (1.0.6).** iPhone: to check on device: add "Never ring for ClassPass"
 in Settings → Alarms and see that event turn off within a minute and the rest keep their alarms.
 Android: the same check, after the new model has downloaded over Wi-Fi (576 MB, by itself if Smart

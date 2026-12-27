@@ -23,6 +23,9 @@ scored) and `why`. Twelve events carry `examples`, the person's past choices, to
 model follows habits. The label is: would a typical busy person want a loud alarm so they do
 not miss it.
 
+`medicine.jsonl` is 15 medicine reminders that must ring and 15 ordinary ones that must not. Both
+runners take an events file (`run_apple <events> <out>`, `run_gemma.py --events --out`).
+
 ## Run it on the Mac mini
 
 Everything runs offline once the models are downloaded. About 2.5 GB of downloads in all
