@@ -9,16 +9,15 @@ import org.junit.Test
 class CalendarRowsTest {
     private val later = NOW.plusSeconds(3600)
 
-    private fun include(allDay: Boolean = false, cancelled: Boolean = false, calendar: String = "1", disabled: Set<String> = emptySet(), end: java.time.Instant = later) =
-        CalendarRows.include(allDay, cancelled, calendar, disabled, end, NOW)
+    private fun include(allDay: Boolean = false, cancelled: Boolean = false, on: Boolean = true, end: java.time.Instant = later) =
+        CalendarRows.include(allDay, cancelled, on, end, NOW)
 
     @Test fun anOrdinaryTimedEventIsKept() = assertTrue(include())
 
     @Test fun allDayCancelledAndSwitchedOffCalendarsAreDropped() {
         assertFalse(include(allDay = true))
         assertFalse(include(cancelled = true))
-        assertFalse(include(calendar = "7", disabled = setOf("7")))
-        assertTrue(include(calendar = "7", disabled = setOf("8")))
+        assertFalse(include(on = false))
     }
 
     @Test fun aMeetingInProgressIsKeptAndAnEndedOneIsNot() {

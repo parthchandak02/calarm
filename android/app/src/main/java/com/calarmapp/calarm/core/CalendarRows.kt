@@ -10,8 +10,8 @@ import java.time.Instant
 object CalendarRows {
     const val UNTITLED = "(No title)"
 
-    fun include(isAllDay: Boolean, isCancelled: Boolean, calendarId: String, disabledCalendarIds: Set<String>, end: Instant, now: Instant): Boolean =
-        !isAllDay && !isCancelled && calendarId !in disabledCalendarIds && end.isAfter(now)
+    fun include(isAllDay: Boolean, isCancelled: Boolean, isCalendarOn: Boolean, end: Instant, now: Instant): Boolean =
+        !isAllDay && !isCancelled && isCalendarOn && end.isAfter(now)
 
     fun title(raw: String?): String = raw?.takeIf { it.isNotBlank() } ?: UNTITLED
 

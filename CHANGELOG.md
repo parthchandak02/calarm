@@ -15,6 +15,26 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-27
+
+The owner's three open choices from the 2026-12-24 code review, as 1.0.7.
+
+### Changed
+
+- **Android: nothing goes to Google backup any more.** `allowBackup` is off and
+  `data_extraction_rules.xml` also excludes phone-to-phone transfer (Android 12+). The backup
+  held event titles, which the privacy page rules out, and restored calendar IDs that mean
+  something else on another phone. Settings no longer carry over to a new phone.
+- **Android: calendars hidden in the phone's calendar app are listed** in Settings → Calendars,
+  marked and off until switched on (`CalendarSelection`). They used to be missing without a word.
+  Hidden calendars the phone does not sync are still left out: they hold no events. iOS has no
+  such setting to read, so nothing changes there.
+- **Both: darker accents in light mode** (`onLight`), at least 4.5:1 on the background and
+  surface, checked by a test; they were 1.2 to 3.1. Dark mode, the widget, the Live Activity and
+  notifications keep the bright colours.
+
+---
+
 ## Build 20261225.1825 — 2026-12-25
 
 ### Added
