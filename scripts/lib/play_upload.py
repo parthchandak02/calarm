@@ -2,11 +2,13 @@
 """Upload an Android App Bundle to a Google Play track and commit the edit.
 
     play_upload.py <service-account.json> <package> <bundle.aab> <track> [release-notes.txt]
+    play_upload.py --max-code <service-account.json> <package>
+    play_upload.py --listing <service-account.json> <package> <android/play/listing>
 
 Standard library plus the openssl CLI (for the RS256 JWT), so it runs on a bare Mac.
 The service account key lives outside the repo (~/.config/calarm-android/).
 """
-import base64, json, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, json, pathlib, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
@@ -64,7 +66,34 @@ def max_version_code(sa_path, pkg):
     print(max(codes, default=0))
 
 
+def update_listing(sa_path, pkg, listing_dir):
+    """Send title.txt, short_description.txt and full_description.txt of each locale to Play."""
+    sa = json.load(open(sa_path))
+    tok = token(sa)
+    edit = call(tok, "POST", f"{API}/{pkg}/edits", {})["id"]
+    changed = []
+    for locale in sorted(d.name for d in pathlib.Path(listing_dir).iterdir() if d.is_dir()):
+        folder = pathlib.Path(listing_dir, locale)
+        want = {key: (folder / name).read_text(encoding="utf-8").strip() for key, name in (
+            ("title", "title.txt"), ("shortDescription", "short_description.txt"),
+            ("fullDescription", "full_description.txt"))}
+        url = f"{API}/{pkg}/edits/{edit}/listings/{locale}"
+        live = call(tok, "GET", url)
+        fields = [k for k in want if live.get(k, "").strip() != want[k]]
+        if fields:
+            call(tok, "PATCH", url, want)
+            changed.append(f"{locale}: {', '.join(fields)}")
+    if not changed:
+        call(tok, "DELETE", f"{API}/{pkg}/edits/{edit}")
+        return print("    listing already matches")
+    # The default cancels a review in progress, which would hold back a release for a text change.
+    call(tok, "POST", f"{API}/{pkg}/edits/{edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW")
+    print("    committed: " + "; ".join(changed))
+
+
 def main():
+    if sys.argv[1] == "--listing":
+        return update_listing(*sys.argv[2:5])
     if sys.argv[1] == "--max-code":
         return max_version_code(sys.argv[2], sys.argv[3])
     sa_path, pkg, aab, track = sys.argv[1:5]
