@@ -11,16 +11,22 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 
-/** The iOS `CalarmAccent` palette, in picker order. Amber is the default. */
-enum class CalarmAccent(val key: String, val title: String, val color: Color) {
-    AMBER("amber", "Amber", Color(0xFFFFB000)),
-    ORANGE("orange", "Orange", Color(0xFFFF9400)),
-    CORAL("coral", "Coral", Color(0xFFFF736B)),
-    ROSE("rose", "Rose", Color(0xFFFF618C)),
-    VIOLET("violet", "Violet", Color(0xFF9E73FF)),
-    SKY("sky", "Sky", Color(0xFF59B8FF)),
-    MINT("mint", "Mint", Color(0xFF59E0BF)),
-    LIME("lime", "Lime", Color(0xFFB8EB59));
+/**
+ * The iOS `CalarmAccent` palette, in picker order. Amber is the default. [color] is for dark
+ * surfaces, the widget and notifications; on the light board it was close to unreadable (amber
+ * 1.7:1), so [onLight] is the same hue dark enough for small text.
+ */
+enum class CalarmAccent(val key: String, val title: String, val color: Color, val onLight: Color) {
+    AMBER("amber", "Amber", Color(0xFFFFB000), Color(0xFF835C00)),
+    ORANGE("orange", "Orange", Color(0xFFFF9400), Color(0xFF994C00)),
+    CORAL("coral", "Coral", Color(0xFFFF736B), Color(0xFFB03824)),
+    ROSE("rose", "Rose", Color(0xFFFF618C), Color(0xFFBB1758)),
+    VIOLET("violet", "Violet", Color(0xFF9E73FF), Color(0xFF6D3FE0)),
+    SKY("sky", "Sky", Color(0xFF59B8FF), Color(0xFF0965A8)),
+    MINT("mint", "Mint", Color(0xFF59E0BF), Color(0xFF0E705C)),
+    LIME("lime", "Lime", Color(0xFFB8EB59), Color(0xFF4B6D00));
+
+    fun color(isDark: Boolean): Color = if (isDark) color else onLight
 
     companion object {
         fun from(key: String) = entries.firstOrNull { it.key == key } ?: AMBER
@@ -53,7 +59,7 @@ data class CalarmPalette(
     val destructive: Color,
     val warning: Color,
 ) {
-    val accentMuted get() = accent.copy(alpha = 0.85f)
+    val accentMuted get() = if (isDark) accent.copy(alpha = 0.85f) else accent
     /** Dark disc behind the sheet's close and back buttons (iOS glass over the tinted sheet). */
     val sheetButtonFill get() = if (isDark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.55f)
     val separator get() = surfaceStroke.copy(alpha = surfaceStroke.alpha * 0.6f)
@@ -105,7 +111,7 @@ fun CalarmTheme(accent: CalarmAccent = CalarmAccent.AMBER, appearance: CalarmApp
         CalarmAppearance.LIGHT -> false
         CalarmAppearance.DARK -> true
     }
-    val palette = CalarmPalette.of(accent.color, dark)
+    val palette = CalarmPalette.of(accent.color(dark), dark)
     val scheme = if (dark) {
         darkColorScheme(primary = palette.accent, onPrimary = palette.onAccent, background = palette.background, surface = palette.background, onBackground = palette.textPrimary, onSurface = palette.textPrimary)
     } else {

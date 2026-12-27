@@ -54,7 +54,7 @@ struct SettingsLookPage: View {
 
     /// A schedule row and the compact Island, redrawn live as the choices change.
     private var preview: some View {
-        let islandTint = themeStore.useCalendarColorInLiveActivity ? sampleCalendarColor : theme.accent
+        let islandTint = themeStore.useCalendarColorInLiveActivity ? sampleCalendarColor : themeStore.accent.color
         return VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Text("09:00")
@@ -92,20 +92,21 @@ struct SettingsLookPage: View {
 
     private func accentSwatch(_ choice: CalarmAccent) -> some View {
         let isSelected = themeStore.accent == choice
+        let color = choice.color(isDark: theme.isDark)
         return Button {
             themeStore.accent = choice
         } label: {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(choice.color)
+                .fill(color)
                 .aspectRatio(1, contentMode: .fit)
                 .padding(isSelected ? 3 : 0)
                 .overlay {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(choice.color, lineWidth: 1.5)
+                            .strokeBorder(color, lineWidth: 1.5)
                     }
                 }
-                .shadow(color: isSelected ? choice.color.opacity(0.6) : .clear, radius: 6)
+                .shadow(color: isSelected ? color.opacity(0.6) : .clear, radius: 6)
                 .frame(minHeight: CalarmTheme.minimumTouchTarget)
                 .contentShape(Rectangle())
         }

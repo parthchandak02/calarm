@@ -43,6 +43,26 @@ enum CalarmAccent: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// `color` is for dark surfaces, the widget and the Island. On the light board it was close to
+    /// unreadable (amber 1.7:1), so there each accent is the same hue, dark enough for small text.
+    func color(isDark: Bool) -> Color {
+        isDark ? color : Color(red: onLight.red, green: onLight.green, blue: onLight.blue)
+    }
+
+    var onLight: (red: Double, green: Double, blue: Double) {
+        let hex: Int = switch self {
+        case .amber: 0x835C00
+        case .orange: 0x994C00
+        case .coral: 0xB03824
+        case .rose: 0xBB1758
+        case .violet: 0x6D3FE0
+        case .sky: 0x0965A8
+        case .mint: 0x0E705C
+        case .lime: 0x4B6D00
+        }
+        return (Double(hex >> 16) / 255, Double(hex >> 8 & 0xFF) / 255, Double(hex & 0xFF) / 255)
+    }
+
     static func resolved(from rawValue: String?) -> CalarmAccent {
         guard let rawValue, let accent = CalarmAccent(rawValue: rawValue) else {
             return .amber

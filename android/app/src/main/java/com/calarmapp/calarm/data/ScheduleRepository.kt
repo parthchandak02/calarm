@@ -41,7 +41,7 @@ class ScheduleRepository(context: Context) {
 
     /** Null when the calendar could not be read. */
     fun load(now: Instant = Instant.now()): List<ScheduleEvent>? {
-        val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.disabledCalendarIds) ?: return null
+        val raw = calendars.upcoming(now, AlarmOffset.recommendedFetchDays, preferences.calendarSelection) ?: return null
         val read = raw.map {
             ScheduleEvent(
                 id = it.occurrenceId,
