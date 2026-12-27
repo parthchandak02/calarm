@@ -16,7 +16,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 |---|---|
 | **Branch** | `main`, pushed; the only branch in use. Untracked `reference-photos/` is gitignored |
 | **Where work happens** | On the Mac mini itself (from 2026-09-27), Xcode 27.3 = the release toolchain (since 2026-12-11). Two clones exist there: `/Volumes/ExternalSSD/Projects/calarm` and `~/projects/calarm`, the same folder via a symlink (the one `ship.sh` and `hc` use) |
-| **Latest build** | `20261225.1825` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
+| **Latest build** | `20261227.1203` — `VALID`, `IN_BETA_TESTING` (verified by `ship.sh`) |
 | **App Store** | 1.0.6 (build `20261225.1825`) live since 2026-12-26, also on Google Play. 1.0.7 is next |
 | **Test gaps** | Closed for iOS on 2026-12-11 (branch `claude/ios-test-gaps`): 323 tests in 33 files, every one run by `scripts/test-logic.sh` on macOS with no Simulator. AlarmKit sits behind `AlarmControlling` (`AlarmEngine` holds every scheduling decision), Google/Outlook sync and Outlook sign-in run against stubbed HTTP, the widget's labels are in `LiveActivityPresentation`. Still untested by automation: the SwiftUI views, the GoogleSignIn SDK sheet itself, and real AlarmKit ringing (device only). Android: `AlarmReceiver`/`AlarmRingService`/`SyncWorker`/reboot receiver and all UI. iOS tests run nowhere but the Mac (no iOS CI, by choice) |
 | **Doctor** | 0 warnings |
