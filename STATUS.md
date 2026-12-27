@@ -80,13 +80,13 @@ both stores. It can only be seen for real once a version *newer* than 1.0.4 is l
 opening 1.0.4 shows the banner and Settings → Update available. Android needs a copy installed
 from Play.
 
-**Google Play listing (checked 2026-12-27, 1.0.6 live).** The live description still says "no
-internet access". The owner approved the corrected text, but `play_upload.py --listing`
-(android/README.md) got a 403 at the commit: the service account can release, and probably lacks
-"Manage store presence" in Play Console → Users and permissions. Grant it and run it again, or
-paste the text in the main store listing. Data safety shows nothing collected or shared, which fits the
-app (RESEARCH.md § In-app update prompts); the one loose end, Google
-backup, goes away with 1.0.7.
+**Google Play listing (2026-12-27).** The corrected description (no more "no internet access") was
+entered in Play Console by hand and sent for review; it goes live when Google approves it.
+`play_upload.py --listing` (android/README.md) cannot do this yet: it got a 403 at the commit, probably
+because the service account lacks "Manage store presence" (Play Console → Users and permissions).
+Data safety shows nothing collected or shared, which fits the app (RESEARCH.md § In-app update
+prompts); the one loose end, Google backup, goes away with 1.0.7. **Owner:** Play Console asks for
+a trader status declaration by February 2027, or it removes the apps from Google Play.
 
 **Auto-ship and macOS "access files on a removable volume" prompts (fixed 2026-12-20).**
 The 2026-12-19 hang was macOS asking whether Homebrew's `python3.15`, then `gh`, may read the

@@ -72,3 +72,5 @@ CI (`.github/workflows/android.yml`) runs tests, a debug build and lint on any c
 - Store listing text and graphics: `android/play/listing/en-US/`. Editing a file does not change
   the live page. To send the text, on the Mac mini: `/usr/bin/python3 scripts/lib/play_upload.py
   --listing ~/.config/calarm-android/play-service-account.json com.calarmapp.calarm android/play/listing`.
+  Until the service account has "Manage store presence" that ends in a 403: edit the text in Play
+  Console → Grow users → Store presence → Store listings instead.
