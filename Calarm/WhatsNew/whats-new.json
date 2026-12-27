@@ -5,6 +5,7 @@
       "version": "1.0.7",
       "date": "2026-12-27",
       "notes": [
+        { "title": "Medicine reminders ring", "detail": "Smart arming could silence a reminder to take medicine. Now it is told to ring for them." },
         { "title": "Easier to read in light mode", "detail": "Accent colours are darker on the light background. Dark mode looks the same." },
         { "title": "Hidden calendars", "detail": "Calendars you hid in your phone’s calendar app are now listed in Settings → Calendars. They start off; turn one on and its events ring.", "platforms": ["android"] },
         { "title": "Kept out of Google backup", "detail": "Your settings and event titles stay on this phone. On a new phone, set CALarm up again.", "platforms": ["android"] }

@@ -137,6 +137,10 @@ nonisolated enum SmartArming {
     static let ruleLimit = 10
     static let ruleLengthLimit = 80
 
+    /// Part of `inputKey`: raise it when `criteria` changes, so a "no" given under the old wording
+    /// stops silencing and is asked again. The same number as Android.
+    static let criteriaVersion = "2"
+
     /// The rules, word for word the same as Android `SmartArming.CRITERIA`.
     static let criteria = """
         You decide whether a calendar event deserves a loud alarm so the person does not miss it.
@@ -146,6 +150,7 @@ nonisolated enum SmartArming {
         - travel departures
         - ceremonies and events the person attends: weddings, recitals, booked classes
         - hard deadlines
+        - taking medicine: pills, medication, insulin, injections
         Skip:
         - all-day or very long blocks: vacation, out of office, holidays
         - personal reminders and to-dos: water plants, birthdays, errands
@@ -233,7 +238,7 @@ nonisolated enum SmartArming {
         return result
     }
 
-    /// FNV-1a over every field the prompt uses, stable across launches (`Hasher` is not).
+    /// FNV-1a over every field the prompt uses and the version of the criteria, stable across launches (`Hasher` is not).
     static func inputKey(_ input: SmartArmingInput) -> String {
         let facts = input.facts
         let canonical = [
@@ -247,6 +252,7 @@ nonisolated enum SmartArming {
             facts.isRecurring.map { $0 ? "1" : "0" } ?? "-",
             facts.showsAsFree.map { $0 ? "1" : "0" } ?? "-",
             input.isBusyOnly ? "1" : "0",
+            criteriaVersion,
         ].joined(separator: "\u{1F}")
         return fnv1a(canonical)
     }

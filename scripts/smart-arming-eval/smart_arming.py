@@ -29,6 +29,7 @@ CRITERIA = (
     "- travel departures\n"
     "- ceremonies and events the person attends: weddings, recitals, booked classes\n"
     "- hard deadlines\n"
+    "- taking medicine: pills, medication, insulin, injections\n"
     "Skip:\n"
     "- all-day or very long blocks: vacation, out of office, holidays\n"
     "- personal reminders and to-dos: water plants, birthdays, errands\n"

@@ -124,6 +124,12 @@ object SmartArming {
     const val RULE_LENGTH_LIMIT = 80
     const val FALLBACK_REASON = "picked by the on-device model"
 
+    /**
+     * Part of [inputKey]: raise it when [CRITERIA] changes, so a "no" given under the old wording
+     * stops silencing and is asked again. The same number as iOS.
+     */
+    const val CRITERIA_VERSION = "2"
+
     /** The rules, word for word the same as iOS `SmartArming.criteria`. */
     const val CRITERIA = "You decide whether a calendar event deserves a loud alarm so the person does not miss it.\n" +
         "Arm:\n" +
@@ -132,6 +138,7 @@ object SmartArming {
         "- travel departures\n" +
         "- ceremonies and events the person attends: weddings, recitals, booked classes\n" +
         "- hard deadlines\n" +
+        "- taking medicine: pills, medication, insulin, injections\n" +
         "Skip:\n" +
         "- all-day or very long blocks: vacation, out of office, holidays\n" +
         "- personal reminders and to-dos: water plants, birthdays, errands\n" +
@@ -218,7 +225,7 @@ object SmartArming {
         return result
     }
 
-    /** FNV-1a over every field the prompt uses; the same function as iOS, so keys match. */
+    /** FNV-1a over every field the prompt uses and the version of the criteria; the same function as iOS, so keys match. */
     fun inputKey(input: SmartArmingInput): String {
         val f = input.facts
         val canonical = listOf(
@@ -232,6 +239,7 @@ object SmartArming {
             f.isRecurring?.let { if (it) "1" else "0" } ?: "-",
             f.showsAsFree?.let { if (it) "1" else "0" } ?: "-",
             if (input.isBusyOnly) "1" else "0",
+            CRITERIA_VERSION,
         ).joinToString("\u001F")
         return fnv1a(canonical)
     }
