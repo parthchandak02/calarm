@@ -16,8 +16,8 @@ android {
         applicationId = "com.calarmapp.calarm"
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.7"
+        versionCode = 8
+        versionName = "1.0.8"
     }
 
     // Release signing reads android/keystore.properties (gitignored); without it, release is unsigned.

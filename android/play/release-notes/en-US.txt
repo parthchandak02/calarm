@@ -1,3 +1,1 @@
-• Easier to read in light mode
-• Hidden calendars
-• Kept out of Google backup
+• Medicine reminders ring
