@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import com.calarmapp.calarm.core.CalendarRows
+import com.calarmapp.calarm.core.CalendarSelection
 import com.calarmapp.calarm.core.MeetingFacts
 import com.calarmapp.calarm.core.OccurrenceId
 import com.calarmapp.calarm.core.RingCheck
@@ -14,7 +15,8 @@ import com.calarmapp.calarm.core.SeriesArming
 import java.time.Duration
 import java.time.Instant
 
-data class CalendarInfo(val id: String, val title: String, val account: String, val color: Int?)
+/** [isHidden]: unticked in the phone's calendar app. */
+data class CalendarInfo(val id: String, val title: String, val account: String, val color: Int?, val isHidden: Boolean = false)
 
 data class RawEvent(
     val occurrenceId: String,
@@ -39,6 +41,7 @@ class CalendarRepository(private val context: Context) {
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
+    /** Hidden ones too, unless the phone does not sync them: those have no events to ring for. */
     fun calendars(): List<CalendarInfo> {
         if (!hasPermission()) return emptyList()
         val projection = arrayOf(
@@ -46,11 +49,14 @@ class CalendarRepository(private val context: Context) {
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
             CalendarContract.Calendars.ACCOUNT_NAME,
             CalendarContract.Calendars.CALENDAR_COLOR,
+            CalendarContract.Calendars.VISIBLE,
         )
         val result = mutableListOf<CalendarInfo>()
         context.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI, projection,
-            "${CalendarContract.Calendars.VISIBLE} = 1", null, null,
+            "${CalendarContract.Calendars.VISIBLE} = 1 OR ${CalendarContract.Calendars.SYNC_EVENTS} = 1 OR " +
+                "${CalendarContract.Calendars.ACCOUNT_TYPE} = '${CalendarContract.ACCOUNT_TYPE_LOCAL}'",
+            null, null,
         )?.use { c ->
             while (c.moveToNext()) {
                 result += CalendarInfo(
@@ -58,11 +64,15 @@ class CalendarRepository(private val context: Context) {
                     title = c.getString(1) ?: "Calendar",
                     account = c.getString(2) ?: "",
                     color = if (c.isNull(3)) null else c.getInt(3),
+                    isHidden = isHidden(c.isNull(4), c.getInt(4)),
                 )
             }
         }
         return result.sortedWith(compareBy({ it.account.lowercase() }, { it.title.lowercase() }))
     }
+
+    /** An unknown value counts as shown, which rings. */
+    private fun isHidden(isNull: Boolean, visible: Int): Boolean = !isNull && visible == 0
 
     /** Calendars shared as free/busy only. Never costs a sync: any error reads as none. */
     private fun freeBusyCalendarIds(): Set<String> = runCatching {
@@ -74,9 +84,10 @@ class CalendarRepository(private val context: Context) {
 
     /**
      * Timed events from now to `days` ahead. All-day events never ring, matching iOS. Null when
-     * the calendar could not be read, which is not the same as an empty one.
+     * the calendar could not be read, which is not the same as an empty one. A null [selection]
+     * reads every calendar, for the counts in Settings.
      */
-    fun upcoming(now: Instant, days: Int, disabledCalendarIds: Set<String>): List<RawEvent>? {
+    fun upcoming(now: Instant, days: Int, selection: CalendarSelection?): List<RawEvent>? {
         if (!hasPermission()) return null
         val end = now.plus(Duration.ofDays(days.toLong()))
         val freeBusyCalendars = freeBusyCalendarIds()
@@ -100,11 +111,11 @@ class CalendarRepository(private val context: Context) {
             CalendarContract.Instances.AVAILABILITY,
             CalendarContract.Instances.IS_ORGANIZER,
             CalendarContract.Instances.HAS_ATTENDEE_DATA,
+            CalendarContract.Instances.VISIBLE,
         )
         val result = mutableListOf<RawEvent>()
         val cursor = context.contentResolver.query(
-            builder.build(), projection,
-            "${CalendarContract.Instances.VISIBLE} = 1", null,
+            builder.build(), projection, null, null,
             "${CalendarContract.Instances.BEGIN} ASC",
         ) ?: return null
         cursor.use { c ->
@@ -112,7 +123,8 @@ class CalendarRepository(private val context: Context) {
                 val calendarId = c.getLong(5).toString()
                 val endTime = Instant.ofEpochMilli(c.getLong(3))
                 val cancelled = !c.isNull(10) && c.getInt(10) == CalendarContract.Events.STATUS_CANCELED
-                if (!CalendarRows.include(c.getInt(9) == 1, cancelled, calendarId, disabledCalendarIds, endTime, now)) continue
+                val isOn = selection == null || selection.isOn(calendarId, isHidden(c.isNull(16), c.getInt(16)))
+                if (!CalendarRows.include(c.getInt(9) == 1, cancelled, isOn, endTime, now)) continue
                 val start = Instant.ofEpochMilli(c.getLong(2))
                 result += RawEvent(
                     occurrenceId = OccurrenceId.of(c.getLong(0).toString(), start).rawValue,

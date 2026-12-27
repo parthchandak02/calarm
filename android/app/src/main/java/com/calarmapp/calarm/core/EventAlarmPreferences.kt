@@ -126,6 +126,13 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         get() = stringSet(KEY_DISABLED_CALENDARS)
         set(value) = putStringSet(KEY_DISABLED_CALENDARS, value)
 
+    var calendarSelection: CalendarSelection
+        get() = CalendarSelection(disabledCalendarIds, stringSet(KEY_HIDDEN_CALENDARS_ON))
+        set(value) {
+            disabledCalendarIds = value.disabled
+            putStringSet(KEY_HIDDEN_CALENDARS_ON, value.hiddenOn)
+        }
+
     private fun stringSet(key: String): Set<String> =
         store.getString(key)?.let { runCatching { json.decodeFromString(SetSerializer(String.serializer()), it) }.getOrNull() } ?: emptySet()
 
@@ -352,6 +359,7 @@ class EventAlarmPreferences(private val store: KeyValueStore) {
         /** Same key as iOS. */
         const val KEY_SERIES_OVERRIDES = "calarm.seriesOverrides"
         const val KEY_DISABLED_CALENDARS = "disabledCalendarIds"
+        const val KEY_HIDDEN_CALENDARS_ON = "hiddenCalendarIdsOn"
         const val KEY_COUNTDOWN = "countdownLeadMinutes"
         const val KEY_ACCENT = "accent"
         const val KEY_APPEARANCE = "appearance"

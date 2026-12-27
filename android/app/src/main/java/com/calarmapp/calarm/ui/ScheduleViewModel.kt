@@ -39,6 +39,7 @@ import com.calarmapp.calarm.data.SmartArmingModelFiles
 import com.calarmapp.calarm.core.ReRing
 import com.calarmapp.calarm.core.SnoozeDuration
 import com.calarmapp.calarm.data.CalendarInfo
+import com.calarmapp.calarm.core.CalendarSelection
 import com.calarmapp.calarm.data.ScheduleRepository
 import com.calarmapp.calarm.ui.theme.CalarmAccent
 import com.calarmapp.calarm.ui.theme.CalarmAppearance
@@ -58,7 +59,7 @@ data class ScheduleUiState(
     val tooSoon: Set<String> = emptySet(),
     val calendars: List<CalendarInfo> = emptyList(),
     val upcomingCounts: Map<String, Int> = emptyMap(),
-    val disabledCalendars: Set<String> = emptySet(),
+    val calendarSelection: CalendarSelection = CalendarSelection(),
     val defaultOffset: AlarmOffset = AlarmOffset.NO_ALARM,
     val snooze: SnoozeDuration = SnoozeDuration.FIVE,
     val reRing: ReRing.Option = ReRing.Option.DEFAULT,
@@ -90,6 +91,8 @@ data class ScheduleUiState(
     val smartArmingRules: List<String> = emptyList(),
     val smartArmingReport: SmartArmingReport? = null,
 ) {
+    fun isOn(calendar: CalendarInfo) = calendarSelection.isOn(calendar.id, calendar.isHidden)
+
     val missedIds: Set<String> get() = missed.flatMap { it.occurrenceIds }.toSet()
 
     /** Every ring still ahead, less those a pause withholds; once it ends those are past anyway. */
@@ -174,7 +177,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             val now = Instant.now()
             val snapshot = withContext(Dispatchers.IO) { repository.sync(now, reportAlarmChanges) }
             val calendars = withContext(Dispatchers.IO) { repository.calendars.calendars() }
-            val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, emptySet()).orEmpty() }
+            val all = withContext(Dispatchers.IO) { repository.calendars.upcoming(now, AlarmOffset.recommendedFetchDays, selection = null).orEmpty() }
             val log = withContext(Dispatchers.IO) { ActivityLog.load(repository.store) }
             val report = withContext(Dispatchers.IO) { smartArmingReport(snapshot.events) }
             val previous = _state.value
@@ -183,7 +186,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 tooSoon = snapshot.plan.tooSoon.map { it.occurrenceId }.toSet(),
                 calendars = calendars,
                 upcomingCounts = all.filter { it.start >= now }.groupingBy { it.calendarId }.eachCount(),
-                disabledCalendars = prefs.disabledCalendarIds,
+                calendarSelection = prefs.calendarSelection,
                 defaultOffset = prefs.defaultOffset,
                 snooze = prefs.snooze,
                 reRing = prefs.reRing,
@@ -556,12 +559,9 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(appearance = appearance)
     }
 
-    fun setCalendarEnabled(id: String, enabled: Boolean) = change {
-        prefs.disabledCalendarIds = if (enabled) prefs.disabledCalendarIds - id else prefs.disabledCalendarIds + id
-    }
-
-    fun setCalendarsEnabled(ids: List<String>, enabled: Boolean) = change {
-        prefs.disabledCalendarIds = if (enabled) prefs.disabledCalendarIds - ids.toSet() else prefs.disabledCalendarIds + ids
+    fun setCalendarsEnabled(calendars: List<CalendarInfo>, enabled: Boolean) = change {
+        val hidden = calendars.filter { it.isHidden }.map { it.id }.toSet()
+        prefs.calendarSelection = prefs.calendarSelection.turning(calendars.map { it.id }, enabled, hidden)
     }
 
     private fun change(block: () -> Unit) {

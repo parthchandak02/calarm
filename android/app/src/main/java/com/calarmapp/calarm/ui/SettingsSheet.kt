@@ -218,7 +218,7 @@ private fun RootPage(state: ScheduleUiState, setup: List<SetupStep>, health: Lis
     BoardSectionLabel("System")
     BoardLine("Alarms", onClick = { open(Page.ALARMS) }) { BoardValue(alarmsSummary(state), c.accent, chevron = true) }
     val total = state.calendars.size
-    val enabled = state.calendars.count { it.id !in state.disabledCalendars }
+    val enabled = state.calendars.count(state::isOn)
     BoardLine("Calendars", onClick = { open(Page.CALENDARS) }) { BoardValue(if (total == 0) "none" else "$enabled of $total", chevron = true) }
     BoardLine("Look", onClick = { open(Page.LOOK) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics(mergeDescendants = true) {
@@ -538,17 +538,19 @@ private fun CalendarsPage(state: ScheduleUiState, viewModel: ScheduleViewModel) 
     state.calendars.groupBy { it.account.ifEmpty { "This phone" } }.forEach { (account, calendars) ->
         BoardSectionLabel(account)
         calendars.forEach { cal ->
-            val on = cal.id !in state.disabledCalendars
-            BoardLine(cal.title, dotColor = cal.color?.let { Color(it) }) {
+            val on = state.isOn(cal)
+            BoardLine(cal.title, detail = if (cal.isHidden) "Hidden in your calendar app" else null, dotColor = cal.color?.let { Color(it) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (on) "${state.upcomingCounts[cal.id] ?: 0}" else "—", style = CalarmType.boardDetail, color = if (on) c.accent else c.textSecondary)
-                    ArmSquareToggle(on, "${cal.title} calendar", { viewModel.setCalendarEnabled(cal.id, !on) })
+                    ArmSquareToggle(on, "${cal.title} calendar", { viewModel.setCalendarsEnabled(listOf(cal), !on) })
                 }
             }
         }
-        CalendarSelectionPolicy.bulkAction(calendars.map { it.id !in state.disabledCalendars })?.let { action ->
+        // "Turn all on" leaves hidden calendars alone: each of those is a choice of its own.
+        val shown = calendars.filter { !it.isHidden }
+        CalendarSelectionPolicy.bulkAction(shown.map(state::isOn))?.let { action ->
             Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
-                Text(action.title, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { viewModel.setCalendarsEnabled(calendars.map { it.id }, action.enables) }.padding(vertical = 12.dp))
+                Text(action.title, style = CalarmType.boardDetail, color = c.accent, modifier = Modifier.clickable { viewModel.setCalendarsEnabled(if (action.enables) shown else calendars, action.enables) }.padding(vertical = 12.dp))
             }
         }
     }
@@ -583,7 +585,7 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { com.calarmapp.calarm.ui.components.ArmSquare(true) }
         }
         // The countdown notification, tinted the way the setting below chooses (iOS: the compact Island).
-        val tint = if (state.useCalendarColor) Color(0xFF4F8CFF) else c.accent
+        val tint = if (state.useCalendarColor) Color(0xFF4F8CFF) else state.accent.color
         Row(
             Modifier.align(Alignment.CenterHorizontally).width(200.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -596,6 +598,7 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CalarmAccent.entries.forEach { accent ->
             val selected = accent == state.accent
+            val color = accent.color(c.isDark)
             Box(
                 Modifier.weight(1f).aspectRatio(1f).heightIn(min = 32.dp)
                     .clickable {
@@ -605,11 +608,11 @@ private fun LookPage(state: ScheduleUiState, viewModel: ScheduleViewModel) {
                     .semantics { contentDescription = accent.title + if (selected) ", selected" else "" },
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) Box(Modifier.fillMaxSize().border(1.5.dp, accent.color, RoundedCornerShape(8.dp)))
+                if (selected) Box(Modifier.fillMaxSize().border(1.5.dp, color, RoundedCornerShape(8.dp)))
                 Box(
                     Modifier.fillMaxSize().padding(if (selected) 3.dp else 0.dp)
-                        .glow(if (selected) accent.color.copy(alpha = 0.6f) else Color.Transparent, 6.dp, 6.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(accent.color),
+                        .glow(if (selected) color.copy(alpha = 0.6f) else Color.Transparent, 6.dp, 6.dp)
+                        .clip(RoundedCornerShape(6.dp)).background(color),
                 )
             }
         }
@@ -700,7 +703,7 @@ private fun StatusPage(
         "missed alarms" to if (state.missed.isEmpty()) "None · 24h" else "${state.missed.size} · 24h",
         "armed" to "${state.scheduledCount}",
         "last sync" to (state.lastSync?.shortTimeText() ?: "—"),
-        "events loaded" to "${state.events.size} · ${state.calendars.count { it.id !in state.disabledCalendars }}/${state.calendars.size} cals",
+        "events loaded" to "${state.events.size} · ${state.calendars.count(state::isOn)}/${state.calendars.size} cals",
     )
     Spacer(Modifier.height(12.dp))
     BoardButton("Share log", {

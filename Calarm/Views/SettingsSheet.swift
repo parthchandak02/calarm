@@ -55,7 +55,7 @@ struct SettingsSheet: View {
                     link(.look, title: "Look") {
                         HStack(spacing: 8) {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(themeStore.accent.color)
+                                .fill(theme.accent)
                                 .frame(width: 18, height: 18)
                             Image(systemName: themeStore.appearance.symbolName)
                                 .font(.subheadline)

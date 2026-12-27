@@ -69,8 +69,8 @@ struct CalarmTheme: Equatable {
 
     init(accent choice: CalarmAccent, isDark: Bool) {
         self.isDark = isDark
-        accent = choice.color
-        accentMuted = choice.color.opacity(0.85)
+        accent = choice.color(isDark: isDark)
+        accentMuted = isDark ? accent.opacity(0.85) : accent
 
         if isDark {
             background = Color(red: 0.06, green: 0.06, blue: 0.07)
