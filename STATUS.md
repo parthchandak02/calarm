@@ -23,7 +23,7 @@ session, read this first, then [AGENTS.md](AGENTS.md) for the working rules.
 | **Google sync** | **Working on device.** Signed in on the phone as the personal account (2026-09-24); returns events, including work-calendar busy blocks via a free/busy share. Client now in project `calarmapp-ios` (2026-09-27); new plist installed in both Mac mini clones, sign-in with the new client works in the Simulator (2026-09-27), **on device not yet retested** |
 | **Outlook sync** | **Built, not yet tried on device.** Entra app "CALarm" registered 2026-12-06 in the owner's personal Default Directory (signed in as the personal Gmail-based Microsoft account), client ID `4ee881ee-436d-4081-ae73-d545614c1b70`, all Microsoft accounts, public-client redirect `msauth.com.calarmapp.calarm://auth`, delegated `Calendars.Read` + `User.Read`. `Config/Microsoft.local.xcconfig` is set in both Mac mini checkouts. 28 Outlook unit tests pass via `scripts/test-logic.sh` |
 | **Backend** | None. No Worker, no relay deployed |
-| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.7 / Android 1.0.7 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
+| **Website** | `calarm.parthchandak.info` from `docs/`, reviewed for iOS 1.0.8 / Android 1.0.8 (`calarm-site-reviewed` marker). `scripts/check-site.sh` guards it; `ship.sh release` refuses while it fails |
 
 **Android (started 2026-12-06, branch `claude/android`):** native Kotlin + Compose app in
 `android/`. First build compiles (debug and minified release), 45 JVM unit tests pass, lint
@@ -49,6 +49,9 @@ The app is installable from TestFlight and works off EventKit alone. Everything 
 **The three choices of 1.0.7.** Not yet seen on a phone: the darker accents in light mode (both);
 on Android, hide a calendar in the phone's calendar app, see it listed as hidden and off in
 Settings → Calendars, then switch it on and see its events.
+
+**Medicine reminders (1.0.8).** Tested on the Mac's models, not on a phone: with Smart arming on, add
+a "Take medication" event and see it keep its alarm.
 
 **Smart arming rules (1.0.6).** iPhone: to check on device: add "Never ring for ClassPass"
 in Settings → Alarms and see that event turn off within a minute and the rest keep their alarms.

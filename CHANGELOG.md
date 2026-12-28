@@ -15,6 +15,23 @@ this file exists so an agent can see the shape of the project's history without 
 
 ---
 
+## Unreleased — 2026-12-27
+
+1.0.8.
+
+### Fixed
+
+- **Both: Smart arming rings for medicine reminders.** The criteria said to skip personal reminders,
+  so Apple's model silenced 7 of 15 medicine events ("Take blood pressure medication"). "Medicine
+  doses" is now on the arm list: none of the 15 is silenced on either model (Apple refuses to answer
+  one, so the default alarm stays). Apple rings a few more ordinary events: accuracy on the 126
+  events is 81%, from 84%, with no more must-ring events missed. The Android model already rang for
+  all 15 and is otherwise unchanged. Cases are in `scripts/smart-arming-eval/medicine.jsonl`.
+- **`criteriaVersion` is part of `inputKey`**, so an old "no" stops silencing after the update and
+  is asked again. Raise it on both platforms whenever the criteria change.
+
+---
+
 ## Build 20261227.1203 — 2026-12-27
 
 The owner's three open choices from the 2026-12-24 code review, as 1.0.7.

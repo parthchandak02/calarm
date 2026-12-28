@@ -153,7 +153,7 @@ class SmartArmingTest {
 
     @Test fun inputKeyMatchesIos() {
         // The same value is pinned in CalarmTests/SmartArmingTests.swift.
-        assertEquals("d07158a013637e02", SmartArming.inputKey(input("a")))
+        assertEquals("b394059b4ffd37cf", SmartArming.inputKey(input("a")))
     }
 
     @Test fun promptCarriesOnlyTheEventFactsAndPastChoices() {

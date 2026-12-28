@@ -1,1 +1,1 @@
-Easier to read in light mode. Accent colours are darker on the light background. Dark mode looks the same.
+Medicine reminders ring. Smart arming could silence a reminder to take medicine. Now it is told to ring for them.
